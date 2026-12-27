@@ -255,8 +255,7 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         if !text.isEmpty {
             try await paste(text, to: terminal)
             // A program that reads a paste takes a moment to show it; an Enter in the same instant can be taken as part of it.
-            // In a task of its own: leaving the screen cancels the sender, and the Enter must follow all the same, after the pause.
-            await Task { try? await Task.sleep(nanoseconds: 150_000_000) }.value
+            try await Task.sleep(nanoseconds: 150_000_000)
         }
         try await press(TerminalKey(.enter), in: terminal)
     }

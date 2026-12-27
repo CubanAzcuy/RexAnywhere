@@ -50,6 +50,7 @@ final class FakeRex: RexRepository {
         inOrder.append("scroll \(lines)")
     }
     func send(_ text: String, to terminal: RexTerminal) async throws {
+        try await Task.sleep(for: typingDelay)
         if let failure { throw failure }
         sent.append(text)
     }

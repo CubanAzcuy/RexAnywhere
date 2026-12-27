@@ -5,7 +5,7 @@ import FeaturePaneApi
 @testable import FeaturePaneImpl
 import XCTest
 
-private let agentModes = TerminalModes(isAlternateScreen: true, reportsMouse: true, usesSgrMouse: true, alternateScroll: true)
+let agentModes = TerminalModes(isAlternateScreen: true, reportsMouse: true, usesSgrMouse: true, alternateScroll: true)
 
 final class ScrollInputTests: XCTestCase {
     func testModes_areReadFromTheServersAnswer() throws {
@@ -67,7 +67,7 @@ final class ScrollPresenterTests: XCTestCase {
     private func pane() -> PresenterTester<PanePresenter> {
         rex.snapshot = work
         rex.link = .connected("x")
-        return PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster, copier: Copier()) }
+        return PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster, copier: Copier(), sender: TerminalSender(rex: rex, toaster: toaster)) }
     }
 
     func testAFullScreenProgram_isScrolled_inOrderWithKeys() async throws {
@@ -127,7 +127,7 @@ final class ScrollControlTests: XCTestCase {
         rex.snapshot = work
         rex.link = .connected("x")
         rex.terminalModes["b1"] = agentModes
-        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster, copier: Copier()) }
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster, copier: Copier(), sender: TerminalSender(rex: rex, toaster: toaster)) }
         try await screen.state { $0.scrollsHistory }
         return screen
     }

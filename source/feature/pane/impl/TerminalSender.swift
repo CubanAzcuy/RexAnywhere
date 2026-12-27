@@ -1,0 +1,132 @@
+import CorePresenter
+import CoreRex
+import DataRexApi
+import SafeDI
+import SwiftMultiplatformRuntime
+
+/// What was sent to terminals and hasn't arrived: keys, text and files. It lives as long as the app, not as long as a page, so that what a
+/// person has sent still arrives after they leave. Only scrolling belongs to the page and goes with it. Main thread only.
+///
+/// Each terminal has one thing on its way at a time, so that they arrive in the order they were pressed; files go beside that.
+@Instantiable
+public final class TerminalSender: Instantiable {
+    @Received private let rex: any RexRepository
+    @Received private let toaster: Toaster
+    /// By terminal id; the first of each is on its way.
+    private let queues = mutableStateOf([String: [Sending]]())
+    private let uploads = mutableStateOf([String: UploadProgress]())
+    private var working: Set<String> = []
+    private var serial = 0
+    /// How the page that shows a terminal reads its screen; only while it is shown.
+    private var pages: [String: (number: Int, read: @MainActor () async -> Void)] = [:]
+    /// What to do when the piece with that number has arrived.
+    private var arrivals: [Int: () -> Void] = [:]
+
+    public init(rex: any RexRepository, toaster: Toaster) {
+        self.rex = rex
+        self.toaster = toaster
+    }
+
+    func waiting(for terminalId: String) -> [Sending] { queues.value[terminalId] ?? [] }
+    func upload(to terminalId: String) -> UploadProgress? { uploads.value[terminalId] }
+
+    /// The page of a terminal is shown: it reads the screen after what was sent. The answer is called when the page is left; it drops the
+    /// scrolls that wait and says how many notches they were.
+    func show(_ terminalId: String, read: @escaping @MainActor () async -> Void) -> () -> Int {
+        serial += 1
+        let number = serial
+        pages[terminalId] = (number, read)
+        return { [self] in
+            guard pages[terminalId]?.number == number else { return 0 }
+            pages[terminalId] = nil
+            return dropWaitingScrolls(of: terminalId)
+        }
+    }
+
+    /// A reply already on its way isn't sent again. Typing and scrolling that wait behind something go out in one piece; scrolling back and
+    /// forth cancels out.
+    func add(_ what: Sending.What, to terminal: RexTerminal, onArrival: (() -> Void)? = nil) {
+        var queue = waiting(for: terminal.id)
+        if case .reply = what, queue.contains(where: { $0.what == what }) { return }
+        if queue.count > 1, case .typed(let new) = what, case .typed(let before) = queue[queue.count - 1].what {
+            queue[queue.count - 1].what = .typed(before + new)
+        } else if queue.count > 1, case .scrolled(let new) = what, case .scrolled(let before) = queue[queue.count - 1].what {
+            if before + new == 0 { queue.removeLast() }
+            else { queue[queue.count - 1].what = .scrolled(before + new) }
+        } else {
+            serial += 1
+            queue.append(Sending(what, number: serial))
+            arrivals[serial] = onArrival
+        }
+        queues.value[terminal.id] = queue
+        if !queue.isEmpty, working.insert(terminal.id).inserted {
+            Task { @MainActor in await work(on: terminal) }
+        }
+    }
+
+    /// Files go beside the keys, so that typing goes on while they are on their way. One lot at a time for a terminal.
+    func upload(_ files: [OutgoingFile], to terminal: RexTerminal) {
+        guard uploads.value[terminal.id] == nil else { return toaster.show("Wait until the files before are sent.") }
+        uploads.value[terminal.id] = UploadProgress(name: files[0].name, sent: 0, total: files.reduce(0) { $0 + $1.bytes.count })
+        Task { @MainActor in
+            do {
+                try await rex.upload(files, to: terminal) { self.uploads.value[terminal.id] = $0 }
+            } catch {
+                print("RexAnywhere: upload failed: \(error)")               // a toast is soon gone
+                tell(error, about: terminal)
+            }
+            uploads.value[terminal.id] = nil
+        }
+    }
+
+    /// The terminal is being closed: what still waits for it is not wanted.
+    func forget(_ terminalId: String) { queues.value[terminalId] = Array(waiting(for: terminalId).prefix(1)) }
+
+    @MainActor
+    private func work(on terminal: RexTerminal) async {
+        while let piece = waiting(for: terminal.id).first {
+            do {
+                try await deliver(piece.what, to: terminal)
+                arrivals[piece.number]?()
+            } catch {
+                if problem(error) != nil {
+                    tell(error, about: terminal)
+                    queues.value[terminal.id] = waiting(for: terminal.id).filter { $0.number == piece.number }      // what was to follow it would make no sense
+                }
+            }
+            arrivals[piece.number] = nil
+            // After a scroll at once, also with more of it waiting: the finger is still on its way.
+            if waiting(for: terminal.id).count <= 1 || piece.what.isScroll, let page = pages[terminal.id] { await page.read() }
+            if waiting(for: terminal.id).first?.number == piece.number { queues.value[terminal.id]?.removeFirst() }
+        }
+        working.remove(terminal.id)
+    }
+
+    private func deliver(_ what: Sending.What, to terminal: RexTerminal) async throws {
+        switch what {
+        case .reply(let reply): try await rex.send(reply, to: terminal)
+        case .typed(let text): try await rex.type(text, in: terminal)
+        case .pasted(let text): try await rex.paste(text, to: terminal)
+        case .key(let key): try await rex.press(key, in: terminal)
+        case .scrolled(let lines), .latest(let lines):
+            try await rex.scroll(lines, in: terminal)
+            // The program takes a moment to draw again.
+            try await Task.sleep(nanoseconds: 80_000_000)
+        }
+    }
+
+    private func dropWaitingScrolls(of terminalId: String) -> Int {
+        let queue = waiting(for: terminalId)
+        let dropped = queue.dropFirst().filter(\.what.isScroll)
+        guard !dropped.isEmpty else { return 0 }
+        queues.value[terminalId] = Array(queue.prefix(1)) + queue.dropFirst().filter { !$0.what.isScroll }
+        return dropped.reduce(0) { if case .scrolled(let lines) = $1.what { $0 + lines } else { $0 } }
+    }
+
+    /// With the page gone, the message says which terminal it is about.
+    private func tell(_ error: Error, about terminal: RexTerminal) {
+        guard let why = problem(error) else { return }
+        let title = [terminal.title, terminal.label, terminal.program].first { !$0.isEmpty } ?? "Terminal"
+        toaster.show(pages[terminal.id] == nil ? "\(title): \(why)" : why)
+    }
+}

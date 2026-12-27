@@ -29,7 +29,7 @@ final class CopyTests: XCTestCase {
     }
 
     private func pane() -> PresenterTester<PanePresenter> {
-        PresenterTester { [rex, toaster, copier] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster, copier: copier) }
+        PresenterTester { [rex, toaster, copier] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster, copier: copier, sender: TerminalSender(rex: rex, toaster: toaster)) }
     }
 
     func testTextPage_loads_switches_andCopiesAll() async throws {

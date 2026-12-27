@@ -33,6 +33,7 @@ public final class AppComponent: Instantiable {
     @Instantiated let servers: any ServersRepository
     @Instantiated let toaster: Toaster
     @Instantiated let copier: Copier
+    @Instantiated let sender: TerminalSender
     @Instantiated let alertSystem: any AlertSystem
     @Instantiated let alerts: AlertWatcher
 
@@ -46,7 +47,7 @@ public final class AppComponent: Instantiable {
     /// Holds what the screens on the back stack keep (`rememberRetained`). It is here because the app lives longer than an Android activity.
     let retained = SimpleViewModelStoreOwner()
 
-    public init(webSockets: any WebSocketDialer, rexClient: RexClient, rex: any RexRepository, servers: any ServersRepository, toaster: Toaster, copier: Copier,
+    public init(webSockets: any WebSocketDialer, rexClient: RexClient, rex: any RexRepository, servers: any ServersRepository, toaster: Toaster, copier: Copier, sender: TerminalSender,
                 alertSystem: any AlertSystem, alerts: AlertWatcher,
                 serversPresenter: Instantiator<ServersPresenter>, sessionsPresenter: Instantiator<SessionsPresenter>, panePresenter: Instantiator<PanePresenter>,
                 newTerminalPresenter: Instantiator<NewTerminalPresenter>,
@@ -57,6 +58,7 @@ public final class AppComponent: Instantiable {
         self.servers = servers
         self.toaster = toaster
         self.copier = copier
+        self.sender = sender
         self.alertSystem = alertSystem
         self.alerts = alerts
         self.serversPresenter = serversPresenter

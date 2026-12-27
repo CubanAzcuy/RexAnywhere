@@ -47,7 +47,7 @@ final class PresenterTests: XCTestCase {
         rex.snapshot = work
         rex.link = .connected("x")
         rex.screens["b1"] = "Do you want to proceed?\n❯ 1. Yes\n  2. No"
-        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster, copier: Copier()) }
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster, copier: Copier(), sender: TerminalSender(rex: rex, toaster: toaster)) }
         let asked = try await screen.state { $0.prompt != nil }
         XCTAssertEqual(asked.terminal, agent)
         screen.send(.optionClicked(try XCTUnwrap(asked.prompt?.options.last)))
@@ -59,7 +59,7 @@ final class PresenterTests: XCTestCase {
     func testPane_aReplyIsSentOnce_andTheDraftIsEmptied() async throws {
         rex.snapshot = work
         rex.link = .connected("x")
-        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster, copier: Copier()) }
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster, copier: Copier(), sender: TerminalSender(rex: rex, toaster: toaster)) }
         screen.send(.draftChanged("ls -la"))
         screen.send(.sendClicked)
         try await screen.state { $0.draft.isEmpty && !$0.isSending }
@@ -74,7 +74,7 @@ final class PresenterTests: XCTestCase {
         rex.snapshot = work
         rex.link = .connected("x")
         rex.failure = RexFailure(code: "not_found", message: "block not found", status: 404)
-        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster, copier: Copier()) }
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster, copier: Copier(), sender: TerminalSender(rex: rex, toaster: toaster)) }
         screen.send(.draftChanged("hello"))
         screen.send(.sendClicked)
         try await screen.state { $0.isSending }
@@ -100,7 +100,7 @@ final class PresenterTests: XCTestCase {
         rex.snapshot = work
         rex.link = .connected("x")
         rex.screens["b2"] = "$ ls\nREADME.md"
-        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster, copier: Copier()) }
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster, copier: Copier(), sender: TerminalSender(rex: rex, toaster: toaster)) }
         let first = try await screen.state { !$0.screen.isEmpty }
         XCTAssertEqual(first.screen, TerminalScreen(plain: "$ ls\nREADME.md"))
         XCTAssertEqual(first.sessionLabel, "work")
