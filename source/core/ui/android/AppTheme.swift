@@ -1,51 +1,58 @@
-import DataRexApi
+import CorePresenter
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// Material 3, light or dark as the system says.
+/// Material 3, light or dark as the system says. Light has a soft grey behind white cards, dark has raised grey cards on near black.
 @Composable
 public func AppTheme(_ content: @escaping () -> Void) {
-    MaterialTheme(colorScheme: LocalColorScheme.current.isDark ? darkColors : lightColors, content: content)
+    let isDark = LocalColorScheme.current.isDark
+    let view = LocalView.current
+    DisposableEffect(isDark) {
+        view?.setDarkSystemBarIcons(!isDark)
+        return {}
+    }
+    MaterialTheme(colorScheme: isDark ? darkColors : lightColors, content: content)
 }
-private let darkColors = darkColorScheme(primary: Color(0xFF9ECAFF), onPrimary: Color(0xFF003258), secondary: Color(0xFFFFB86C))
-private let lightColors = lightColorScheme(primary: Color(0xFF1F6FB5), secondary: Color(0xFFB25E00))
 
+public let darkColors = darkColorScheme(
+    primary: Color(0xFFA8C8FF), onPrimary: Color(0xFF06305F), primaryContainer: Color(0xFF254776), onPrimaryContainer: Color(0xFFD6E3FF),
+    secondaryContainer: Color(0xFF3D4758), onSecondaryContainer: Color(0xFFDAE2F9), background: Color(0xFF111318), onBackground: Color(0xFFE2E2E9),
+    surface: Color(0xFF111318), onSurface: Color(0xFFE2E2E9), onSurfaceVariant: Color(0xFFC4C6D0), outline: Color(0xFF8E9099), outlineVariant: Color(0xFF3A3D45),
+    surfaceContainer: Color(0xFF1E2025), surfaceContainerHigh: Color(0xFF282A2F), surfaceContainerHighest: Color(0xFF33353A), surfaceContainerLow: Color(0xFF1C1E23))
+
+public let lightColors = lightColorScheme(
+    primary: Color(0xFF2F5DA8), onPrimary: Color(0xFFFFFFFF), primaryContainer: Color(0xFFD6E3FF), onPrimaryContainer: Color(0xFF001B3D),
+    secondaryContainer: Color(0xFFDAE2F9), onSecondaryContainer: Color(0xFF131C2B), background: Color(0xFFEFF0F6), onBackground: Color(0xFF1A1B20),
+    surface: Color(0xFFEFF0F6), onSurface: Color(0xFF1A1B20), onSurfaceVariant: Color(0xFF44474F), outline: Color(0xFF74777F), outlineVariant: Color(0xFFD5D7E0),
+    surfaceContainer: Color(0xFFFFFFFF), surfaceContainerHigh: Color(0xFFFFFFFF), surfaceContainerHighest: Color(0xFFE6E8EF), surfaceContainerLow: Color(0xFFFFFFFF))
+
+/// A bar of the screen's own colour with a title, and a way back when there is one.
 @Composable
 public func AppTopBar(_ title: String, onBack: (() -> Void)? = nil, actions: @escaping () -> Void = {}) {
-    TopAppBar(title: { Text(title, overflow: .ellipsis, maxLines: 1) },
+    let background = MaterialThemeValues.colorScheme.background
+    TopAppBar(title: { Text(title, size: 22, overflow: .ellipsis, maxLines: 1) },
               navigationIcon: { if let onBack { IconButton(onClick: onBack) { Icon(imageVector: arrowBackIcon, contentDescription: "Back") } } },
-              actions: actions)
+              actions: actions, colors: TopAppBarDefaults.topAppBarColors(containerColor: background, scrolledContainerColor: background))
 }
 
-/// Material's "arrow back", "add" and "more vert".
-public let arrowBackIcon = icon("ArrowBack", "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z", autoMirror: true)
-public let addIcon = icon("Add", "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z")
-public let moreIcon = icon("MoreVert", "M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z")
-
-private func icon(_ name: String, _ path: String, autoMirror: Bool = false) -> ImageVector {
-    ImageVector.Builder(name: name, defaultWidth: 24, defaultHeight: 24, viewportWidth: 24, viewportHeight: 24, autoMirror: autoMirror)
-        .addPath(addPathNodes(path), fill: SolidColor(.black)).build()
-}
-
-/// The colour that says what a terminal's program is doing.
+/// A heading above a card.
 @Composable
-public func statusColor(_ terminal: RexTerminal) -> Color {
-    let colors = MaterialThemeValues.colorScheme
-    switch terminal.status?.state {
-    case .blocked: return Color(0xFFF08C00)
-    case .working: return colors.primary
-    case .done: return Color(0xFF2F9E44)
-    case .error: return colors.error
-    case .idle, nil: return colors.outlineVariant
+public func SectionHeading(_ text: String, _ modifier: Modifier = .empty) {
+    Text(text, modifier: modifier, size: 13, fontWeight: .semibold, color: MaterialThemeValues.colorScheme.onSurfaceVariant)
+}
+
+/// Rows that belong together, on one rounded card.
+@Composable
+public func GroupCard(_ modifier: Modifier = .empty, content: @escaping () -> Void) {
+    Surface(modifier.fillMaxWidth(), shape: .rounded(20), color: MaterialThemeValues.colorScheme.surfaceContainer) {
+        Column(Modifier.empty.fillMaxWidth()) { content() }
     }
 }
 
-/// A terminal in a list: a dot for its status, its name, and what it is doing below.
+/// The full-width button that does what the screen is for.
 @Composable
-public func TerminalRow(_ terminal: RexTerminal, onClick: @escaping () -> Void) {
-    let detail = terminalDetail(terminal)
-    ListItem(onClick: onClick, leadingContent: { Box(Modifier.empty.size(12).background(statusColor(terminal), shape: .circle)) },
-             supportingContent: detail.isEmpty ? nil : { Text(detail, overflow: .ellipsis, maxLines: 2) }) {
-        Text(terminal.name, overflow: .ellipsis, maxLines: 1)
+public func WideButton(_ text: String, enabled: Bool = true, onClick: @escaping () -> Void) {
+    Button(onClick: onClick, modifier: Modifier.empty.fillMaxWidth().heightIn(min: 52), enabled: enabled, shape: .rounded(percent: 50)) {
+        Text(text, size: 16, fontWeight: .semibold)
     }
 }

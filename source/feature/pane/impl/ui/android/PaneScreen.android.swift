@@ -5,45 +5,164 @@ import DataRexApi
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// Android: Material 3. The terminal's text fills the screen; below it the question's answers as buttons, the keys a phone lacks, and a field
-/// for the reply, which rise with the keyboard.
+private let paneColor = Color(0xFF000000 | materialTerminalBackground)
+private let barColor = Color(0xFF1A1D23)
+
+/// Android: Material 3, always dark. The terminal is the screen: a slim bar above it, and below it a question's answers as buttons, a row of
+/// the keys a phone lacks, and a field for the reply, which rise with the keyboard.
 @Composable
 func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
+    let isDark = LocalColorScheme.current.isDark
+    let view = LocalView.current
+    // The system's clock and icons are light over this screen, whatever the appearance, and back to its own after.
+    DisposableEffect(isDark) {
+        view?.setDarkSystemBarIcons(false)
+        return { view?.setDarkSystemBarIcons(!isDark) }
+    }
+    MaterialTheme(colorScheme: darkColors) { PaneContent(screen) }
+}
+
+@Composable
+private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
     let state = screen.state, send = screen.eventSink
-    Scaffold(topBar: { AppTopBar(state.terminal?.name ?? "Terminal", onBack: { send(.backClicked) }, actions: { TextButton(onClick: { send(.closeClicked) }) { Text("Close") } }) }) { bars in
-        Column(Modifier.empty.fillMaxSize().padding(bars).imePadding()) {
-            TerminalText(state.screen.text, Modifier.empty.weight(1).fillMaxWidth())
-            if let prompt = state.prompt { PromptButtons(prompt, send) }
-            KeysRow(state, send)
-            ReplyRow(state, send)
+    Surface(Modifier.empty.fillMaxSize(), color: paneColor, contentColor: Color(0xFFE6E6E6)) {
+        Column(Modifier.empty.fillMaxSize()) {
+            PaneBar(state, send)
+            TerminalView(state.screen, wraps: state.wraps, Modifier.empty.weight(1).fillMaxWidth())
+            if let prompt = state.prompt {
+                PromptCard(prompt, isPermission: state.terminal?.status?.waiting == .permission, send)
+            }
+            Column(Modifier.empty.fillMaxWidth().background(barColor).navigationBarsPadding().imePadding()) {
+                TrayToggles(state.tray, send)
+                switch state.tray {
+                case .keys: KeyGrid(state.keys, send)
+                case .quick: QuickTray(state.quickGroups, send)
+                case .none: KeyRow(state.keys, send)
+                }
+                ReplyRow(state, send)
+            }
         }
     }
 }
 
-/// Monospaced and small; wider lines scroll sideways. It follows the end unless the reader went up.
 @Composable
-func TerminalText(_ text: String, _ modifier: Modifier) {
-    let down = rememberScrollState(), sideways = rememberScrollState()
-    let follows = remember { mutableStateOf(true) }
-    LaunchedEffect(text) { _ in
-        if follows.value { down.scrollTo(down.maxValue) }
+private func PaneBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
+    let open = remember { mutableStateOf(false) }
+    let terminal = state.terminal
+    TopAppBar(title: {
+        Row(horizontalArrangement: .spacedBy(8), verticalAlignment: .center) {
+            if let terminal { ProgramBadge(terminal, size: 28, behind: paneColor) }
+            Column {
+                let title = terminal.map(terminalTitle) ?? "Terminal", place = terminal.map(terminalPlace) ?? ""
+                Text(barTitle(title, place), size: 16, lineHeight: .sp(21), overflow: .ellipsis, maxLines: 1)
+                if !state.sessionLabel.isEmpty {
+                    Text(state.sessionLabel, size: 13, color: Color(0xFFA9AFBC), lineHeight: .sp(17), overflow: .ellipsis, maxLines: 1)
+                }
+            }
+        }
+    }, navigationIcon: {
+        IconButton(onClick: { send(.backClicked) }) { Icon(imageVector: arrowBackIcon, contentDescription: "Back") }
+    }, actions: {
+        Box {
+            IconButton(onClick: { open.value = true }) { Icon(imageVector: moreIcon, contentDescription: "More") }
+            DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
+                DropdownMenuItem(text: { Text("Wrap Lines", size: 16) }, onClick: { open.value = false; send(.wrapToggled) },
+                                 leadingIcon: { Icon(imageVector: wrapIcon, contentDescription: nil) },
+                                 trailingIcon: state.wraps ? { Icon(imageVector: checkIcon, contentDescription: "On") } : nil)
+                DropdownMenuItem(text: { Text("Close Terminal", size: 16, color: MaterialThemeValues.colorScheme.error) },
+                                 onClick: { open.value = false; send(.closeClicked) },
+                                 leadingIcon: { Icon(imageVector: closeIcon, contentDescription: nil, tint: MaterialThemeValues.colorScheme.error) })
+            }
+        }
+    }, colors: TopAppBarDefaults.topAppBarColors(containerColor: paneColor, scrolledContainerColor: paneColor))
+}
+
+private func barTitle(_ title: String, _ place: String) -> AnnotatedString {
+    let builder = AnnotatedString.Builder()
+    builder.withStyle(SpanStyle(fontWeight: .semibold)) { $0.append(materialPlainSymbols(title)) }
+    if !place.isEmpty { builder.withStyle(SpanStyle(color: Color(0xFFA9AFBC), fontSize: .sp(13))) { $0.append("  " + place) } }
+    return builder.toAnnotatedString()
+}
+
+/// The program's question, one full-width row for each answer.
+@Composable
+private func PromptCard(_ prompt: Prompt, isPermission: Bool, _ send: EventSink<PaneEvent>) {
+    let colors = MaterialThemeValues.colorScheme
+    Surface(Modifier.empty.fillMaxWidth().padding(start: 8, end: 8, bottom: 8).heightIn(max: 330), shape: .rounded(16), color: barColor) {
+        Column(Modifier.empty.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12), verticalArrangement: .spacedBy(8)) {
+            Text(isPermission ? "PERMISSION REQUIRED" : "QUESTION", size: 13, fontWeight: .semibold, color: Color(0xFFFFB454), letterSpacing: .sp(1))
+            if !prompt.question.isEmpty { Text(materialPlainSymbols(prompt.question), size: 16, lineHeight: .sp(22)) }
+            for option in prompt.options {
+                key(option.number) {
+                    Surface(onClick: { send(.optionClicked(option)) }, modifier: Modifier.empty.fillMaxWidth(), shape: .rounded(12), color: Color(0xFF262A33),
+                            border: BorderStroke(option.isPointed ? 2 : 1, option.isPointed ? colors.primary : Color(0xFF3A3F4B))) {
+                        Row(Modifier.empty.fillMaxWidth().heightIn(min: 50).padding(horizontal: 12, vertical: 8), horizontalArrangement: .spacedBy(12),
+                            verticalAlignment: .center) {
+                            Box(Modifier.empty.size(28).background(paneColor, shape: .rounded(6)), contentAlignment: .center) {
+                                Text("\(option.number)", size: 15, fontDesign: .monospaced)
+                            }
+                            Text(materialPlainSymbols(option.text), modifier: Modifier.empty.weight(1), size: 16, lineHeight: .sp(21))
+                        }
+                    }
+                }
+            }
+        }
     }
-    SideEffect { follows.value = down.maxValue - down.value < 40 }
-    Box(modifier.background(Color(0xFF16181D)).verticalScroll(down).horizontalScroll(sideways).padding(8)) {
-        Text(text.isEmpty ? " " : text, size: 11, fontDesign: .monospaced, color: Color(0xFFE6E6E6), softWrap: false)
+}
+
+/// The two toggles: all keys, and ready-made replies.
+@Composable
+private func TrayToggles(_ tray: PaneTray, _ send: EventSink<PaneEvent>) {
+    Row(Modifier.empty.fillMaxWidth().padding(horizontal: 8), horizontalArrangement: .spacedBy(8), verticalAlignment: .center) {
+        TrayToggle("Keys", keyboardIcon, isOpen: tray == .keys) { send(.trayClicked(.keys)) }
+        TrayToggle("Quick", boltIcon, isOpen: tray == .quick) { send(.trayClicked(.quick)) }
     }
 }
 
 @Composable
-func PromptButtons(_ prompt: Prompt, _ send: EventSink<PaneEvent>) {
-    Column(Modifier.empty.fillMaxWidth().padding(horizontal: 12, vertical: 8), verticalArrangement: .spacedBy(4)) {
-        if !prompt.question.isEmpty { Text(prompt.question, style: MaterialThemeValues.typography.titleSmall) }
-        for option in prompt.options {
-            key(option.number) {
-                if option.isPointed {
-                    Button(onClick: { send(.optionClicked(option)) }, modifier: Modifier.empty.fillMaxWidth()) { Text("\(option.number). \(option.text)") }
-                } else {
-                    FilledTonalButton(onClick: { send(.optionClicked(option)) }, modifier: Modifier.empty.fillMaxWidth()) { Text("\(option.number). \(option.text)") }
+private func TrayToggle(_ text: String, _ image: ImageVector, isOpen: Bool, onClick: @escaping () -> Void) {
+    let color = isOpen ? Color(0xFFD6E3FF) : Color(0xFFC4C6D0)
+    Surface(onClick: onClick, shape: .rounded(percent: 50), color: isOpen ? Color(0xFF254776) : Color.clear, contentColor: color) {
+        Row(Modifier.empty.heightIn(min: 44).padding(horizontal: 14), horizontalArrangement: .spacedBy(8), verticalAlignment: .center) {
+            Icon(imageVector: image, contentDescription: nil, modifier: Modifier.empty.size(20))
+            Text(text, size: 15, fontWeight: .medium)
+        }
+    }
+}
+
+@Composable
+private func KeyCap(_ key: TerminalKey, _ modifier: Modifier, _ send: EventSink<PaneEvent>) {
+    let label = materialKeyLabel(key)
+    Surface(onClick: { send(.keyClicked(key)) }, modifier: modifier, shape: .rounded(10), color: Color(0xFF2B2F38), contentColor: Color(0xFFF0F1F5)) {
+        Box(Modifier.empty.heightIn(min: 46).padding(horizontal: 8), contentAlignment: .center) {
+            Text(label, size: label.count == 1 ? 20 : 15, fontWeight: .medium, fontDesign: .monospaced, softWrap: false, maxLines: 1)
+        }
+    }
+}
+
+/// Always there above the field: one row that scrolls sideways.
+@Composable
+private func KeyRow(_ keys: [TerminalKey], _ send: EventSink<PaneEvent>) {
+    Row(Modifier.empty.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal: 8, vertical: 4), horizontalArrangement: .spacedBy(6)) {
+        for terminalKey in materialKeyRow(keys) {
+            key(terminalKey) { KeyCap(terminalKey, Modifier.empty.widthIn(min: 52), send) }
+        }
+    }
+}
+
+/// Every key, the arrows together.
+@Composable
+private func KeyGrid(_ keys: [TerminalKey], _ send: EventSink<PaneEvent>) {
+    Column(Modifier.empty.fillMaxWidth().padding(horizontal: 8, vertical: 4), verticalArrangement: .spacedBy(6)) {
+        for (number, row) in materialKeyGrid(keys).enumerated() {
+            key(number) {
+                Row(Modifier.empty.fillMaxWidth(), horizontalArrangement: .spacedBy(6)) {
+                    for (column, terminalKey) in row.enumerated() {
+                        key(column) {
+                            if let terminalKey { KeyCap(terminalKey, Modifier.empty.weight(1), send) }
+                            else { Spacer(Modifier.empty.weight(1)) }
+                        }
+                    }
                 }
             }
         }
@@ -51,21 +170,48 @@ func PromptButtons(_ prompt: Prompt, _ send: EventSink<PaneEvent>) {
 }
 
 @Composable
-func KeysRow(_ state: PaneState, _ send: EventSink<PaneEvent>) {
-    Row(Modifier.empty.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal: 8), horizontalArrangement: .spacedBy(6), verticalAlignment: .center) {
-        for reply in state.quickGroups.flatMap(\.replies) {
-            key(reply) { AssistChip(onClick: { send(.quickReplyClicked(reply)) }, label: { Text(reply) }) }
-        }
-        for terminalKey in state.keys {
-            key(terminalKey) { AssistChip(onClick: { send(.keyClicked(terminalKey)) }, label: { Text(terminalKey.label) }) }
+private func QuickTray(_ groups: [QuickGroup], _ send: EventSink<PaneEvent>) {
+    Column(Modifier.empty.fillMaxWidth().heightIn(max: 260).verticalScroll(rememberScrollState()).padding(horizontal: 12, vertical: 4),
+           verticalArrangement: .spacedBy(6)) {
+        for group in groups {
+            key(group.title) {
+                Text(group.title.uppercased(), modifier: Modifier.empty.padding(top: 4), size: 13, fontWeight: .semibold, color: Color(0xFFA9AFBC),
+                     letterSpacing: .sp(1))
+                for start in stride(from: 0, to: group.replies.count, by: 2) {
+                    key(start) {
+                        Row(Modifier.empty.fillMaxWidth(), horizontalArrangement: .spacedBy(8)) {
+                            QuickButton(group.replies[start], Modifier.empty.weight(1), send)
+                            if start + 1 < group.replies.count { QuickButton(group.replies[start + 1], Modifier.empty.weight(1), send) }
+                            else { Spacer(Modifier.empty.weight(1)) }
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-func ReplyRow(_ state: PaneState, _ send: EventSink<PaneEvent>) {
-    Row(Modifier.empty.fillMaxWidth().padding(start: 12, top: 4, end: 12, bottom: 12), horizontalArrangement: .spacedBy(8), verticalAlignment: .bottom) {
-        OutlinedTextField(value: state.draft, onValueChange: { send(.draftChanged($0)) }, modifier: Modifier.empty.weight(1), placeholder: { Text("Reply") }, maxLines: 5)
-        Button(onClick: { send(.sendClicked) }, enabled: state.terminal != nil && !state.isSending) { Text("Send") }
+private func QuickButton(_ reply: String, _ modifier: Modifier, _ send: EventSink<PaneEvent>) {
+    OutlinedButton(onClick: { send(.quickReplyClicked(reply)) }, modifier: modifier.heightIn(min: 48), shape: .rounded(12)) {
+        Text(reply, size: 15, color: Color(0xFFE6E6E6), textAlign: .center, maxLines: 2)
+    }
+}
+
+@Composable
+private func ReplyRow(_ state: PaneState, _ send: EventSink<PaneEvent>) {
+    let field = Color(0xFF262A33)
+    Row(Modifier.empty.fillMaxWidth().padding(start: 8, top: 4, end: 8, bottom: 8), horizontalArrangement: .spacedBy(8), verticalAlignment: .bottom) {
+        TextField(value: state.draft, onValueChange: { send(.draftChanged($0)) }, modifier: Modifier.empty.weight(1),
+                  placeholder: { Text("Type a reply…") }, keyboardOptions: KeyboardOptions(capitalization: .none), maxLines: 5, shape: .rounded(16),
+                  colors: TextFieldDefaults.colors(focusedContainerColor: field, unfocusedContainerColor: field, focusedIndicatorColor: .clear,
+                                                   unfocusedIndicatorColor: .clear, focusedPlaceholderColor: Color(0xFFA9AFBC),
+                                                   unfocusedPlaceholderColor: Color(0xFFA9AFBC)))
+        FilledIconButton(onClick: { send(.sendClicked) }, modifier: Modifier.empty.size(56), enabled: state.terminal != nil && !state.isSending, shape: .circle,
+                         colors: IconButtonDefaults.filledIconButtonColors(containerColor: Color(0xFFE6E6E6), contentColor: Color(0xFF14161A),
+                                                                           disabledContainerColor: Color(0xFF3A3F4B), disabledContentColor: Color(0xFF9097A6))) {
+            if state.isSending { CircularProgressIndicator(modifier: Modifier.empty.size(22), color: Color(0xFFE6E6E6)) }
+            else { Icon(imageVector: sendIcon, contentDescription: "Send") }
+        }
     }
 }

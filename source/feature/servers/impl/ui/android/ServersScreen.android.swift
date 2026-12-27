@@ -4,30 +4,64 @@ import DataServersApi
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// Android: Material 3. The field first, the known servers below it.
+/// Android: Material 3. What this is for, the field with its button, and the known servers on a card.
 @Composable
 func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
     let state = screen.state, send = screen.eventSink
     let keyboard = LocalSoftwareKeyboardController.current
+    let colors = MaterialThemeValues.colorScheme
     let connect = { keyboard?.hide(); send(.connectClicked) }
-    Scaffold(topBar: { AppTopBar("Rex servers") }) { bars in
-        Column(Modifier.empty.fillMaxSize().padding(bars).verticalScroll(rememberScrollState())) {
-            Column(Modifier.empty.fillMaxWidth().padding(16), verticalArrangement: .spacedBy(12)) {
-                OutlinedTextField(value: state.address, onValueChange: { send(.addressChanged($0)) }, modifier: Modifier.empty.fillMaxWidth(),
-                                  label: { Text("Server address") }, placeholder: { Text("https://rex.my-tailnet.ts.net") },
-                                  supportingText: { Text(state.problem.isEmpty ? "A Rex server you can reach, such as one on your tailnet." : state.problem) },
-                                  isError: !state.problem.isEmpty,
-                                  keyboardOptions: KeyboardOptions(capitalization: .none, autoCorrectEnabled: false, keyboardType: .uri, imeAction: .go),
-                                  keyboardActions: KeyboardActions(onGo: connect), singleLine: true)
-                Button(onClick: connect, enabled: !state.address.isEmpty) { Text("Connect") }
+    Scaffold(topBar: { AppTopBar("Servers") }) { bars in
+        Column(Modifier.empty.fillMaxSize().padding(bars).imePadding().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max: 640).padding(start: 16, top: 4, end: 16, bottom: 24),
+               verticalArrangement: .spacedBy(16)) {
+            Text("Connect to a Rex server. Enter its address, such as one on your tailnet.", modifier: Modifier.empty.padding(horizontal: 4),
+                 size: 16, color: colors.onSurfaceVariant, lineHeight: .sp(23))
+            TextField(value: state.address, onValueChange: { send(.addressChanged($0)) }, modifier: Modifier.empty.fillMaxWidth(),
+                      label: { Text("Server address") }, placeholder: { Text("https://rex.my-tailnet.ts.net", overflow: .ellipsis, maxLines: 1) },
+                      isError: !state.problem.isEmpty,
+                      keyboardOptions: KeyboardOptions(capitalization: .none, autoCorrectEnabled: false, keyboardType: .uri, imeAction: .go),
+                      keyboardActions: KeyboardActions(onGo: connect), singleLine: true, shape: .rounded(16),
+                      colors: TextFieldDefaults.colors(focusedContainerColor: colors.surfaceContainer, unfocusedContainerColor: colors.surfaceContainer,
+                                                       errorContainerColor: colors.surfaceContainer, focusedIndicatorColor: .clear, unfocusedIndicatorColor: .clear,
+                                                       errorIndicatorColor: .clear))
+            if !state.problem.isEmpty {
+                Text(state.problem, modifier: Modifier.empty.padding(horizontal: 4), size: 14, color: colors.error, lineHeight: .sp(20))
             }
-            for server in state.servers {
-                key(server.id) {
-                    ListItem(onClick: { send(.serverClicked(server)) }, trailingContent: { TextButton(onClick: { send(.removeClicked(server)) }) { Text("Remove") } }) {
-                        Text(server.title, overflow: .ellipsis, maxLines: 1)
+            WideButton("Connect", enabled: !state.address.isEmpty, onClick: connect)
+            if !state.servers.isEmpty {
+                Column(Modifier.empty.fillMaxWidth().padding(top: 8), verticalArrangement: .spacedBy(8)) {
+                    SectionHeading("Saved servers", Modifier.empty.padding(start: 16))
+                    GroupCard {
+                        for (index, server) in state.servers.enumerated() {
+                            key(server.id) {
+                                if index > 0 { HorizontalDivider(Modifier.empty.padding(start: 64), color: MaterialThemeValues.colorScheme.outlineVariant) }
+                                ServerRow(server, send)
+                            }
+                        }
                     }
+                    Text("Touch and hold a server to remove it.", modifier: Modifier.empty.padding(start: 16), size: 13, color: colors.onSurfaceVariant)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private func ServerRow(_ server: SavedServer, _ send: EventSink<ServersEvent>) {
+    let open = remember { mutableStateOf(false) }
+    let colors = MaterialThemeValues.colorScheme
+    Box {
+        Row(Modifier.empty.fillMaxWidth().combinedClickable(onLongClick: { open.value = true }) { send(.serverClicked(server)) }
+                .heightIn(min: 64).padding(start: 12, top: 10, end: 10, bottom: 10), verticalAlignment: .center) {
+            Box(Modifier.empty.size(36).background(colors.primaryContainer, shape: .rounded(10)), contentAlignment: .center) {
+                Icon(imageVector: serverIcon, contentDescription: nil, modifier: Modifier.empty.size(22), tint: colors.onPrimaryContainer)
+            }
+            Text(server.title, modifier: Modifier.empty.weight(1).padding(start: 12), size: 16, overflow: .ellipsis, maxLines: 2)
+            Icon(imageVector: chevronIcon, contentDescription: nil, tint: colors.onSurfaceVariant)
+        }
+        DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
+            DropdownMenuItem(text: { Text("Remove", size: 16, color: MaterialThemeValues.colorScheme.error) },
+                             onClick: { open.value = false; send(.removeClicked(server)) })
         }
     }
 }

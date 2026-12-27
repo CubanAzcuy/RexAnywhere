@@ -4,43 +4,136 @@ import DataRexApi
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// Android: Material 3. A heading for each session, a row for each terminal; nothing moves when one needs you.
+/// Android: Material 3. The server's name on top, then a heading and a card of terminals for each session. Nothing moves when one needs
+/// you: a floating button with a count leads to it.
 @Composable
 func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
     let state = screen.state, send = screen.eventSink
     let colors = MaterialThemeValues.colorScheme
-    Scaffold(topBar: { AppTopBar("Sessions", actions: { TextButton(onClick: { send(.serversClicked) }) { Text("Servers") } }) },
-             floatingActionButton: { FloatingActionButton(onClick: { send(.newClicked(sessionId: nil)) }) { Icon(imageVector: addIcon, contentDescription: "New session") } }) { bars in
-        Column(Modifier.empty.fillMaxSize().padding(bars).verticalScroll(rememberScrollState())) {
-            let problem = linkText(state.link)
+    let problem = linkText(state.link)
+    Scaffold(topBar: { SessionsBar(state.serverName, send) },
+             floatingActionButton: { if !state.needingYou.isEmpty { NeedsYouButton(state.needingYou.count, send) } }) { bars in
+        LazyColumn(Modifier.empty.fillMaxSize().padding(bars).wrapContentWidth().widthIn(max: 640), spacing: 8, contentPadding: EdgeInsets(left: 16, top: 4, right: 16, bottom: 104)) { list in
             if !problem.isEmpty {
-                Text(problem, modifier: Modifier.empty.fillMaxWidth().background(colors.errorContainer).padding(horizontal: 16, vertical: 12), color: colors.onErrorContainer)
-            }
-            if !state.needingYou.isEmpty {
-                ListItem(onClick: { send(.needsYouClicked) }, supportingContent: { Text(state.needingYou[0].name, overflow: .ellipsis, maxLines: 1) },
-                         colors: ListItemDefaults.colors(containerColor: colors.tertiaryContainer)) {
-                    Text(state.needingYou.count == 1 ? "1 terminal needs you" : "\(state.needingYou.count) terminals need you")
-                }
+                list.item(key: "link") { ProblemBanner(problem) }
             }
             for session in state.sessions {
-                key(session.id) { SessionGroup(session, send) }
+                list.item(key: session.id) { SessionGroup(session, send) }
             }
             if state.sessions.isEmpty, problem.isEmpty {
-                Text("No sessions yet. Start one with the plus button.", modifier: Modifier.empty.padding(24), color: colors.onSurfaceVariant)
+                list.item(key: "empty") {
+                    Column(Modifier.empty.fillMaxWidth().padding(horizontal: 16, vertical: 80), verticalArrangement: .spacedBy(16), horizontalAlignment: .center) {
+                        Icon(imageVector: serverIcon, contentDescription: nil, modifier: Modifier.empty.size(48), tint: colors.onSurfaceVariant)
+                        Text("No sessions yet", size: 18, fontWeight: .semibold)
+                        Button(onClick: { send(.newClicked(sessionId: nil)) }, modifier: Modifier.empty.heightIn(min: 48)) { Text("New Session", size: 16) }
+                    }
+                }
             }
-            Box(Modifier.empty.height(88))          // room for the button
         }
     }
 }
 
 @Composable
+private func SessionsBar(_ serverName: String, _ send: EventSink<SessionsEvent>) {
+    let open = remember { mutableStateOf(false) }
+    let background = MaterialThemeValues.colorScheme.background
+    TopAppBar(title: {
+        Row(horizontalArrangement: .spacedBy(12), verticalAlignment: .center) {
+            Icon(imageVector: serverIcon, contentDescription: nil, tint: MaterialThemeValues.colorScheme.onSurfaceVariant)
+            Text(serverName.isEmpty ? "Rex" : serverName, size: 20, fontWeight: .semibold, overflow: .ellipsis, maxLines: 1)
+        }
+    }, actions: {
+        Box {
+            IconButton(onClick: { open.value = true }) { Icon(imageVector: moreIcon, contentDescription: "More") }
+            DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
+                DropdownMenuItem(text: { Text("New Session", size: 16) }, onClick: { open.value = false; send(.newClicked(sessionId: nil)) })
+                DropdownMenuItem(text: { Text("Servers", size: 16) }, onClick: { open.value = false; send(.serversClicked) })
+            }
+        }
+    }, colors: TopAppBarDefaults.topAppBarColors(containerColor: background, scrolledContainerColor: background))
+}
+
+@Composable
+private func ProblemBanner(_ problem: String) {
+    let colors = MaterialThemeValues.colorScheme
+    Surface(Modifier.empty.fillMaxWidth(), shape: .rounded(16), color: colors.errorContainer, contentColor: colors.onErrorContainer) {
+        Row(Modifier.empty.padding(16), horizontalArrangement: .spacedBy(12), verticalAlignment: .center) {
+            Icon(imageVector: errorIcon, contentDescription: nil)
+            Text(problem, modifier: Modifier.empty.weight(1), size: 15)
+        }
+    }
+}
+
+@Composable
+private func NeedsYouButton(_ count: Int, _ send: EventSink<SessionsEvent>) {
+    let colors = MaterialThemeValues.colorScheme
+    BadgedBox(badge: { Badge { Text("\(count)", size: 13, fontWeight: .bold) } }) {
+        FloatingActionButton(onClick: { send(.needsYouClicked) }, shape: .circle, containerColor: colors.primary, contentColor: colors.onPrimary) {
+            Icon(imageVector: eyeIcon, contentDescription: "Show what needs you")
+        }
+    }
+}
+
+/// The session's heading, with a new tab at its right and closing on a long press, and its terminals on a card.
+@Composable
 private func SessionGroup(_ session: RexSession, _ send: EventSink<SessionsEvent>) {
-    Row(Modifier.empty.fillMaxWidth().padding(start: 16, top: 16, end: 4), verticalAlignment: .center) {
-        Text(session.label, modifier: Modifier.empty.weight(1), style: MaterialThemeValues.typography.titleSmall, color: MaterialThemeValues.colorScheme.primary)
-        TextButton(onClick: { send(.newClicked(sessionId: session.id)) }) { Text("New tab") }
+    let open = remember { mutableStateOf(false) }
+    let colors = MaterialThemeValues.colorScheme
+    let terminals = session.terminals
+    Column(Modifier.empty.fillMaxWidth()) {
+        Box {
+            Row(Modifier.empty.fillMaxWidth().combinedClickable(onLongClick: { open.value = true }) {}.padding(start: 16), verticalAlignment: .center) {
+                SectionHeading(session.label, Modifier.empty.weight(1))
+                IconButton(onClick: { send(.newClicked(sessionId: session.id)) }) {
+                    Icon(imageVector: addCircleIcon, contentDescription: "New tab in \(session.label)", tint: colors.onSurfaceVariant)
+                }
+            }
+            DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
+                DropdownMenuItem(text: { Text("Close Session", size: 16, color: MaterialThemeValues.colorScheme.error) },
+                                 onClick: { open.value = false; send(.closeSessionClicked(session)) })
+            }
+        }
+        if !terminals.isEmpty {
+            GroupCard {
+                for (index, terminal) in terminals.enumerated() {
+                    key(terminal.id) {
+                        if index > 0 { HorizontalDivider(Modifier.empty.padding(start: 64), color: MaterialThemeValues.colorScheme.outlineVariant) }
+                        TerminalRow(terminal, send)
+                    }
+                }
+            }
+        }
     }
-    for terminal in session.terminals {
-        key(terminal.id) { TerminalRow(terminal) { send(.terminalClicked(terminal)) } }
+}
+
+@Composable
+private func TerminalRow(_ terminal: RexTerminal, _ send: EventSink<SessionsEvent>) {
+    let colors = MaterialThemeValues.colorScheme
+    let detail = terminalDetail(terminal)
+    let word = statusWord(terminal)
+    let title = terminalTitle(terminal), place = terminalPlace(terminal)
+    let line = titleLine(title, place, colors.onSurfaceVariant)
+    Row(Modifier.empty.fillMaxWidth().clickable { send(.terminalClicked(terminal)) }.heightIn(min: 60).padding(start: 12, top: 10, end: 10, bottom: 10),
+        verticalAlignment: .center) {
+        ProgramBadge(terminal)
+        Column(Modifier.empty.weight(1).padding(start: 12), verticalArrangement: .spacedBy(2)) {
+            Text(line, size: 16, lineHeight: .sp(21), overflow: .ellipsis, maxLines: title.count > 30 ? 2 : 1)
+            if !detail.isEmpty {
+                Text(detail, size: 13, color: colors.onSurfaceVariant, lineHeight: .sp(18), overflow: .ellipsis, maxLines: 2)
+            }
+        }
+        if word == "Blocked" || word == "Error" {
+            Text(word, modifier: Modifier.empty.padding(start: 8).background(colors.secondaryContainer, shape: .rounded(percent: 50)).padding(horizontal: 8, vertical: 3),
+                 size: 12, fontWeight: .semibold, color: colors.onSecondaryContainer, maxLines: 1)
+        }
+        Icon(imageVector: chevronIcon, contentDescription: nil, modifier: Modifier.empty.padding(start: 2), tint: colors.onSurfaceVariant)
     }
-    HorizontalDivider()
+}
+
+/// The title, then the place in grey: a line that is too long loses the place first.
+private func titleLine(_ title: String, _ place: String, _ grey: Color) -> AnnotatedString {
+    let builder = AnnotatedString.Builder()
+    builder.withStyle(SpanStyle(fontWeight: .medium)) { $0.append(materialPlainSymbols(title)) }
+    if !place.isEmpty { builder.withStyle(SpanStyle(color: grey, fontSize: .sp(14))) { $0.append("  " + place) } }
+    return builder.toAnnotatedString()
 }

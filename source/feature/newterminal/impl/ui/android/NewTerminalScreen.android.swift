@@ -1,30 +1,54 @@
 import CorePresenter
 import CoreUI
+import DataRexApi
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// Android: Material 3. A short form.
+/// Android: Material 3. A short form on cards, the usual programs as chips, and one wide button.
 @Composable
 func NewTerminalScreen(_ screen: Screen<NewTerminalState, NewTerminalEvent>) {
     let state = screen.state, send = screen.eventSink
     let plain = KeyboardOptions(capitalization: .none, autoCorrectEnabled: false)
+    let colors = MaterialThemeValues.colorScheme
     Scaffold(topBar: { AppTopBar(state.sessionId == nil ? "New session" : "New tab", onBack: { send(.backClicked) }) }) { bars in
-        Column(Modifier.empty.fillMaxSize().padding(bars).verticalScroll(rememberScrollState()).padding(16), verticalArrangement: .spacedBy(12)) {
+        Column(Modifier.empty.fillMaxSize().padding(bars).imePadding().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max: 640).padding(start: 16, top: 4, end: 16, bottom: 24),
+               verticalArrangement: .spacedBy(20)) {
             if state.sessionId == nil {
-                OutlinedTextField(value: state.label, onValueChange: { send(.labelChanged($0)) }, modifier: Modifier.empty.fillMaxWidth(), label: { Text("Name") },
-                                  supportingText: { Text("Leave it empty and Rex chooses one.") }, keyboardOptions: plain, singleLine: true)
+                FormField("Name", state.label, "Leave it empty and Rex chooses one.", plain) { send(.labelChanged($0)) }
             }
-            OutlinedTextField(value: state.command, onValueChange: { send(.commandChanged($0)) }, modifier: Modifier.empty.fillMaxWidth(), label: { Text("Program") },
-                              supportingText: { Text("Leave it empty for a shell.") }, keyboardOptions: plain, singleLine: true)
-            Row(Modifier.empty.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement: .spacedBy(8)) {
-                for suggestion in state.suggestions {
-                    key(suggestion) { AssistChip(onClick: { send(.commandChanged(suggestion)) }, label: { Text(suggestion) }) }
+            Column(Modifier.empty.fillMaxWidth(), verticalArrangement: .spacedBy(8)) {
+                FormField("Program", state.command, "Leave it empty for a shell.", plain) { send(.commandChanged($0)) }
+                FlowRow(Modifier.empty.fillMaxWidth(), horizontalArrangement: .spacedBy(8)) {
+                    for suggestion in state.suggestions {
+                        key(suggestion) { ProgramChip(suggestion, selected: state.command == suggestion) { send(.commandChanged(suggestion)) } }
+                    }
                 }
             }
-            OutlinedTextField(value: state.directory, onValueChange: { send(.directoryChanged($0)) }, modifier: Modifier.empty.fillMaxWidth(), label: { Text("Directory") },
-                              supportingText: { Text(state.problem.isEmpty ? "On the server. Leave it empty for the home directory." : state.problem) },
-                              isError: !state.problem.isEmpty, keyboardOptions: plain, singleLine: true)
-            Button(onClick: { send(.startClicked) }, enabled: !state.isStarting) { Text(state.isStarting ? "Starting…" : "Start") }
+            FormField("Directory", state.directory, "On the server. Leave it empty for the home directory.", plain) { send(.directoryChanged($0)) }
+            if !state.problem.isEmpty {
+                Text(state.problem, modifier: Modifier.empty.padding(horizontal: 16), size: 14, color: colors.error, lineHeight: .sp(20))
+            }
+            WideButton(state.isStarting ? "Starting…" : "Start", enabled: !state.isStarting) { send(.startClicked) }
         }
     }
+}
+
+/// A field on a card of its own, with what to know below it.
+@Composable
+private func FormField(_ label: String, _ value: String, _ help: String, _ options: KeyboardOptions, onChange: @escaping (String) -> Void) {
+    let colors = MaterialThemeValues.colorScheme
+    Column(Modifier.empty.fillMaxWidth(), verticalArrangement: .spacedBy(6)) {
+        TextField(value: value, onValueChange: onChange, modifier: Modifier.empty.fillMaxWidth(), label: { Text(label) },
+                  keyboardOptions: options, singleLine: true, shape: .rounded(16),
+                  colors: TextFieldDefaults.colors(focusedContainerColor: colors.surfaceContainer, unfocusedContainerColor: colors.surfaceContainer,
+                                                   focusedIndicatorColor: .clear, unfocusedIndicatorColor: .clear))
+        Text(help, modifier: Modifier.empty.padding(horizontal: 16), size: 13, color: colors.onSurfaceVariant, lineHeight: .sp(18))
+    }
+}
+
+@Composable
+private func ProgramChip(_ program: String, selected: Bool, onClick: @escaping () -> Void) {
+    let terminal = RexTerminal(id: "", sessionId: "", windowId: "", program: program)
+    FilterChip(selected: selected, onClick: onClick, label: { Text(program, size: 15) }, modifier: Modifier.empty.heightIn(min: 40),
+               leadingIcon: { ProgramBadge(terminal, size: 22, behind: MaterialThemeValues.colorScheme.background) })
 }
