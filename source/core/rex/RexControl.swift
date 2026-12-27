@@ -1,0 +1,195 @@
+import CoreWebSocket
+import Foundation
+
+/// What this program tells the server about itself. People see it in Rex's list of clients.
+public struct RexClient: Hashable, Sendable {
+    public var name: String
+    public var version: String
+    /// macos, ios, linux, windows, freebsd, web, or other.
+    public var platform: String
+
+    public init(name: String, version: String, platform: String) {
+        self.name = name
+        self.version = version
+        self.platform = platform
+    }
+}
+
+/// The server's first message.
+public struct RexWelcome: Hashable, Sendable {
+    public var clientId: String?
+    /// Continues this client on a new connection, within a minute of losing the old one. A secret: never log it.
+    public var reconnectToken: String?
+    public var apiRevision: Int
+    public var maxMessageBytes: Int
+    public var isResumed: Bool
+}
+
+/// A request the server answered with an error. Branch on `code`; `message` is for people.
+public struct RexFailure: Error, Hashable, Sendable {
+    public let code: String
+    public let message: String
+    public let status: Int
+
+    public init(code: String, message: String, status: Int) {
+        self.code = code
+        self.message = message
+        self.status = status
+    }
+}
+
+public enum RexConnectionError: Error, Equatable, Sendable {
+    /// Something answered at the address, but not as a Rex server does.
+    case notRex(String)
+    /// The connection is gone. Requests that waited may or may not have run.
+    case closed(code: Int, reason: String)
+}
+
+/// An event, already taken out of its `session_event` wrapper.
+public struct RexEvent: Hashable, Sendable {
+    /// Its place among the events of this connection, from 1 up without gaps.
+    public var seq: Int
+    public var type: String
+    public var payload: JSONValue
+    /// The session it happened in; nil for the server's own events.
+    public var sessionId: String?
+
+    public init(seq: Int, type: String, payload: JSONValue, sessionId: String? = nil) {
+        self.seq = seq
+        self.type = type
+        self.payload = payload
+        self.sessionId = sessionId
+    }
+}
+
+/// The control connection of the Rex protocol (`rex.control.v1`): every method call and every event, as JSON over one WebSocket.
+/// Safe from any thread.
+public final class RexControl: @unchecked Sendable {
+    /// The API revision this code was written for. The server translates for older and newer ones.
+    public static let apiRevision = 31
+
+    /// Every event, in order. It ends when the connection does; `closed` then says why.
+    public let events: AsyncStream<RexEvent>
+    public private(set) var welcome = RexWelcome(apiRevision: 0, maxMessageBytes: 65536, isResumed: false)
+
+    private let socket: any WebSocket
+    private let eventsOut: AsyncStream<RexEvent>.Continuation
+    private let lock = NSLock()
+    private var waiting: [String: CheckedContinuation<(seq: Int, payload: JSONValue), Error>] = [:]
+    private var welcomed: CheckedContinuation<RexWelcome, Error>?
+    private var lastId = 0
+    private var end: RexConnectionError?
+
+    /// Why the connection ended, or nil while it is open.
+    public var closed: RexConnectionError? { lock.withLock { end } }
+
+    private init(_ socket: any WebSocket) {
+        self.socket = socket
+        (events, eventsOut) = AsyncStream<RexEvent>.makeStream()
+    }
+
+    /// Connects and says hello. `reconnectToken` is the one of the last welcome, to go on as the same client.
+    public static func open(_ dialer: any WebSocketDialer, _ endpoint: RexEndpoint, client: RexClient, reconnectToken: String? = nil) async throws -> RexControl {
+        let control = RexControl(try await dialer.open(endpoint.address("/api/control"), subprotocol: "rex.control.v1"))
+        var hello: [String: JSONValue] = [
+            "type": "hello", "api_revision": .number(Double(apiRevision)),
+            "client": ["kind": "app", "platform": .string(client.platform), "name": .string(String(client.name.prefix(64))), "version": .string(String(client.version.prefix(32)))],
+        ]
+        if let reconnectToken { hello["reconnect_token"] = .string(reconnectToken) }
+        do {
+            try control.socket.send(.text(JSONValue.object(hello).text))
+            control.welcome = try await withCheckedThrowingContinuation { welcomed in
+                control.welcomed = welcomed
+                Task.detached { await control.read() }
+            }
+        } catch {
+            control.socket.close()
+            throw (error as? WebSocketClosed).map { RexConnectionError.closed(code: $0.code, reason: $0.reason) } ?? error
+        }
+        return control
+    }
+
+    private func read() async {
+        var reason = RexConnectionError.closed(code: 1006, reason: "the connection was lost")
+        do {
+            for try await message in socket.messages {
+                guard case .text(let text) = message, let json = JSONValue(parsing: text) else { continue }
+                switch json["type"].string {
+                case "welcome":
+                    guard json["protocol"].string == "rex.control.v1" else { throw RexConnectionError.notRex("it speaks \(json["protocol"].string ?? "something else")") }
+                    let client = json["client"]
+                    take(&welcomed)?.resume(returning: RexWelcome(clientId: client["id"].string, reconnectToken: client["reconnect_token"].string,
+                                                                  apiRevision: json["api_revision"].int ?? 0, maxMessageBytes: json["limits"]["max_message_bytes"].int ?? 65536,
+                                                                  isResumed: client["resumed"].bool ?? false))
+                case "response":
+                    guard let id = json["id"].string, let asker = lock.withLock({ waiting.removeValue(forKey: id) }) else { continue }
+                    let error = json["error"]
+                    if error.isNull { asker.resume(returning: (json["seq"].int ?? 0, json["payload"])) } else {
+                        asker.resume(throwing: RexFailure(code: error["code"].string ?? "internal", message: error["message"].string ?? "", status: error["status"].int ?? 500))
+                    }
+                case "event":
+                    let seq = json["seq"].int ?? 0, event = json["payload"]
+                    if event["type"].string == "session_event" {
+                        let inner = event["payload"]["event"]
+                        eventsOut.yield(RexEvent(seq: seq, type: inner["type"].string ?? "", payload: inner["payload"], sessionId: event["payload"]["session_id"].string))
+                    } else {
+                        eventsOut.yield(RexEvent(seq: seq, type: event["type"].string ?? "", payload: event["payload"]))
+                    }
+                default: break               // a newer server's kind of message
+                }
+            }
+        } catch let closed as WebSocketClosed {
+            reason = .closed(code: closed.code, reason: closed.reason)
+        } catch let error as RexConnectionError {
+            reason = error
+            socket.close()
+        } catch {}
+        let (askers, welcomed) = lock.withLock {
+            end = reason
+            defer { waiting = [:]; self.welcomed = nil }
+            return (Array(waiting.values), self.welcomed)
+        }
+        welcomed?.resume(throwing: reason)
+        for asker in askers { asker.resume(throwing: reason) }
+        eventsOut.finish()
+    }
+
+    private func take<T>(_ value: inout T?) -> T? {
+        lock.withLock {
+            defer { value = nil }
+            return value
+        }
+    }
+
+    /// Calls a method and returns its result. Throws `RexFailure` when the server refuses, `RexConnectionError.closed` when the connection is gone.
+    @discardableResult
+    public func call(_ method: String, _ payload: JSONValue = [:]) async throws -> JSONValue { try await callWithSeq(method, payload).payload }
+
+    /// Also the `seq` of the last event the result already includes: apply only events with a higher one on top of it.
+    public func callWithSeq(_ method: String, _ payload: JSONValue = [:]) async throws -> (seq: Int, payload: JSONValue) {
+        try await withCheckedThrowingContinuation { asker in
+            let id: String? = lock.withLock {
+                guard end == nil else { return nil }
+                lastId += 1
+                waiting[String(lastId)] = asker
+                return String(lastId)
+            }
+            guard let id else { return asker.resume(throwing: closed ?? .closed(code: 1006, reason: "the connection is closed")) }
+            do {
+                try socket.send(.text(JSONValue.object(["type": "request", "id": .string(id), "method": .string(method), "payload": payload]).text))
+            } catch {
+                // Only if the reader hasn't already answered it with the reason the connection ended.
+                lock.withLock { waiting.removeValue(forKey: id) }?.resume(throwing: RexConnectionError.closed(code: 1006, reason: "the connection is closed"))
+            }
+        }
+    }
+
+    /// A method of a block, such as `com.superlogical.terminal.write`, whose own arguments go under `args`.
+    @discardableResult
+    public func callBlock(_ method: String, session: String, block: String, _ args: JSONValue = [:]) async throws -> JSONValue {
+        try await call(method, ["session_id": .string(session), "block_id": .string(block), "args": args])
+    }
+
+    /// Says goodbye, so the server forgets this client at once.
+    public func close() { socket.close() }
+}
