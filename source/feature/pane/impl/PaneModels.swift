@@ -60,6 +60,10 @@ public enum PaneEvent: UiEvent {
     /// Types the draft and presses Enter.
     case sendClicked
     case quickReplyClicked(String)
+    /// Keys that are text, typed straight into the terminal.
+    case typed(String)
+    /// Pasted straight into the terminal, with no Enter.
+    case pasted(String)
     case keyClicked(TerminalKey)
     case optionClicked(Prompt.Option)
     case wrapToggled

@@ -21,14 +21,17 @@ public let terminalScreenForeground: UInt32 = 0xE6E6E6
 
 /// From what a program asked for to what can be read: inverse swaps the two, and a colour too close to what is behind it (palette black or
 /// blue on the dark screen) is moved away from it. Dim text is drawn at 60 %, so its colour starts brighter.
-public func terminalInk(foreground: UInt32?, background: UInt32?, isDim: Bool, isInverse: Bool) -> TerminalInk {
-    var text = foreground ?? terminalScreenForeground, behind = background
+/// `screenText` and `screenGround` are the theme's, where the server told them. A theme's colours are chosen for its ground, so with
+/// `keeping` under the usual ratio they are left as they are unless they can hardly be seen at all.
+public func terminalInk(foreground: UInt32?, background: UInt32?, isDim: Bool, isInverse: Bool, screenText: UInt32 = terminalScreenForeground,
+                        screenGround: UInt32 = terminalScreenBackground, keeping: Double? = nil) -> TerminalInk {
+    var text = foreground ?? screenText, behind = background
     if isInverse {
         behind = text
-        text = background ?? terminalScreenBackground
+        text = background ?? screenGround
     }
-    let ratio = isDim ? 9.0 : 4.5
-    return TerminalInk(foreground: readableColor(text, on: behind ?? terminalScreenBackground, ratio: ratio), background: behind, opacity: isDim ? 0.6 : 1)
+    let ratio = keeping ?? (isDim ? 9.0 : 4.5)
+    return TerminalInk(foreground: readableColor(text, on: behind ?? screenGround, ratio: ratio), background: behind, opacity: isDim ? 0.6 : 1)
 }
 
 /// WCAG's contrast of two colours, 1 to 21.

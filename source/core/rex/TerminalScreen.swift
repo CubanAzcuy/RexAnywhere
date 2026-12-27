@@ -20,6 +20,33 @@ public enum TerminalColor: Hashable, Sendable, Codable {
                                           0x666C7A, 0xFF8B92, 0xA9EE95, 0xFFDA85, 0x8CC0FF, 0xDDACFA, 0x7FEBE8, 0xF5F7FA]
 }
 
+/// The colours of the server's theme, as `format` with `extra_palette` says them (OSC 4, and OSC 10 and 11 where given).
+public struct TerminalPalette: Hashable, Sendable, Codable {
+    /// 0xRRGGBB by number; a number that isn't here keeps the usual colour.
+    public var colors: [UInt8: UInt32]
+    public var foreground: UInt32?, background: UInt32?
+
+    public init(colors: [UInt8: UInt32] = [:], foreground: UInt32? = nil, background: UInt32? = nil) {
+        self.colors = colors
+        self.foreground = foreground
+        self.background = background
+    }
+
+    /// The colour of plain text. Rex sends no OSC 10 or 11: it makes its 256 colours from the theme, so that the first of the cube (16) is
+    /// the ground and the last (231) the text.
+    public var textColor: UInt32? { foreground ?? (colors[16] != nil ? colors[231] : nil) }
+    public var groundColor: UInt32? { background ?? (colors[231] != nil ? colors[16] : nil) }
+    public var isEmpty: Bool { colors.isEmpty && foreground == nil && background == nil }
+}
+
+public extension TerminalColor {
+    /// As `hex`, with the numbered colours of the theme where it has them.
+    func hex(in palette: TerminalPalette?) -> UInt32 {
+        if case .palette(let number) = self, let themed = palette?.colors[number] { return themed }
+        return hex
+    }
+}
+
 public struct TerminalStyle: Hashable, Sendable, Codable {
     /// Nil for the screen's own colour.
     public var foreground: TerminalColor?, background: TerminalColor?
@@ -64,16 +91,22 @@ public struct TerminalLine: Hashable, Sendable, Codable {
 /// What a terminal shows, with its styles.
 public struct TerminalScreen: Hashable, Sendable, Codable {
     public var lines: [TerminalLine]
+    /// Nil where the server didn't say.
+    public var palette: TerminalPalette?
 
     public static let empty = TerminalScreen()
 
-    public init(lines: [TerminalLine] = []) { self.lines = lines }
+    public init(lines: [TerminalLine] = [], palette: TerminalPalette? = nil) {
+        self.lines = lines
+        self.palette = palette
+    }
 
-    /// From text with escape sequences, as Rex's `format` gives it with `vt`. Styles (SGR) are kept and "cursor forward" becomes spaces; every
-    /// other sequence is skipped. Spaces at the end of a line that can't be seen, and empty lines at the end, are dropped.
+    /// From text with escape sequences, as Rex's `format` gives it with `vt`. Styles (SGR) and the palette (OSC 4, 10, 11) are kept and
+    /// "cursor forward" becomes spaces; every other sequence is skipped. Spaces at the end of a line that can't be seen, and empty lines at the end, are dropped.
     public init(vt: String) {
         var parser = VTParser(vt)
         lines = parser.parse()
+        palette = parser.palette.isEmpty ? nil : parser.palette
     }
 
     /// One plain run for each line.
@@ -88,7 +121,7 @@ public struct TerminalScreen: Hashable, Sendable, Codable {
     public var isEmpty: Bool { lines.allSatisfy(\.runs.isEmpty) }
 
     /// The last `count` lines.
-    public func last(_ count: Int) -> TerminalScreen { TerminalScreen(lines: Array(lines.suffix(max(0, count)))) }
+    public func last(_ count: Int) -> TerminalScreen { TerminalScreen(lines: Array(lines.suffix(max(0, count))), palette: palette) }
 }
 
 /// Reads scalar by scalar, as "\r\n" is a single `Character` in Swift.
@@ -100,6 +133,7 @@ private struct VTParser {
     private var pending = String.UnicodeScalarView()
     private var pendingStyle = TerminalStyle.plain
     private var style = TerminalStyle.plain
+    private(set) var palette = TerminalPalette()
 
     init(_ text: String) { input = Array(text.unicodeScalars) }
 
@@ -168,7 +202,12 @@ private struct VTParser {
         case "[":
             index += 1
             controlSequence()
-        case "]", "P", "X", "^", "_":
+        case "]":
+            index += 1
+            let start = index
+            skipString()
+            readColors(input[start ..< index])
+        case "P", "X", "^", "_":
             index += 1
             skipString()
         default:
@@ -205,6 +244,41 @@ private struct VTParser {
             default: index += 1
             }
         }
+    }
+
+    /// `4;<number>;<colour>` sets a numbered colour, `10;<colour>` the text's and `11;<colour>` the ground's. Other strings are nothing to us.
+    private mutating func readColors(_ string: ArraySlice<Unicode.Scalar>) {
+        var text = String.UnicodeScalarView()
+        for scalar in string {
+            if scalar.value == 0x07 || scalar.value == 0x1B || scalar.value == 0x0A { break }
+            text.append(scalar)
+        }
+        let parts = String(text).split(separator: ";", omittingEmptySubsequences: false)
+        guard let first = parts.first else { return }
+        switch first {
+        case "4" where parts.count >= 3:
+            for at in stride(from: 1, to: parts.count - 1, by: 2) {
+                if let number = UInt8(parts[at]), let color = Self.spec(parts[at + 1]) { palette.colors[number] = color }
+            }
+        case "10" where parts.count >= 2: palette.foreground = Self.spec(parts[1]) ?? palette.foreground
+        case "11" where parts.count >= 2: palette.background = Self.spec(parts[1]) ?? palette.background
+        default: break
+        }
+    }
+
+    /// `rgb:17/20/2a` (one to four digits a part) or `#17202a`.
+    private static func spec(_ text: Substring) -> UInt32? {
+        if text.hasPrefix("#") { return text.count == 7 ? UInt32(text.dropFirst(), radix: 16) : nil }
+        guard text.hasPrefix("rgb:") else { return nil }
+        let parts = text.dropFirst(4).split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 3 else { return nil }
+        var color: UInt32 = 0
+        for part in parts {
+            guard (1 ... 4).contains(part.count), let value = UInt32(part, radix: 16) else { return nil }
+            let most = UInt32(1) << UInt32(4 * part.count) - 1
+            color = color << 8 | (value * 255 + most / 2) / most
+        }
+        return color
     }
 
     /// Select Graphic Rendition: `1;38;5;208`, or with colons `38:2::255:128:0`.

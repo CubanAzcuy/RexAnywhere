@@ -26,8 +26,10 @@ public struct PanePresenter: Presenter, Instantiable {
         let wraps = rememberRetainedSaveable { true }
         let tray = rememberRetainedSaveable { PaneTray.none }
         let shown = rememberRetained { mutableStateOf(TerminalScreen.empty) }
-        /// What is being sent: work that follows this value, so the same text is never sent twice.
-        let sending = remember { mutableStateOf(Sending?.none) }
+        /// What waits to be sent, the first of it on its way: one at a time, so that keys arrive in the order they were pressed. `serial`
+        /// numbers them, so that the same key twice is two pieces of work.
+        let outbox = remember { mutableStateOf([Sending]()) }
+        let serial = remember { mutableStateOf(0) }
         let terminal = rex.snapshot.terminal(key.terminalId), link = rex.link
 
         // Reads while there is something to read from. A lost link stops it, a new one starts it again.
@@ -40,32 +42,38 @@ public struct PanePresenter: Presenter, Instantiable {
             }
         }
 
-        if let terminal, let work = sending.value {
-            StartedEffect(work) {
+        if let terminal, let work = outbox.value.first {
+            StartedEffect(work.number) {
                 do {
                     switch work.what {
-                    case .text(let reply): try await rex.send(reply, to: terminal)
+                    case .reply(let reply): try await rex.send(reply, to: terminal)
+                    case .typed(let text): try await rex.type(text, in: terminal)
+                    case .pasted(let text): try await rex.paste(text, to: terminal)
                     case .key(let key): try await rex.press(key, in: terminal)
                     }
-                    if case .text(let reply) = work.what, draft.value == reply { draft.value = "" }
-                } catch { toaster.show(describe(error)) }
-                if let read = try? await rex.screen(of: terminal) { shown.value = read }
-                if sending.value == work { sending.value = nil }
+                    if case .reply(let reply) = work.what, draft.value == reply { draft.value = "" }
+                } catch {
+                    toaster.show(describe(error))
+                    outbox.value = outbox.value.filter { $0.number == work.number }        // what was to follow it would make no sense
+                }
+                if outbox.value.count <= 1, let read = try? await rex.screen(of: terminal) { shown.value = read }
+                if outbox.value.first?.number == work.number { outbox.value.removeFirst() }
             }
         }
 
         let eventSink = rememberEventSink { (event: PaneEvent) in
             switch event {
             case .draftChanged(let new): draft.value = new
-            case .sendClicked: sending.value = Sending(.text(draft.value), after: sending.value)
+            case .sendClicked: addReply(draft.value, to: outbox, serial)
             case .quickReplyClicked(let reply):
-                sending.value = Sending(.text(reply), after: sending.value)
+                addReply(reply, to: outbox, serial)
                 tray.value = PaneTray.none
+            case .typed(let text): addTyped(text, to: outbox, serial)
+            case .pasted(let text): add(.pasted(text), to: outbox, serial)
             case .wrapToggled: wraps.value.toggle()
             case .trayClicked(let clicked): tray.value = tray.value == clicked ? PaneTray.none : clicked
-            case .keyClicked(let key): sending.value = Sending(.key(key), after: sending.value)
-            case .optionClicked(let option):
-                sending.value = Sending(.key(TerminalKey(Character(String(option.number)), ctrl: false)), after: sending.value)
+            case .keyClicked(let key): add(.key(key), to: outbox, serial)
+            case .optionClicked(let option): add(.key(TerminalKey(Character(String(option.number)), ctrl: false)), to: outbox, serial)
             case .closeClicked:
                 if let terminal { close(terminal) }
                 navigator.back()
@@ -75,7 +83,27 @@ public struct PanePresenter: Presenter, Instantiable {
         let sessionLabel = rex.snapshot.sessions.first { $0.id == terminal?.sessionId }?.label ?? ""
         // A prompt is only looked for at the end, so the whole screen need not be joined each time.
         return Screen(PaneState(terminal: terminal, link: link, screen: shown.value, prompt: Prompt(in: shown.value.last(60).text), draft: draft.value,
-                                isSending: sending.value != nil, wraps: wraps.value, tray: tray.value, sessionLabel: sessionLabel), eventSink)
+                                isSending: !outbox.value.isEmpty, wraps: wraps.value, tray: tray.value, sessionLabel: sessionLabel), eventSink)
+    }
+
+    private func add(_ what: Sending.What, to outbox: MutableState<[Sending]>, _ serial: MutableState<Int>) {
+        serial.value += 1
+        outbox.value.append(Sending(what, number: serial.value))
+    }
+
+    /// A reply already on its way isn't sent again.
+    private func addReply(_ reply: String, to outbox: MutableState<[Sending]>, _ serial: MutableState<Int>) {
+        guard !outbox.value.contains(where: { $0.what == .reply(reply) }) else { return }
+        add(.reply(reply), to: outbox, serial)
+    }
+
+    /// Typing that waits behind something on its way goes out in one piece.
+    private func addTyped(_ text: String, to outbox: MutableState<[Sending]>, _ serial: MutableState<Int>) {
+        if outbox.value.count > 1, case .typed(let before) = outbox.value[outbox.value.count - 1].what {
+            outbox.value[outbox.value.count - 1].what = .typed(before + text)
+        } else {
+            add(.typed(text), to: outbox, serial)
+        }
     }
 
     private func close(_ terminal: RexTerminal) {
@@ -85,14 +113,14 @@ public struct PanePresenter: Presenter, Instantiable {
     }
 }
 
-/// One thing to send. `number` makes the same key pressed twice two different pieces of work.
+/// One thing to send.
 struct Sending: Hashable {
-    enum What: Hashable { case text(String), key(TerminalKey) }
+    enum What: Hashable { case reply(String), typed(String), pasted(String), key(TerminalKey) }
     var what: What
     var number: Int
 
-    init(_ what: What, after last: Sending?) {
+    init(_ what: What, number: Int) {
         self.what = what
-        number = (last?.number ?? 0) + 1
+        self.number = number
     }
 }

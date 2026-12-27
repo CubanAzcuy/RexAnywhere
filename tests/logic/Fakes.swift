@@ -12,7 +12,7 @@ final class FakeRex: RexRepository {
     private let linkState = mutableStateOf(RexLink.none)
     private let snapshotState = mutableStateOf(RexSnapshot())
     var screens: [String: String] = [:]
-    var sent: [String] = [], pressed: [String] = [], closed: [String] = [], started: [TerminalProgram] = []
+    var sent: [String] = [], typed: [String] = [], pasted: [String] = [], inOrder: [String] = [], pressed: [String] = [], closed: [String] = [], started: [TerminalProgram] = []
     var failure: Error?
 
     var link: RexLink { get { linkState.value } set { linkState.value = newValue } }
@@ -25,7 +25,19 @@ final class FakeRex: RexRepository {
         if let failure { throw failure }
         sent.append(text)
     }
-    func press(_ key: TerminalKey, in terminal: RexTerminal) async throws { pressed.append(key.label) }
+    /// How long a typed piece takes to arrive.
+    var typingDelay = Duration.zero
+    func type(_ text: String, in terminal: RexTerminal) async throws {
+        try await Task.sleep(for: typingDelay)
+        if let failure { throw failure }
+        typed.append(text)
+        inOrder.append(text)
+    }
+    func paste(_ text: String, to terminal: RexTerminal) async throws { pasted.append(text) }
+    func press(_ key: TerminalKey, in terminal: RexTerminal) async throws {
+        pressed.append(key.label)
+        inOrder.append(key.label)
+    }
     func newSession(label: String, _ program: TerminalProgram) async throws -> String {
         if let failure { throw failure }
         started.append(program)

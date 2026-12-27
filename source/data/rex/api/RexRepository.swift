@@ -44,6 +44,10 @@ public protocol RexRepository: AnyObject {
     func screen(of terminal: RexTerminal) async throws -> TerminalScreen
     /// Types `text` as a paste, so a line break in it doesn't send it, and then presses Enter.
     func send(_ text: String, to terminal: RexTerminal) async throws
+    /// Types `text` as keys would, with no Enter and no paste marks.
+    func type(_ text: String, in terminal: RexTerminal) async throws
+    /// Pastes `text`, with no Enter.
+    func paste(_ text: String, to terminal: RexTerminal) async throws
     func press(_ key: TerminalKey, in terminal: RexTerminal) async throws
 
     /// A new session with one tab. Returns the id of its terminal.

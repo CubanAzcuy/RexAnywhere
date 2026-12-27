@@ -141,7 +141,8 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
 
     public func screen(of terminal: RexTerminal) async throws -> TerminalScreen {
         let control = try connection(), prefix = "com.superlogical.terminal."
-        let first = try await control.callBlock(prefix + "format", session: terminal.sessionId, block: terminal.id, ["format": "vt", "trim": true, "max_bytes": .number(Double(tailBytes))])
+        let first = try await control.callBlock(prefix + "format", session: terminal.sessionId, block: terminal.id,
+                                                ["format": "vt", "trim": true, "extra_palette": true, "max_bytes": .number(Double(tailBytes))])
         // With an id there is more than this answer holds. `max_bytes` counts the text as JSON, so that can be so below `tailBytes` too.
         guard let id = first["id"].int, let total = first["total"].int else { return TerminalScreen(vt: first["content"].string ?? "").last(maxLines) }
         let offset = max(0, total - tailBytes)
@@ -149,17 +150,27 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         let tail = try await control.callBlock(prefix + "blob_read", session: terminal.sessionId, block: terminal.id,
                                                ["id": .number(Double(id)), "offset": .number(Double(offset)), "max_bytes": .number(Double(tailBytes * 6))])
         let text = tail["data"].string ?? ""
-        return TerminalScreen(vt: offset > 0 ? fromFirstWholeLine(text) : text).last(maxLines)
+        var screen = TerminalScreen(vt: offset > 0 ? fromFirstWholeLine(text) : text).last(maxLines)
+        // The palette stands at the start, which a tail doesn't have.
+        if screen.palette == nil { screen.palette = TerminalScreen(vt: first["content"].string ?? "").palette }
+        return screen
     }
 
     public func send(_ text: String, to terminal: RexTerminal) async throws {
-        let control = try connection()
         if !text.isEmpty {
-            try await control.call("block.event", ["session_id": .string(terminal.sessionId), "block_id": .string(terminal.id), "event": ["type": "paste", "payload": ["text": .string(text)]]])
+            try await paste(text, to: terminal)
             // A program that reads a paste takes a moment to show it; an Enter in the same instant can be taken as part of it.
             try await Task.sleep(nanoseconds: 150_000_000)
         }
         try await press(TerminalKey(.enter), in: terminal)
+    }
+
+    public func type(_ text: String, in terminal: RexTerminal) async throws {
+        try await connection().callBlock("com.superlogical.terminal.write", session: terminal.sessionId, block: terminal.id, ["data": .string(text)])
+    }
+
+    public func paste(_ text: String, to terminal: RexTerminal) async throws {
+        try await connection().call("block.event", ["session_id": .string(terminal.sessionId), "block_id": .string(terminal.id), "event": ["type": "paste", "payload": ["text": .string(text)]]])
     }
 
     public func press(_ key: TerminalKey, in terminal: RexTerminal) async throws {
