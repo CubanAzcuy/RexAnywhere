@@ -229,7 +229,7 @@ private func AttachButton(_ isEnabled: Bool, _ send: EventSink<PaneEvent>) {
                                           onError: { send(.pickFailed($0.message)) }) { sendPicked($0, to: send) }
     let files = rememberPlatformLauncher(OpenMultipleDocuments(), onError: { send(.pickFailed($0.message)) }) { sendPicked($0, to: send) }
     Box {
-        IconButton(onClick: { open.value = true }, modifier: Modifier.empty.size(width: 40, height: 56), enabled: isEnabled) {
+        IconButton(onClick: { open.value = true }, modifier: Modifier.empty.width(40).height(56), enabled: isEnabled) {
             Icon(imageVector: attachIcon, contentDescription: "Attach")
         }
         DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
