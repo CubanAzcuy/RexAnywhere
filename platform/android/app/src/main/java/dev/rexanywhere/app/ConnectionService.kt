@@ -61,7 +61,7 @@ class ConnectionService : Service() {
             val disconnect = PendingIntent.getService(context, 0, Intent(context, ConnectionService::class.java).setAction(DISCONNECT),
                 PendingIntent.FLAG_IMMUTABLE)
             val builder = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle(status)
-                .setOngoing(true).setOnlyAlertOnce(true)
+                .setOngoing(true).setOnlyAlertOnce(true).setGroup(CHANNEL)          // not in the alerts' bundle
                 .addAction(Notification.Action.Builder(null, "Disconnect", disconnect).build())
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 builder.setContentIntent(PendingIntent.getActivity(context, 1, it, PendingIntent.FLAG_IMMUTABLE))
