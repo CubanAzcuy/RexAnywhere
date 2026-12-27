@@ -43,7 +43,12 @@ private func PaneFullPage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
 private func PanePhonePage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     Column(Modifier.empty.fillMaxSize().imePadding()) {
         PaneTopBar(state, send)
-        TerminalView(state.screen, wraps: state.wraps, modifier: Modifier.empty.weight(1).fillMaxWidth(), onHistoryScroll: historyScroll(state, send))
+        Box(Modifier.empty.weight(1).fillMaxWidth()) {
+            TerminalView(state.screen, wraps: state.wraps, modifier: Modifier.empty.fillMaxSize(), onHistoryScroll: historyScroll(state, send))
+            if state.scrolling == .older { LoadingLine("Loading earlier…", Modifier.empty.align(.topCenter)) }
+            if state.scrolling == .newer { LoadingLine("Loading later…", Modifier.empty.align(.bottomCenter)) }
+            if state.scrollsHistory { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
+        }
         if let prompt = state.prompt { QuestionCard(prompt, state.terminal, send) }
         PaneBottomBar(state, send)
     }

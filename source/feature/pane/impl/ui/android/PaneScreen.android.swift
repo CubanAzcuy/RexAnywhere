@@ -29,7 +29,12 @@ private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
     Surface(Modifier.empty.fillMaxSize(), color: paneColor, contentColor: Color(0xFFE6E6E6)) {
         Column(Modifier.empty.fillMaxSize()) {
             PaneBar(state, send)
-            TerminalView(state.screen, wraps: state.wraps, Modifier.empty.weight(1).fillMaxWidth(), onHistoryScroll: historyScroll(state, send))
+            Box(Modifier.empty.weight(1).fillMaxWidth()) {
+                TerminalView(state.screen, wraps: state.wraps, Modifier.empty.fillMaxSize(), onHistoryScroll: historyScroll(state, send))
+                if state.scrolling == .older { LoadingLine("Loading earlier…", Modifier.empty.align(.topCenter)) }
+                if state.scrolling == .newer { LoadingLine("Loading later…", Modifier.empty.align(.bottomCenter)) }
+                if state.scrollsHistory { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
+            }
             if let prompt = state.prompt {
                 PromptCard(prompt, isPermission: state.terminal?.status?.waiting == .permission, send)
             }
@@ -84,6 +89,48 @@ private func barTitle(_ title: String, _ place: String) -> AnnotatedString {
     builder.withStyle(SpanStyle(fontWeight: .semibold)) { $0.append(materialPlainSymbols(title)) }
     if !place.isEmpty { builder.withStyle(SpanStyle(color: Color(0xFFA9AFBC), fontSize: .sp(13))) { $0.append("  " + place) } }
     return builder.toAnnotatedString()
+}
+
+/// Over the terminal at the end that is being pulled, so that nothing moves.
+@Composable
+private func LoadingLine(_ text: String, _ modifier: Modifier) {
+    Surface(modifier.padding(8), shape: .rounded(percent: 50), color: Color(0xF0254776), contentColor: Color(0xFFD6E3FF)) {
+        Row(Modifier.empty.padding(horizontal: 14, vertical: 8), horizontalArrangement: .spacedBy(10), verticalAlignment: .center) {
+            CircularProgressIndicator(modifier: Modifier.empty.size(16), color: Color(0xFFD6E3FF))
+            Text(text, size: 14, fontWeight: .medium)
+        }
+    }
+}
+
+/// For a program that scrolls its own history: a screenful up and down, and while it is back from the end, how far and the way there.
+/// The two arrows stay where they are; the rest comes above them.
+@Composable
+private func ScrollControl(_ state: PaneState, _ send: EventSink<PaneEvent>, _ modifier: Modifier) {
+    Column(modifier.padding(end: 8, bottom: 8), verticalArrangement: .spacedBy(8), horizontalAlignment: .end) {
+        if state.scrolledBack > 0 {
+            Surface(shape: .rounded(8), color: Color(0xE62B2F38), contentColor: Color(0xFFF0F1F5)) {
+                Text("\(state.scrolledBack) lines back", modifier: Modifier.empty.padding(horizontal: 8, vertical: 4), size: 13)
+            }
+        }
+        if state.scrolledBack > 0 || state.isJumpingToLatest {
+            ScrollButton(latestIcon, "Latest", isEnabled: !state.isJumpingToLatest, isBusy: state.isJumpingToLatest) { send(.latestClicked) }
+        }
+        ScrollButton(upIcon, "Earlier", isEnabled: true, isBusy: state.scrolling == .older) { send(.olderClicked) }
+        ScrollButton(downIcon, "Later", isEnabled: state.scrolledBack > 0, isBusy: state.scrolling == .newer && !state.isJumpingToLatest) { send(.newerClicked) }
+    }
+}
+
+/// Round, and see-through enough to read what is under it. A spinner takes the arrow's place while its scroll is on the way.
+@Composable
+private func ScrollButton(_ image: ImageVector, _ label: String, isEnabled: Bool, isBusy: Bool, onClick: @escaping () -> Void) {
+    Surface(onClick: onClick, modifier: Modifier.empty.size(48), enabled: isEnabled, shape: .circle,
+            color: isEnabled || isBusy ? Color(0xB83A4050) : Color(0x702B2F38),
+            contentColor: isEnabled || isBusy ? Color(0xFFF0F1F5) : Color(0x60F0F1F5)) {
+        Box(Modifier.empty.fillMaxSize(), contentAlignment: .center) {
+            if isBusy { CircularProgressIndicator(modifier: Modifier.empty.size(22), color: Color(0xFFF0F1F5)) }
+            else { Icon(imageVector: image, contentDescription: label) }
+        }
+    }
 }
 
 /// The program's question, one full-width row for each answer.

@@ -118,3 +118,65 @@ final class ScrollPresenterTests: XCTestCase {
         XCTAssertEqual(rex.pressed, ["PgUp"])
     }
 }
+
+@MainActor
+final class ScrollControlTests: XCTestCase {
+    private let rex = FakeRex(), toaster = Toaster()
+
+    private func pane() async throws -> PresenterTester<PanePresenter> {
+        rex.snapshot = work
+        rex.link = .connected("x")
+        rex.terminalModes["b1"] = agentModes
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster) }
+        try await screen.state { $0.scrollsHistory }
+        return screen
+    }
+
+    func testAScroll_isShownUntilTheScreenIsReadAgain() async throws {
+        rex.typingDelay = .milliseconds(150)
+        let screen = try await pane()
+        XCTAssertNil(screen.current.scrolling)
+        rex.screens["b1"] = "older text"
+        screen.send(.scrolled(-1))
+        try await screen.state { $0.scrolling == .older }
+        try await screen.state { $0.scrolling == nil }
+        XCTAssertEqual(screen.current.screen, TerminalScreen(plain: "older text"))
+        screen.send(.newerClicked)
+        try await screen.state { $0.scrolling == .newer }
+        try await screen.state { $0.scrolling == nil }
+    }
+
+    func testHowFarBack_isCounted_andInputEndsIt() async throws {
+        let screen = try await pane()
+        screen.send(.olderClicked)
+        screen.send(.olderClicked)
+        try await screen.state { $0.scrolledBack == 30 }
+        screen.send(.newerClicked)
+        try await screen.state { $0.scrolledBack == 15 }
+        screen.send(.scrolled(40))
+        try await screen.state { $0.scrolledBack == 0 }
+        screen.send(.newerClicked)                  // nothing to go to
+        screen.send(.scrolled(-3))
+        try await screen.state { $0.scrolledBack == 3 }
+        screen.send(.draftChanged("go on"))
+        screen.send(.sendClicked)
+        try await screen.state { $0.scrolledBack == 0 }
+        screen.send(.olderClicked)
+        try await screen.state { $0.scrolledBack == 15 }
+        screen.send(.keyClicked(TerminalKey("c")))
+        try await screen.state { $0.scrolledBack == 0 }
+    }
+
+    func testLatest_isOneLongScroll() async throws {
+        let screen = try await pane()
+        screen.send(.olderClicked)
+        try await screen.settle()
+        screen.send(.olderClicked)
+        try await Task.sleep(for: .milliseconds(300))
+        rex.typingDelay = .milliseconds(150)
+        screen.send(.latestClicked)
+        try await screen.state { $0.isJumpingToLatest && $0.scrolledBack == 0 && $0.scrolling == .newer }
+        try await screen.state { !$0.isJumpingToLatest && $0.scrolling == nil }
+        XCTAssertEqual(rex.scrolled, [-15, -15, 80])
+    }
+}

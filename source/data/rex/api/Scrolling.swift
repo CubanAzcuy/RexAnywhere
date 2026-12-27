@@ -48,5 +48,5 @@ public struct TerminalModes: Hashable, Sendable {
     }
 
     /// In one write.
-    public static let mostNotches = 200
+    public static let mostNotches = 2000
 }
