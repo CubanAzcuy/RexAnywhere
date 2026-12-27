@@ -37,13 +37,19 @@ private func PanePage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
 }
 
 #if DEBUG
-/// For screenshots without touching: `REX_TRAY=keys|quick` opens a tray, `REX_WRAP=off` stops wrapping.
+/// For screenshots and checks without touching: `REX_TRAY=keys|quick` opens a tray, `REX_WRAP=off` stops wrapping, `REX_REPLY=text` sends it
+/// as a typed reply and `REX_KEY=c` presses Ctrl with that letter. Only for a terminal that is yours to write to.
 @Composable
 private func DebugPaneStart(_ send: EventSink<PaneEvent>) {
     LaunchedEffect(true) { _ in
         let environment = ProcessInfo.processInfo.environment
         if let tray = environment["REX_TRAY"].flatMap(PaneTray.init(rawValue:)) { send(.trayClicked(tray)) }
         if environment["REX_WRAP"] == "off" { send(.wrapToggled) }
+        if let reply = environment["REX_REPLY"] {
+            send(.draftChanged(reply))
+            send(.sendClicked)
+        }
+        if let letter = environment["REX_KEY"]?.first { send(.keyClicked(TerminalKey(letter))) }
     }
 }
 #endif

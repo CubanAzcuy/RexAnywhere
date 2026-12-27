@@ -27,7 +27,7 @@ public func terminalInk(foreground: UInt32?, background: UInt32?, isDim: Bool, i
         behind = text
         text = background ?? terminalScreenBackground
     }
-    let ratio = isDim ? 7.0 : 4.5
+    let ratio = isDim ? 9.0 : 4.5
     return TerminalInk(foreground: readableColor(text, on: behind ?? terminalScreenBackground, ratio: ratio), background: behind, opacity: isDim ? 0.6 : 1)
 }
 

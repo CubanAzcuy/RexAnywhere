@@ -1,6 +1,7 @@
 import CorePresenter
 import CoreUI
 import DataRexApi
+import Foundation
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
@@ -11,24 +12,24 @@ func NewTerminalScreen(_ screen: Screen<NewTerminalState, NewTerminalEvent>) {
     let colors = LocalColorScheme.current
     let plain = KeyboardOptions(capitalization: .none, autoCorrectEnabled: false)
     NavigationTitle(state.sessionId == nil ? "New Session" : "New Tab", displayMode: .inline)
-    List {
+    GroupedPage {
         if state.sessionId == nil {
-            Section("Name", footer: "Leave it empty and Rex chooses one.") {
-                TextField("quiet-meadow", text: Binding(get: { state.label }, set: { send(.labelChanged($0)) }), keyboardOptions: plain)
+            CardGroup("Name", footer: "Leave it empty and Rex chooses one.") {
+                CardField("quiet-meadow", text: state.label, keyboardOptions: plain, onChange: { send(.labelChanged($0)) })
             }
         }
-        Section("Program", footer: "Leave it empty for a shell.") {
-            TextField("claude", text: Binding(get: { state.command }, set: { send(.commandChanged($0)) }), keyboardOptions: plain)
+        CardGroup("Program", footer: "Leave it empty for a shell.") {
+            CardField("claude", text: state.command, keyboardOptions: plain, onChange: { send(.commandChanged($0)) })
+            Hairline()
             ProgramChips(state.suggestions, chosen: state.command) { send(.commandChanged($0)) }
         }
-        Section("Directory", footer: "On the server. Leave it empty for the home directory.") {
-            TextField("~/code/my-project", text: Binding(get: { state.directory }, set: { send(.directoryChanged($0)) }), keyboardOptions: plain)
+        CardGroup("Directory", footer: "On the server. Leave it empty for the home directory.") {
+            CardField("~/code/my-project", text: state.directory, keyboardOptions: plain, onChange: { send(.directoryChanged($0)) })
         }
         if !state.problem.isEmpty {
-            Text(state.problem, modifier: Modifier.empty.fillMaxWidth().padding(horizontal: 32), size: 14, color: colors.red)
+            Text(state.problem, modifier: Modifier.empty.padding(horizontal: 16), size: 14, color: colors.red)
         }
-        Button("Start", modifier: Modifier.empty.fillMaxWidth().padding(horizontal: 16), style: .borderedProminent, controlSize: .large,
-               isLoading: state.isStarting, borderShape: .capsule) { send(.startClicked) }
+        WideButton("Start", isLoading: state.isStarting) { send(.startClicked) }
     }
 }
 

@@ -1,6 +1,7 @@
 import CorePresenter
 import CoreUI
 import DataServersApi
+import Foundation
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
@@ -8,15 +9,20 @@ import SwiftMultiplatformRuntime
 @Composable
 func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
     let state = screen.state, send = screen.eventSink
+    let colors = LocalColorScheme.current
     NavigationTitle("Rex Servers", displayMode: .inline)
-    List {
-        ServersIntro()
-        AddressSection(state, send)
-        ConnectButton(isEnabled: !state.address.isEmpty) { send(.connectClicked) }
+    GroupedPage {
+        Text("Connect to a Rex server. Enter its address, such as one on your tailnet.", modifier: Modifier.empty.fillMaxWidth().padding(horizontal: 12),
+             size: 16, color: colors.secondaryLabel, textAlign: .center)
+        AddressCard(state, send)
+        WideButton("Connect") { send(.connectClicked) }
         if !state.servers.isEmpty {
-            Section("Saved servers") {
-                for server in state.servers {
-                    key(server.id) { ServerRow(server, send) }
+            CardGroup("Saved servers") {
+                for (index, server) in state.servers.enumerated() {
+                    key(server.id) {
+                        if index > 0 { Hairline(inset: 60) }
+                        ServerRow(server, send)
+                    }
                 }
             }
         }
@@ -24,28 +30,18 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
 }
 
 @Composable
-private func ServersIntro() {
+private func AddressCard(_ state: ServersState, _ send: EventSink<ServersEvent>) {
     let colors = LocalColorScheme.current
-    Text("Connect to a Rex server. Enter its address, such as one on your tailnet.", modifier: Modifier.empty.fillMaxWidth().padding(start: 24, top: 8, end: 24), size: 16, color: colors.secondaryLabel, textAlign: .center)
-}
-
-@Composable
-private func AddressSection(_ state: ServersState, _ send: EventSink<ServersEvent>) {
-    let colors = LocalColorScheme.current
-    Section {
-        TextField("https://rex.my-tailnet.ts.net", text: Binding(get: { state.address }, set: { send(.addressChanged($0)) }),
-                  keyboardOptions: KeyboardOptions(capitalization: .none, autoCorrectEnabled: false, keyboardType: .uri, imeAction: .go),
-                  keyboardActions: KeyboardActions(onGo: { send(.connectClicked) }))
+    Column(Modifier.empty.fillMaxWidth(), verticalArrangement: .spacedBy(8)) {
+        Card {
+            CardField("https://rex.my-tailnet.ts.net", text: state.address,
+                      keyboardOptions: KeyboardOptions(capitalization: .none, autoCorrectEnabled: false, keyboardType: .uri, imeAction: .go),
+                      onChange: { send(.addressChanged($0)) }, onGo: { send(.connectClicked) })
+        }
+        if !state.problem.isEmpty {
+            Text(state.problem, modifier: Modifier.empty.padding(horizontal: 16), size: 14, color: colors.red)
+        }
     }
-    if !state.problem.isEmpty {
-        Text(state.problem, modifier: Modifier.empty.fillMaxWidth().padding(horizontal: 32), size: 14, color: colors.red)
-    }
-}
-
-@Composable
-private func ConnectButton(isEnabled: Bool, onClick: @escaping () -> Void) {
-    Button("Connect", modifier: Modifier.empty.fillMaxWidth().padding(horizontal: 16), style: .borderedProminent, controlSize: .large,
-           enabled: isEnabled, borderShape: .capsule, onClick: onClick)
 }
 
 @Composable
@@ -54,7 +50,7 @@ private func ServerRow(_ server: SavedServer, _ send: EventSink<ServersEvent>) {
     let items = [MenuItem("Remove", systemImage: "trash", role: .destructive) { send(.removeClicked(server)) }]
     SwipeActions(trailing: [SwipeAction("Remove", systemImage: "trash", role: .destructive) { send(.removeClicked(server)) }]) {
         ContextMenu(items: items) {
-            Row(Modifier.empty.fillMaxWidth().heightIn(min: 56).clickable(role: .button) { send(.serverClicked(server)) }.padding(horizontal: 16, vertical: 8),
+            Row(Modifier.empty.fillMaxWidth().heightIn(min: 56).background(colors.secondaryGroupedBackground).clickable(role: .button) { send(.serverClicked(server)) }.padding(horizontal: 16, vertical: 8),
                 horizontalArrangement: .spacedBy(12), verticalAlignment: .center) {
                 Box(Modifier.empty.size(32).background(colors.tint, shape: .continuous(8)), contentAlignment: .center) {
                     Icon(systemName: "server.rack", contentDescription: nil, pointSize: 16, weight: .semibold, tint: .white)
