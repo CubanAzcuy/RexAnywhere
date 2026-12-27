@@ -1,5 +1,5 @@
 {
-  "originHash" : "a3a04916d268b661587d261d7a46ccf86fc8ea05fca75e397ddb2ddc54c3873e",
+  "originHash" : "110f0d957211efab2b59f5a496a0df3a53ddf02ddd81f9ba0d3529791b9a1232",
   "pins" : [
     {
       "identity" : "safedi",
@@ -17,6 +17,51 @@
       "state" : {
         "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
         "version" : "1.8.2"
+      }
+    },
+    {
+      "identity" : "swift-multiplatform",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/CubanAzcuy/swift-multiplatform.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "b75874d53a7ba000d7a8e3e1ef9b545b81110a59"
+      }
+    },
+    {
+      "identity" : "swift-multiplatform-android",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/CubanAzcuy/swift-multiplatform-android.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "468d36066eaf4093ace14584ed02f83d22668ba8"
+      }
+    },
+    {
+      "identity" : "swift-multiplatform-navigation",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/CubanAzcuy/swift-multiplatform-navigation.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "9792637a0ed34b7109cb2e6e1e15cd03c400d83a"
+      }
+    },
+    {
+      "identity" : "swift-multiplatform-platform",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/CubanAzcuy/swift-multiplatform-platform.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "7ee80855c59a2a6c44c70d482fdfa68ef95e473f"
+      }
+    },
+    {
+      "identity" : "swift-multiplatform-storage",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/CubanAzcuy/swift-multiplatform-storage.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "b5e29c2588ceb420415fb40d2eb7100a5a6ade2b"
       }
     },
     {

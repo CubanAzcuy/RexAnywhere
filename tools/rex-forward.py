@@ -3,6 +3,9 @@
 For testing only: while it runs, anything on this computer can reach the server without signing in. Stop it with Ctrl-C when done.
 
     tools/rex-forward.py [PORT] [SOCKET]      # default 7777 and $REX_SERVER
+
+REX_FORWARD_HOST=ADDRESS listens on that address of this computer instead of 127.0.0.1, such as its address on the home network
+for a phone there or on a VPN into it. Then every device on that network can reach the server without signing in.
 """
 import os, socket, sys, threading, urllib.parse
 
@@ -19,12 +22,12 @@ def pump(a, b):
         except OSError: pass
         s.close()
 
-def serve(port, path):
+def serve(host, port, path):
     listener = socket.socket()
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    listener.bind(("127.0.0.1", port))
+    listener.bind((host, port))
     listener.listen()
-    print(f"http://127.0.0.1:{port} -> {path}", flush=True)
+    print(f"http://{host}:{port} -> {path}", flush=True)
     while True:
         client, _ = listener.accept()
         server = socket.socket(socket.AF_UNIX)
@@ -41,5 +44,5 @@ if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 7777
     path = sys.argv[2] if len(sys.argv) > 2 else urllib.parse.unquote(os.environ.get("REX_SERVER", "").removeprefix("unix://"))
     if not path: sys.exit("No socket: give one, or run this in a Rex terminal.")
-    try: serve(port, path)
+    try: serve(os.environ.get("REX_FORWARD_HOST", "127.0.0.1"), port, path)
     except KeyboardInterrupt: pass
