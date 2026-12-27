@@ -66,7 +66,7 @@ let package = Package(
         module("CoreRex", "source/core/rex", ["CoreWebSocket"], di: false),
         module("CorePrompts", "source/core/prompts", di: false),
         module("CoreUI", "source/core/ui", ["CorePresenter", "DataRexApi", ui, runtime]),
-        module("DataRexApi", "source/data/rex/api", di: false),
+        module("DataRexApi", "source/data/rex/api", ["CoreRex"], di: false),
         module("DataRexImpl", "source/data/rex/impl", ["DataRexApi", "CoreRex", "CoreWebSocket", runtime, safeDI]),
         module("DataServersApi", "source/data/servers/api", di: false),
         module("DataServersImpl", "source/data/servers/impl", ["DataServersApi", storage, runtime, safeDI]),

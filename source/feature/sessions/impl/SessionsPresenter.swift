@@ -1,0 +1,43 @@
+import CoreNavigation
+import CorePresenter
+import DataRexApi
+import DataServersApi
+import FeatureNewTerminalApi
+import FeaturePaneApi
+import FeatureServersApi
+import SafeDI
+import SwiftMultiplatformRuntime
+
+/// The home screen. It keeps nothing: what is on the server is the repository's, which follows the server's events.
+@Instantiable
+public struct SessionsPresenter: Presenter, Instantiable {
+    @Received private let rex: any RexRepository
+    @Received private let toaster: Toaster
+
+    public init(rex: any RexRepository, toaster: Toaster) {
+        self.rex = rex
+        self.toaster = toaster
+    }
+
+    @Composable
+    public func present(navigator: any Navigator) -> Screen<SessionsState, SessionsEvent> {
+        let eventSink = rememberEventSink { (event: SessionsEvent) in
+            switch event {
+            case .terminalClicked(let terminal): navigator.push(Pane(terminalId: terminal.id))
+            case .needsYouClicked: if let first = rex.snapshot.needingYou.first { navigator.push(Pane(terminalId: first.id)) }
+            case .newClicked(let sessionId): navigator.push(NewTerminal(sessionId: sessionId))
+            case .closeSessionClicked(let session): close(session)
+            case .serversClicked: navigator.push(Servers())
+            }
+        }
+        let snapshot = rex.snapshot
+        return Screen(SessionsState(link: rex.link, sessions: snapshot.sessions, needingYou: snapshot.needingYou), eventSink)
+    }
+
+    /// The repository's connection outlives the screen, so this needs no effect of the screen's.
+    private func close(_ session: RexSession) {
+        Task { @MainActor in
+            do { try await rex.close(session: session.id) } catch { toaster.show(describe(error)) }
+        }
+    }
+}

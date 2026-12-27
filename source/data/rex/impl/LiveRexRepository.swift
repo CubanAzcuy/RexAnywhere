@@ -1,0 +1,206 @@
+import CoreWebSocket
+import DataRexApi
+import SafeDI
+import SwiftMultiplatformRuntime
+
+/// Speaks the Rex protocol to the server: one control connection, which it opens again when it is lost.
+@Instantiable(fulfillingAdditionalTypes: [RexRepository.self])
+public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Sendable {
+    @Received private let webSockets: any WebSocketDialer
+    @Received private let rexClient: RexClient
+
+    private let linkState = mutableStateOf(RexLink.none)
+    private let snapshotState = mutableStateOf(RexSnapshot())
+    private var control: RexControl?
+    private var work: Task<Void, Never>?
+    /// How much of a screen is read: enough for a few pages on a phone.
+    private let tailBytes = 48 * 1024
+
+    public init(webSockets: any WebSocketDialer, rexClient: RexClient) {
+        self.webSockets = webSockets
+        self.rexClient = rexClient
+    }
+
+    public var link: RexLink { linkState.value }
+    public var snapshot: RexSnapshot { snapshotState.value }
+
+    public func connect(to address: String) {
+        disconnect()
+        linkState.value = .connecting(address)
+        work = Task { @MainActor [weak self] in await self?.stayConnected(to: address) }
+    }
+
+    public func disconnect() {
+        work?.cancel()
+        work = nil
+        control?.close()
+        control = nil
+        linkState.value = .none
+        snapshotState.value = RexSnapshot()
+    }
+
+    @MainActor
+    private func stayConnected(to address: String) async {
+        guard let endpoint = RexEndpoint(address) else {
+            linkState.value = .failed(address, reason: "That is not an address.")
+            return
+        }
+        var token: String?
+        while !Task.isCancelled {
+            do {
+                let control = try await RexControl.open(webSockets, endpoint, client: rexClient, reconnectToken: token)
+                guard !Task.isCancelled else { return control.close() }
+                self.control = control
+                token = control.welcome.reconnectToken
+                try await readEverything(control)
+                guard !Task.isCancelled else { return }
+                linkState.value = .connected(address)
+                for await event in control.events {
+                    guard !Task.isCancelled else { return }
+                    await handle(event, control)
+                }
+                guard !Task.isCancelled else { return }
+                linkState.value = .connecting(address)
+            } catch {
+                guard !Task.isCancelled else { return }
+                linkState.value = .failed(address, reason: describe(error))
+            }
+            control?.close()
+            control = nil
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+        }
+    }
+
+    @MainActor
+    private func readEverything(_ control: RexControl) async throws {
+        // Events start with this call, so nothing that happens from here on is missed; a change seen twice does no harm.
+        let listed = try await control.call("session.attach_all", ["event_scope": "all"])
+        snapshotState.value = snapshotState.value.listing(listed["sessions"])
+        for session in snapshotState.value.sessions { await readView(of: session.id, control) }
+    }
+
+    @MainActor
+    private func readView(of sessionId: String, _ control: RexControl) async {
+        guard let view = try? await control.call("session.view", ["session_id": .string(sessionId)]) else { return }
+        let known = Set(snapshotState.value.terminals.map(\.id))
+        snapshotState.value = snapshotState.value.viewing(view)
+        for terminal in snapshotState.value.sessions.first(where: { $0.id == sessionId })?.terminals ?? [] where !known.contains(terminal.id) || terminal.program.isEmpty {
+            await readDetails(of: terminal, control)
+        }
+    }
+
+    @MainActor
+    private func readDetails(of terminal: RexTerminal, _ control: RexControl, only parts: Set<String> = ["status", "title", "process"]) async {
+        let prefix = "com.superlogical.terminal."
+        async let status = parts.contains("status") ? try? control.callBlock(prefix + "program_status", session: terminal.sessionId, block: terminal.id) : nil
+        async let title = parts.contains("title") ? try? control.callBlock(prefix + "title", session: terminal.sessionId, block: terminal.id) : nil
+        async let process = parts.contains("process") ? try? control.callBlock(prefix + "process", session: terminal.sessionId, block: terminal.id) : nil
+        let (newStatus, newTitle, newProcess) = await (status, title, process)
+        snapshotState.value = snapshotState.value.updating(terminal: terminal.id) {
+            if let newStatus { $0.status = ProgramStatus(records: newStatus["records"]) }
+            if let newTitle { $0.title = newTitle["title"].string ?? "" }
+            if let front = newProcess?["foreground"] ?? newProcess?["child"], !front.isNull {
+                $0.program = front["name"].string ?? ""
+                $0.directory = shortened(front["cwd"].string ?? "", home: newProcess?["home"].string ?? "")
+            }
+        }
+    }
+
+    @MainActor
+    private func handle(_ event: RexEvent, _ control: RexControl) async {
+        switch event.type {
+        case "session_created": 
+            snapshotState.value = snapshotState.value.adding(session: event.payload["session"])
+            if let id = event.payload["session"]["session_id"].string { await readView(of: id, control) }
+        case "session_destroyed":
+            if let id = event.payload["session_id"].string { snapshotState.value = snapshotState.value.removing(session: id) }
+        case "session_label_changed":
+            if let id = event.sessionId { snapshotState.value = snapshotState.value.relabeling(session: id, event.payload["label"].string ?? "") }
+        case "session_view_changed":
+            guard let id = event.sessionId, let session = snapshotState.value.sessions.first(where: { $0.id == id }) else { return }
+            if (event.payload["revision"].int ?? .max) > session.revision { await readView(of: id, control) }
+        case "block_event":
+            guard let id = event.payload["block_id"].string, let terminal = snapshotState.value.terminal(id) else { return }
+            switch event.payload["name"].string {
+            case "program_status_changed", "program_status_removed": await readDetails(of: terminal, control, only: ["status"])
+            case "title_changed": await readDetails(of: terminal, control, only: ["title"])
+            case "process_changed", "pwd_changed", "child_exited": await readDetails(of: terminal, control, only: ["process"])
+            default: break
+            }
+        default: break
+        }
+    }
+
+    // What a person does. Each needs the connection, and says so when there is none.
+
+    private func connection() throws -> RexControl {
+        guard let control, control.closed == nil else { throw RexConnectionError.closed(code: 1006, reason: "not connected") }
+        return control
+    }
+
+    public func screen(of terminal: RexTerminal) async throws -> String {
+        let control = try connection(), prefix = "com.superlogical.terminal."
+        let first = try await control.callBlock(prefix + "format", session: terminal.sessionId, block: terminal.id, ["format": "text", "trim": true, "max_bytes": .number(Double(tailBytes))])
+        guard let id = first["id"].int, let total = first["total"].int, total > tailBytes else { return first["content"].string ?? "" }
+        // Longer than one answer: the end of it, from the first whole line.
+        let tail = try await control.callBlock(prefix + "blob_read", session: terminal.sessionId, block: terminal.id,
+                                               ["id": .number(Double(id)), "offset": .number(Double(total - tailBytes)), "max_bytes": .number(Double(tailBytes * 2))])
+        let text = tail["data"].string ?? ""
+        return text.firstIndex(of: "\n").map { String(text[text.index(after: $0)...]) } ?? text
+    }
+
+    public func send(_ text: String, to terminal: RexTerminal) async throws {
+        let control = try connection()
+        if !text.isEmpty {
+            try await control.call("block.event", ["session_id": .string(terminal.sessionId), "block_id": .string(terminal.id), "event": ["type": "paste", "payload": ["text": .string(text)]]])
+            // A program that reads a paste takes a moment to show it; an Enter in the same instant can be taken as part of it.
+            try await Task.sleep(nanoseconds: 150_000_000)
+        }
+        try await press(TerminalKey(.enter), in: terminal)
+    }
+
+    public func press(_ key: TerminalKey, in terminal: RexTerminal) async throws {
+        guard let event = key.event else { throw RexFailure(code: "bad_request", message: "Rex has no key for \(key.label).", status: 400) }
+        try await connection().call("client.key", ["session_id": .string(terminal.sessionId), "block_id": .string(terminal.id), "key": event])
+    }
+
+    public func newSession(label: String, _ program: TerminalProgram) async throws -> String {
+        var arguments: [String: JSONValue] = ["initial_windows": [["layout": layout(program)]]]
+        if !label.isEmpty { arguments["label"] = .string(label) }
+        let made = try await connection().call("session.create", .object(arguments))
+        guard let id = made["initial_windows"].array.first?["block_ids"].array.first?.string else { throw RexFailure(code: "internal", message: "The server made no terminal.", status: 500) }
+        return id
+    }
+
+    public func newWindow(in sessionId: String, _ program: TerminalProgram) async throws -> String {
+        let made = try await connection().call("session.new_window", ["session_id": .string(sessionId), "layout": layout(program), "focus": false])
+        guard let id = made["block_ids"].array.first?.string else { throw RexFailure(code: "internal", message: "The server made no terminal.", status: 500) }
+        return id
+    }
+
+    private func layout(_ program: TerminalProgram) -> JSONValue {
+        var options: [String: JSONValue] = [:]
+        if !program.directory.isEmpty { options["cwd"] = .string(program.directory) }
+        // Typed into the shell, so it is found as it would be by hand, and the shell is still there when it ends.
+        if !program.command.isEmpty { options["initial_input"] = .string(program.command + "\n") }
+        return ["block": ["flavor": "com.superlogical.terminal.shell", "options": .object(options)]]
+    }
+
+    public func rename(window: RexWindow, in sessionId: String, to label: String) async throws {
+        try await connection().call("session.set_window_label", ["session_id": .string(sessionId), "window_id": .string(window.id), "label": .string(label)])
+    }
+
+    public func close(_ terminal: RexTerminal) async throws {
+        try await connection().call("block.close", ["session_id": .string(terminal.sessionId), "block_id": .string(terminal.id)])
+    }
+
+    public func close(session id: String) async throws {
+        try await connection().call("session.destroy", ["session_id": .string(id)])
+    }
+}
+
+/// `~/code/app` for a directory in the home directory.
+func shortened(_ directory: String, home: String) -> String {
+    guard !home.isEmpty, directory == home || directory.hasPrefix(home + "/") else { return directory }
+    return "~" + directory.dropFirst(home.count)
+}

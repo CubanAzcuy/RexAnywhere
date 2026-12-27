@@ -193,3 +193,18 @@ public final class RexControl: @unchecked Sendable {
     /// Says goodbye, so the server forgets this client at once.
     public func close() { socket.close() }
 }
+
+/// In words for a person.
+public func describe(_ error: Error) -> String {
+    switch error {
+    case let failure as RexFailure: return failure.message.isEmpty ? failure.code : failure.message
+    case RexConnectionError.notRex(let why): return "That is not a Rex server: \(why)."
+    case RexConnectionError.closed(_, let reason): return reason.isEmpty ? "The connection was lost." : "The connection ended: \(reason)."
+    case WebSocketError.cannotConnect(let why): return "Can't connect: \(why)."
+    case WebSocketError.refused(let status, let body):
+        return status == 403 ? "The server doesn't let this device in. \(body)" : "That is not a Rex server (it answered \(status))."
+    case WebSocketError.notAWebSocket(let why): return "That is not a Rex server: \(why)."
+    case WebSocketError.unsupported(let why): return why + "."
+    default: return "\(error)"
+    }
+}

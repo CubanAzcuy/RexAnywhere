@@ -1,0 +1,51 @@
+import DataServersApi
+import Foundation
+import SafeDI
+import SwiftMultiplatformRuntime
+import SwiftMultiplatformStorage
+
+/// In the app's settings file.
+@Instantiable(fulfillingAdditionalTypes: [ServersRepository.self])
+public final class StoredServers: ServersRepository, Instantiable, @unchecked Sendable {
+    private struct Saved: Codable, Equatable {
+        var servers: [SavedServer] = []
+        var current: String?
+    }
+    private static let key = stringPreferencesKey("servers")
+
+    private let store: PreferencesStore?
+    private let saved: MutableState<Saved>
+
+    public init() {
+        store = try? PreferencesStore.open(AppDirectories.standard(app: "dev.rexanywhere.app").data + "/settings")
+        // Read at once, so the first frame already knows where to connect.
+        let text = store?.data[Self.key] ?? ""
+        saved = mutableStateOf((try? JSONDecoder().decode(Saved.self, from: Data(text.utf8))) ?? Saved())
+    }
+
+    public var all: [SavedServer] { saved.value.servers }
+    public var current: String? { saved.value.current }
+
+    public func save(_ server: SavedServer) {
+        write { $0.servers = $0.servers.filter { $0.address != server.address } + [server] }
+    }
+
+    public func remove(_ server: SavedServer) {
+        write {
+            $0.servers.removeAll { $0.address == server.address }
+            if $0.current == server.address { $0.current = nil }
+        }
+    }
+
+    public func setCurrent(_ address: String?) { write { $0.current = address } }
+
+    private func write(_ change: (inout Saved) -> Void) {
+        var next = saved.value
+        change(&next)
+        guard next != saved.value else { return }
+        saved.value = next
+        guard let store, let data = try? JSONEncoder().encode(next) else { return }
+        let text = String(decoding: data, as: UTF8.self)
+        Task { _ = try? await store.edit { $0[Self.key] = text } }
+    }
+}

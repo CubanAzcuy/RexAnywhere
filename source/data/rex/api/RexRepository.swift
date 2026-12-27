@@ -1,0 +1,56 @@
+@_exported import CoreRex
+
+/// How the link to the server is.
+public enum RexLink: Hashable, Sendable {
+    case none
+    /// `address` as the person typed it.
+    case connecting(String)
+    case connected(String)
+    /// Why not; it keeps trying.
+    case failed(String, reason: String)
+
+    public var address: String? {
+        switch self {
+        case .none: nil
+        case .connecting(let address), .connected(let address), .failed(let address, _): address
+        }
+    }
+}
+
+/// A program to start in a new terminal.
+public struct TerminalProgram: Hashable, Sendable, Codable {
+    /// Empty for a shell. Otherwise a command line, which the shell reads: `claude`, `codex --full-auto`.
+    public var command: String
+    /// Empty for the home directory.
+    public var directory: String
+
+    public init(command: String = "", directory: String = "") {
+        self.command = command
+        self.directory = directory
+    }
+}
+
+/// One Rex server: what runs on it, kept up to date while connected, and what can be done to it. Main thread only.
+/// `link` and `snapshot` are state: a composable that reads them is drawn again when they change.
+public protocol RexRepository: AnyObject {
+    var link: RexLink { get }
+    var snapshot: RexSnapshot { get }
+
+    /// Connects, and connects again whenever the link is lost, until `disconnect` or another `connect`.
+    func connect(to address: String)
+    func disconnect()
+
+    /// The end of what the terminal shows, as plain text.
+    func screen(of terminal: RexTerminal) async throws -> String
+    /// Types `text` as a paste, so a line break in it doesn't send it, and then presses Enter.
+    func send(_ text: String, to terminal: RexTerminal) async throws
+    func press(_ key: TerminalKey, in terminal: RexTerminal) async throws
+
+    /// A new session with one tab. Returns the id of its terminal.
+    func newSession(label: String, _ program: TerminalProgram) async throws -> String
+    /// A new tab in a session. Returns the id of its terminal.
+    func newWindow(in sessionId: String, _ program: TerminalProgram) async throws -> String
+    func rename(window: RexWindow, in sessionId: String, to label: String) async throws
+    func close(_ terminal: RexTerminal) async throws
+    func close(session id: String) async throws
+}
