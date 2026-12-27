@@ -37,6 +37,8 @@ public struct TerminalPalette: Hashable, Sendable, Codable {
     public var textColor: UInt32? { foreground ?? (colors[16] != nil ? colors[231] : nil) }
     public var groundColor: UInt32? { background ?? (colors[231] != nil ? colors[16] : nil) }
     public var isEmpty: Bool { colors.isEmpty && foreground == nil && background == nil }
+    /// What a terminal has that no Rex app has given a theme: white on black. The app's own colours serve it better.
+    public var isUnthemed: Bool { colors[16] == 0x000000 && colors[231] == 0xFFFFFF && foreground == nil && background == nil }
 }
 
 public extension TerminalColor {
@@ -106,7 +108,7 @@ public struct TerminalScreen: Hashable, Sendable, Codable {
     public init(vt: String) {
         var parser = VTParser(vt)
         lines = parser.parse()
-        palette = parser.palette.isEmpty ? nil : parser.palette
+        palette = parser.palette.isEmpty || parser.palette.isUnthemed ? nil : parser.palette
     }
 
     /// One plain run for each line.

@@ -79,6 +79,11 @@ final class TypingTests: XCTestCase {
         XCTAssertNil(TerminalScreen(vt: "\u{1B}]0;title\u{07}x").palette)
     }
 
+    func testPalette_ofATerminalWithoutAThemeIsLeftOut() {
+        let stock = "\u{1B}]4;1;rgb:cc/66/66\u{07}\u{1B}]4;16;rgb:00/00/00\u{07}\u{1B}]4;231;rgb:ff/ff/ff\u{07}x"
+        XCTAssertNil(TerminalScreen(vt: stock).palette)
+    }
+
     func testInk_keepsAThemesColourOnItsGround() {
         let ink = terminalInk(foreground: 0x4F6272, background: nil, isDim: false, isInverse: false, screenText: 0xC9D4DE, screenGround: 0x0E141B, keeping: 1.6)
         XCTAssertEqual(ink.foreground, 0x4F6272)

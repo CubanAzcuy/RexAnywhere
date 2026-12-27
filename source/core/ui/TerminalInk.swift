@@ -15,9 +15,9 @@ public struct TerminalInk: Hashable, Sendable {
     }
 }
 
-/// The terminal is dark whatever the system looks like.
-public let terminalScreenBackground: UInt32 = 0x0E1116
-public let terminalScreenForeground: UInt32 = 0xE6E6E6
+/// The terminal is dark whatever the system looks like. Where the server has no theme for it, these are Rex's own colours.
+public let terminalScreenBackground: UInt32 = 0x0E141B
+public let terminalScreenForeground: UInt32 = 0xC9D4DE
 
 /// From what a program asked for to what can be read: inverse swaps the two, and a colour too close to what is behind it (palette black or
 /// blue on the dark screen) is moved away from it. Dim text is drawn at 60 %, so its colour starts brighter.
