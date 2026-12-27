@@ -61,5 +61,13 @@ final class MaterialTerminalTests: XCTestCase {
         XCTAssertEqual(grid[0][2], TerminalKey(.up))
         XCTAssertEqual([grid[1][1], grid[1][2], grid[1][3]], [TerminalKey(.left), TerminalKey(.down), TerminalKey(.right)])
     }
-}
 
+    func testALateEchoIsNotWrittenBackIntoTheField() {
+        var echoes = MaterialEchoes()
+        for text in ["f", "fr", "fro", "from"] { echoes.tell(text) }
+        XCTAssertFalse(echoes.isNews("fr"))
+        XCTAssertFalse(echoes.isNews("from"))
+        XCTAssertTrue(echoes.isNews(""), "cleared after sending")
+        XCTAssertTrue(echoes.isNews("claude"), "a chip")
+    }
+}

@@ -133,3 +133,23 @@ public func materialKeyLabel(_ key: TerminalKey) -> String {
     if case .named(.enter) = key.key, !key.ctrl, !key.alt, !key.shift { return "Enter" }
     return key.label
 }
+
+/// What a field has told the app and not yet heard back. The app's text comes back late when typing is fast, and writing it into the
+/// field then would take back letters and move the cursor.
+public struct MaterialEchoes {
+    private var sent: [String] = []
+
+    public init() {}
+
+    public mutating func tell(_ text: String) { sent.append(text) }
+
+    /// Whether `value` is something else's doing, such as a chip or a sent reply, and so belongs in the field.
+    public mutating func isNews(_ value: String) -> Bool {
+        if let index = sent.firstIndex(of: value) {
+            sent.removeSubrange(...index)
+            return false
+        }
+        sent = []
+        return true
+    }
+}
