@@ -40,7 +40,10 @@ public struct PanePresenter: Presenter, Instantiable {
         if let terminal, case .connected = link {
             StartedEffect(terminal.id) {
                 while !Task.isCancelled {
-                    if let read = try? await rex.screen(of: terminal), !Task.isCancelled, read != shown.value { shown.value = read }
+                    if let read = try? await rex.screen(of: terminal), !Task.isCancelled, read != shown.value {
+                        shown.value = read
+                        sender.saw(read, of: terminal.id)
+                    }
                     if let read = try? await rex.modes(of: terminal), !Task.isCancelled, read != modes.value {
                         modes.value = read
                         if !read.isAlternateScreen { scrolledBack.value = 0 }        // what was scrolled has ended
@@ -57,7 +60,10 @@ public struct PanePresenter: Presenter, Instantiable {
         // Sending goes on without this page; only what reads the screen after it, and the scrolls that wait, are the page's.
         if let terminal {
             LifecycleStartEffect(terminal.id) {
-                let leave = sender.show(terminal.id) { if let read = try? await rex.screen(of: terminal) { shown.value = read } }
+                let leave = sender.show(terminal.id) { if let read = try? await rex.screen(of: terminal) {
+                    shown.value = read
+                    sender.saw(read, of: terminal.id)
+                } }
                 return { scrolledBack.value = max(0, scrolledBack.value + leave()) }
             }
         }
@@ -65,15 +71,21 @@ public struct PanePresenter: Presenter, Instantiable {
         let eventSink = rememberEventSink { (event: PaneEvent) in
             switch event {
             case .draftChanged(let new): draft.value = new
-            case .sendClicked: addReply(draft.value, to: terminal, draft, scrolledBack)
+            case .sendClicked:
+                if !draft.value.isEmpty { markAnswered(shown.value, of: terminal) }
+                addReply(draft.value, to: terminal, draft, scrolledBack)
             case .quickReplyClicked(let reply):
+                markAnswered(shown.value, of: terminal)
                 addReply(reply, to: terminal, draft, scrolledBack)
                 tray.value = PaneTray.none
-            case .typed(let text): add(.typed(text), to: terminal, scrolledBack)
+            case .typed(let text):
+                if text.contains(where: { $0.isNewline || ("1"..."9").contains($0) }) { markAnswered(shown.value, of: terminal) }
+                add(.typed(text), to: terminal, scrolledBack)
             case .pasted(let text): add(.pasted(text), to: terminal, scrolledBack)
             case .wrapToggled: wraps.value.toggle()
             case .trayClicked(let clicked): tray.value = tray.value == clicked ? PaneTray.none : clicked
             case .keyClicked(let key):
+                if [TerminalKey(.enter), TerminalKey(.escape), TerminalKey("c")].contains(key) { markAnswered(shown.value, of: terminal) }
                 if modes.value.scrollsItsHistory, key == TerminalKey(.pageUp) { addScroll(-notchesPerPage, to: terminal, scrolledBack) }
                 else if modes.value.scrollsItsHistory, key == TerminalKey(.pageDown) { addScroll(notchesPerPage, to: terminal, scrolledBack) }
                 else { add(.key(key), to: terminal, scrolledBack) }
@@ -88,7 +100,9 @@ public struct PanePresenter: Presenter, Instantiable {
                     add(.latest(min(scrolledBack.value + notchesBeyondLatest, TerminalModes.mostNotches)), to: terminal, scrolledBack)
                     scrolledBack.value = 0
                 }
-            case .optionClicked(let option): add(.key(TerminalKey(Character(String(option.number)), ctrl: false)), to: terminal, scrolledBack)
+            case .optionClicked(let option):
+                markAnswered(shown.value, of: terminal)
+                add(.key(TerminalKey(Character(String(option.number)), ctrl: false)), to: terminal, scrolledBack)
             case .filesPicked(let files):
                 if let terminal, !files.isEmpty {
                     scrolledBack.value = 0              // their paths are typed in, and a program jumps to its end on input
@@ -111,11 +125,17 @@ public struct PanePresenter: Presenter, Instantiable {
         }
         let sessionLabel = rex.snapshot.sessions.first { $0.id == terminal?.sessionId }?.label ?? ""
         // A prompt is only looked for at the end, so the whole screen need not be joined each time.
-        return Screen(PaneState(terminal: terminal, link: link, screen: shown.value, prompt: Prompt(in: shown.value.last(60).text), draft: draft.value,
+        return Screen(PaneState(terminal: terminal, link: link, screen: shown.value, prompt: sender.unanswered(Prompt(in: shown.value.last(60).text), of: key.terminalId), draft: draft.value,
                                 isSending: outbox.contains { !$0.what.isScroll }, wraps: wraps.value, tray: tray.value, sessionLabel: sessionLabel,
                                 upload: upload, scrollsHistory: modes.value.scrollsItsHistory,
                                 scrolling: outbox.reversed().compactMap(\.what.direction).first, scrolledBack: scrolledBack.value,
                                 isJumpingToLatest: outbox.contains { $0.what.isJump }), eventSink)
+    }
+
+    /// Something that answers was sent to a terminal that shows a question.
+    private func markAnswered(_ screen: TerminalScreen, of terminal: RexTerminal?) {
+        guard let terminal, let prompt = Prompt(in: screen.last(60).text) else { return }
+        sender.answered(prompt, of: terminal.id)
     }
 
     /// Anything but scrolling is input, on which a program jumps to its end.

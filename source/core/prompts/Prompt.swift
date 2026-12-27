@@ -16,6 +16,13 @@ public struct Prompt: Hashable, Sendable {
     }
     public var question: String
     public var options: [Option]
+    /// The lines just above the answers, the question among them: what tells one asking from another with the same words.
+    public var above: [String] = []
+
+    /// The same asking, wherever the program's pointer stands by now.
+    public func isSameAsking(as other: Prompt) -> Bool {
+        question == other.question && above == other.above && options.map(\.text) == other.options.map(\.text)
+    }
 
     /// The question at the end of `screen`, if what is there is one. A list without a pointer is only a list, so it gives nil.
     public init?(in screen: String) {
@@ -36,6 +43,7 @@ public struct Prompt: Hashable, Sendable {
         // Nothing but hints below it: a program that went on is past its question.
         guard lines[(last + 1)...].filter({ !$0.allSatisfy(\.isWhitespace) }).count <= 3 else { return nil }
         self.options = options
+        above = Array(lines[..<index].map { $0.trimmed }.filter { !$0.isEmpty }.suffix(8))
         question = lines[..<index].last { !$0.allSatisfy(\.isWhitespace) && !$0.allSatisfy { "─━-═╌".contains($0) || $0.isWhitespace } }.map { $0.trimmed } ?? ""
     }
 

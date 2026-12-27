@@ -1,4 +1,5 @@
 import CorePresenter
+import CorePrompts
 import CoreRex
 import DataRexApi
 import SafeDI
@@ -15,6 +16,8 @@ public final class TerminalSender: Instantiable {
     /// By terminal id; the first of each is on its way.
     private let queues = mutableStateOf([String: [Sending]]())
     private let uploads = mutableStateOf([String: UploadProgress]())
+    /// The question each terminal was last answered, by terminal id, while the terminal still shows it.
+    private let answeredPrompts = mutableStateOf([String: Prompt]())
     private var working: Set<String> = []
     private var serial = 0
     /// How the page that shows a terminal reads its screen; only while it is shown.
@@ -29,6 +32,21 @@ public final class TerminalSender: Instantiable {
 
     func waiting(for terminalId: String) -> [Sending] { queues.value[terminalId] ?? [] }
     func upload(to terminalId: String) -> UploadProgress? { uploads.value[terminalId] }
+
+    /// What an answer was sent to: its card is put away.
+    func answered(_ prompt: Prompt, of terminalId: String) { answeredPrompts.value[terminalId] = prompt }
+
+    /// The question to show of the one the screen holds: none that is answered already.
+    func unanswered(_ prompt: Prompt?, of terminalId: String) -> Prompt? {
+        guard let prompt, answeredPrompts.value[terminalId]?.isSameAsking(as: prompt) != true else { return nil }
+        return prompt
+    }
+
+    /// A screen was read: once it no longer shows the answered question, the same words later are a new asking.
+    func saw(_ screen: TerminalScreen, of terminalId: String) {
+        guard let answered = answeredPrompts.value[terminalId] else { return }
+        if Prompt(in: screen.last(60).text)?.isSameAsking(as: answered) != true { answeredPrompts.value[terminalId] = nil }
+    }
 
     /// The page of a terminal is shown: it reads the screen after what was sent. The answer is called when the page is left; it drops the
     /// scrolls that wait and says how many notches they were.
@@ -91,6 +109,7 @@ public final class TerminalSender: Instantiable {
             } catch {
                 if problem(error) != nil {
                     tell(error, about: terminal)
+                    answeredPrompts.value[terminal.id] = nil      // the answer may not have arrived
                     queues.value[terminal.id] = waiting(for: terminal.id).filter { $0.number == piece.number }      // what was to follow it would make no sense
                 }
             }
