@@ -117,7 +117,12 @@ public struct PanePresenter: Presenter, Instantiable {
     private func send(_ files: [OutgoingFile], to terminal: RexTerminal, showing upload: MutableState<UploadProgress?>) {
         upload.value = UploadProgress(name: files[0].name, sent: 0, total: files.reduce(0) { $0 + $1.bytes.count })
         Task { @MainActor in
-            do { try await rex.upload(files, to: terminal) { upload.value = $0 } } catch { toaster.show(describe(error)) }
+            do {
+                try await rex.upload(files, to: terminal) { upload.value = $0 }
+            } catch {
+                print("RexAnywhere: upload failed: \(error)")               // a toast is soon gone
+                toaster.show(describe(error))
+            }
             upload.value = nil
         }
     }

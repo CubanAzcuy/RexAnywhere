@@ -19,6 +19,7 @@ func sendPicked(_ uris: [String], to send: EventSink<PaneEvent>) {
             }
             send(.filesPicked(files))
         } catch {
+            print("RexAnywhere: reading a picked file failed: \(error)")
             send(.pickFailed("Couldn't read the file: \((error as? PlatformError)?.message ?? "\(error)")"))
         }
     }
