@@ -1,0 +1,38 @@
+# RexAnywhere
+
+A client for [Rex](https://www.superlogical.com/rex), the terminal server, written with Swift Multiplatform: the same app for iPhone, iPad, Mac and Android
+(Linux is next). It speaks Rex's own protocol to your server and to nothing else.
+
+- **Sessions:** every session, tab and terminal on the server, with what each program says it is doing, kept up to date by the server's events.
+- **A terminal:** the end of what it shows, as text. A question with numbered answers becomes buttons; a row of keys has what a phone's keyboard lacks.
+- **Reply:** type and send; the text goes in as a paste and Enter follows.
+- **New:** a shell or a program in a new tab or a new session.
+
+It is not a terminal emulator yet: the screen is read as text, without colours.
+
+## Connect
+
+Type the server's address: `https://rex.my-tailnet.ts.net`, `http://100.64.0.7:7777`, or on the server's own computer `unix:///path/to/server.sock`.
+Started from a Rex terminal on a Mac, the app finds that server by itself. `https` works on Apple's systems only for now.
+
+## Build
+
+```sh
+export SWIFT_MULTIPLATFORM_LOCAL=~/Documents/git/sm-work/repos     # to use the libraries from disk
+COMPOSE_PLATFORM=none swift test            # the logic, on this computer; REX_LIVE=1 also talks to the Rex server here, reading only
+swift-multiplatform ios                     # iPhone, iPad and Mac, in Xcode
+swift-multiplatform android run
+```
+
+## Where things are
+
+| Folder | |
+|---|---|
+| `source/core/websocket` | A WebSocket client of our own over plain sockets, the same code everywhere |
+| `source/core/rex` | The Rex protocol: the control connection, its messages, the model of a server |
+| `source/core/prompts` | Finds a numbered question in a terminal's text |
+| `source/data` | The connection that is kept open, and the saved servers |
+| `source/feature` | Servers, sessions, pane, new terminal: a presenter each, and a screen for each platform |
+
+Ideas for the screens come from [ColliePWA](https://github.com/AltanS/collie) (MIT), [Rexling](https://github.com/shulhi/rexling) and
+[RexPocket](https://github.com/leizhiyuan/rexpocket); no code of theirs is in here. Not an official Rex project.
