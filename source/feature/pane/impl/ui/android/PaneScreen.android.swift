@@ -99,7 +99,7 @@ private func PromptCard(_ prompt: Prompt, isPermission: Bool, _ send: EventSink<
                         Row(Modifier.empty.fillMaxWidth().heightIn(min: 50).padding(horizontal: 12, vertical: 8), horizontalArrangement: .spacedBy(12),
                             verticalAlignment: .center) {
                             Box(Modifier.empty.size(28).background(paneColor, shape: .rounded(6)), contentAlignment: .center) {
-                                Text("\(option.number)", size: 15, fontDesign: .monospaced)
+                                Text("\(option.number)", size: 15, fontFamily: terminalFont)
                             }
                             Text(materialPlainSymbols(option.text), modifier: Modifier.empty.weight(1), size: 16, lineHeight: .sp(21))
                         }
@@ -135,7 +135,7 @@ private func KeyCap(_ key: TerminalKey, _ modifier: Modifier, _ send: EventSink<
     let label = materialKeyLabel(key)
     Surface(onClick: { send(.keyClicked(key)) }, modifier: modifier, shape: .rounded(10), color: Color(0xFF2B2F38), contentColor: Color(0xFFF0F1F5)) {
         Box(Modifier.empty.heightIn(min: 46).padding(horizontal: 8), contentAlignment: .center) {
-            Text(label, size: label.count == 1 ? 20 : 15, fontWeight: .medium, fontDesign: .monospaced, softWrap: false, maxLines: 1)
+            Text(label, size: label.count == 1 ? 20 : 15, fontWeight: .medium, fontFamily: terminalFont, softWrap: false, maxLines: 1)
         }
     }
 }

@@ -106,20 +106,29 @@ private func SessionGroup(_ session: RexSession, _ send: EventSink<SessionsEvent
     }
 }
 
+/// A short title has its place beside it on one line. A long one has two lines to itself, and the place goes below, where the end of the
+/// path, which tells projects apart, stays when it is cut.
 @Composable
 private func TerminalRow(_ terminal: RexTerminal, _ send: EventSink<SessionsEvent>) {
     let colors = MaterialThemeValues.colorScheme
     let detail = terminalDetail(terminal)
     let word = statusWord(terminal)
     let title = terminalTitle(terminal), place = terminalPlace(terminal)
-    let line = titleLine(title, place, colors.onSurfaceVariant)
+    let beside = title.count + place.count <= 32
+    let line = titleLine(title, beside ? place : "", colors.onSurfaceVariant)
+    // A status in one word shares the place's line.
+    let below = beside ? "" : detail.count <= 12 ? [detail, place].filter { !$0.isEmpty }.joined(separator: " · ") : place
+    let last = !beside && detail.count <= 12 ? "" : detail
     Row(Modifier.empty.fillMaxWidth().clickable { send(.terminalClicked(terminal)) }.heightIn(min: 60).padding(start: 12, top: 10, end: 10, bottom: 10),
         verticalAlignment: .center) {
         ProgramBadge(terminal)
         Column(Modifier.empty.weight(1).padding(start: 12), verticalArrangement: .spacedBy(2)) {
-            Text(line, size: 16, lineHeight: .sp(21), overflow: .ellipsis, maxLines: title.count > 30 ? 2 : 1)
-            if !detail.isEmpty {
-                Text(detail, size: 13, color: colors.onSurfaceVariant, lineHeight: .sp(18), overflow: .ellipsis, maxLines: 2)
+            Text(line, size: 16, lineHeight: .sp(21), overflow: .ellipsis, maxLines: 2)
+            if !below.isEmpty {
+                Text(below, size: 13, color: colors.onSurfaceVariant, lineHeight: .sp(18), overflow: .middleEllipsis, softWrap: false, maxLines: 1)
+            }
+            if !last.isEmpty {
+                Text(last, size: 13, color: colors.onSurfaceVariant, lineHeight: .sp(18), overflow: .ellipsis, maxLines: 2)
             }
         }
         if word == "Blocked" || word == "Error" {

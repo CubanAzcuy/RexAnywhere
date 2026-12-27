@@ -2,6 +2,10 @@ import DataRexApi
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
+/// JetBrains Mono, from the app's assets (OFL): Android's own monospaced font has no lines or boxes, and what stands in for them is wider
+/// than a letter, so rules wrap and boxes don't close.
+public let terminalFont = FontFamily(Font("JetBrainsMono-Regular"), Font("JetBrainsMono-Bold", weight: .bold), Font("JetBrainsMono-Italic", style: .italic))
+
 /// The end of a terminal's screen as styled monospaced text on the terminal's dark. It stays at the end unless the reader has scrolled up,
 /// and then a button leads back. Wrapping, lines that only pad or rule the server's wider terminal are fitted to the phone first.
 @Composable
@@ -11,7 +15,7 @@ public func TerminalView(_ screen: TerminalScreen, wraps: Bool, _ modifier: Modi
     let width = remember { mutableStateOf(CGFloat(0)) }
     let fontScale = LocalDensity.current.fontScale
     let size: CGFloat = wraps ? 13 : 12
-    // The system's monospaced font is 0.6 of its size wide.
+    // The font is 0.6 of its size wide.
     let columns = wraps ? Int((width.value - 24) / (size * fontScale * 0.6)) : 0
     let text = remember(screen, columns) { terminalString(columns > 0 ? materialFit(screen.last(400), columns: columns) : screen.last(400)) }
     // Text that came, or a smaller room as when the keyboard opens, moves the end away: go after it.
@@ -22,7 +26,7 @@ public func TerminalView(_ screen: TerminalScreen, wraps: Bool, _ modifier: Modi
     Box(modifier.background(Color(0xFF000000 | materialTerminalBackground)).onSizeChanged { width.value = $0.width }) {
         Box(wraps ? Modifier.empty.fillMaxSize().verticalScroll(down).padding(horizontal: 12, vertical: 8)
                   : Modifier.empty.fillMaxSize().verticalScroll(down).horizontalScroll(sideways).padding(horizontal: 12, vertical: 8)) {
-            Text(text, size: size, fontDesign: .monospaced, color: Color(0xFF000000 | materialTerminalText), lineHeight: .sp(size * 1.32), softWrap: wraps)
+            Text(text, size: size, color: Color(0xFF000000 | materialTerminalText), fontFamily: terminalFont, lineHeight: .sp(size * 1.32), softWrap: wraps)
         }
         if !follows.value {
             SmallFloatingActionButton(onClick: { follows.value = true; down.scrollTo(down.maxValue) },

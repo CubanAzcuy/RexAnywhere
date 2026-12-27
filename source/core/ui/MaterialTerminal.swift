@@ -91,13 +91,15 @@ private func materialFit(_ line: TerminalLine, columns: Int) -> TerminalLine {
     return TerminalLine(runs)
 }
 
-/// Signs that Android would draw as coloured emoji are asked for as text.
+/// Signs that Android would draw as coloured emoji, or has no glyph for, as text: some are asked for that way, and those no monospaced
+/// font has are swapped for their like.
 public func materialPlainSymbols(_ text: String) -> String {
-    let symbols: Set<Unicode.Scalar> = ["✳", "✴", "❇", "⏺", "⏸", "⏵", "⚠", "✔", "✖", "☑", "▶", "◀", "❓", "❗", "✨"]
-    guard text.unicodeScalars.contains(where: symbols.contains) else { return text }
+    let symbols: Set<Unicode.Scalar> = ["✳", "✴", "❇", "⚠", "✔", "✖", "☑", "▶", "◀", "❓", "❗", "✨"]
+    let likes: [Unicode.Scalar: Unicode.Scalar] = ["⏺": "●", "⏵": "▸", "⏸": "‖", "⏹": "■"]
+    guard text.unicodeScalars.contains(where: { symbols.contains($0) || likes[$0] != nil }) else { return text }
     var result = String.UnicodeScalarView()
     for scalar in text.unicodeScalars {
-        result.append(scalar)
+        result.append(likes[scalar] ?? scalar)
         if symbols.contains(scalar) { result.append("\u{FE0E}") }
     }
     return String(result)

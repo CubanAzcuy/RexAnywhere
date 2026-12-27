@@ -44,6 +44,7 @@ final class MaterialTerminalTests: XCTestCase {
 
     func testEmojiSignsAreAskedForAsText() {
         XCTAssertEqual(materialPlainSymbols("✳ go"), "✳\u{FE0E} go")
+        XCTAssertEqual(materialPlainSymbols("⏺ ⏵⏵"), "● ▸▸")
         XCTAssertEqual(materialPlainSymbols("plain"), "plain")
     }
 
