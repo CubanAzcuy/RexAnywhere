@@ -26,11 +26,11 @@ let folders: String = {
 func library(_ repo: String) -> Package.Dependency {
     Context.environment["SWIFT_MULTIPLATFORM_LOCAL"].map { .package(path: "\($0)/\(repo)") } ?? .package(url: "https://github.com/CubanAzcuy/\(repo).git", branch: "main")
 }
-func module(_ name: String, _ path: String, _ dependencies: [Target.Dependency] = [], di: Bool = true) -> Target {
+func module(_ name: String, _ path: String, _ dependencies: [Target.Dependency] = [], di: Bool = true, linker: [LinkerSetting] = []) -> Target {
     let others = ["android", "apple", "linux", "windows"].filter { $0 != folders }.flatMap { [$0, "ui/\($0)"] }
     return .target(name: name, dependencies: dependencies, path: path,
                    exclude: (others + (isTestingLogic ? ["ui"] : [])).filter { FileManager.default.fileExists(atPath: "\(Context.packageDirectory)/\(path)/\($0)") },
-                   plugins: di ? [.plugin(name: "SafeDIGenerator", package: "SafeDI")] : [])
+                   linkerSettings: linker, plugins: di ? [.plugin(name: "SafeDIGenerator", package: "SafeDI")] : [])
 }
 /// A feature is two modules. `api` is the key that opens it, for other features; `impl` is its presenter, state and events, and its screen in
 /// the folder ui. Only the app depends on an `impl`.
@@ -49,6 +49,11 @@ let navigation = Target.Dependency.product(name: "SwiftMultiplatformNavigation",
 let platformBridge = Target.Dependency.product(name: "SwiftMultiplatformPlatformBridge", package: "swift-multiplatform-platform")       // pickers
 let navigationUI = Target.Dependency.product(name: "SwiftMultiplatformNavigationUI", package: "swift-multiplatform-navigation")
 
+// zlib, for compressed WebSocket messages, is the system's own. Apple's SDK and Android's NDK have it as the Swift module `zlib`; Linux
+// has the library but no module, so there a small one of ours names its header (the zlib development package).
+let zlib: [Target.Dependency] = folders == "linux" ? ["CZlib"] : []
+let webSocketLibraries: [LinkerSetting] = [.linkedLibrary("z")] + (folders == "android" ? [.linkedLibrary("log")] : [])
+
 let features = ["Servers", "Sessions", "Pane", "NewTerminal"]
 let everything: [Target.Dependency] = ["CoreNavigation", "CorePresenter", "CoreWebSocket", "CoreRex", "CorePrompts", "DataRexApi", "DataRexImpl", "DataServersApi", "DataServersImpl"]
     + features.flatMap { [.init(stringLiteral: "Feature\($0)Api"), .init(stringLiteral: "Feature\($0)Impl")] }
@@ -64,7 +69,7 @@ let package = Package(
         module("CoreNavigation", "source/core/navigation", [navigation], di: false),
         module("CorePresenter", "source/core/presenter", ["CoreNavigation", navigation, runtime, safeDI]),
         // The Rex protocol, with nothing of the app in it: a WebSocket of our own, then the control connection over it.
-        module("CoreWebSocket", "source/core/websocket", di: false),
+        module("CoreWebSocket", "source/core/websocket", zlib, di: false, linker: webSocketLibraries),
         module("CoreRex", "source/core/rex", ["CoreWebSocket"], di: false),
         module("CorePrompts", "source/core/prompts", di: false),
         // For the tests of the logic only the plain files of its folder, without the screens' library.
@@ -86,6 +91,9 @@ let package = Package(
 )
 
 // The starts. On Apple platforms that is the Xcode project.
+if folders == "linux" {
+    package.targets.append(.systemLibrary(name: "CZlib", path: "source/core/czlib/linux"))
+}
 switch platform {
 case "none":
     package.products = []

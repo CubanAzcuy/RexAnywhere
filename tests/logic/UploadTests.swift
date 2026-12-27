@@ -34,7 +34,8 @@ private final class FakeDataSocket: WebSocket, @unchecked Sendable {
 
 private struct FakeDialer: WebSocketDialer {
     let socket: FakeDataSocket
-    func open(_ address: WebSocketAddress, subprotocol: String) async throws -> any WebSocket {
+    func open(_ address: WebSocketAddress, subprotocol: String, isCompressed: Bool) async throws -> any WebSocket {
+        XCTAssertFalse(isCompressed)
         XCTAssertEqual(address.path, "/api/data")
         XCTAssertEqual(subprotocol, "rex.data.bytes.v1")
         return socket

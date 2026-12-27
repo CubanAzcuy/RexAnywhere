@@ -41,11 +41,11 @@ final class WebSocketTests: XCTestCase {
         XCTAssertTrue(request.hasPrefix("GET /api/control HTTP/1.1\r\nHost: rex.example:7777\r\n"))
         XCTAssertTrue(request.contains("Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"))
         let good = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nsec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\nSec-WebSocket-Protocol: rex.control.v1\r\n\r\n"
-        XCTAssertNil(try handshake.rest(afterHeadIn: Array(good.utf8.dropLast(2))))
-        XCTAssertEqual(try handshake.rest(afterHeadIn: Array(good.utf8) + [1, 2]), [1, 2])
-        XCTAssertThrowsError(try handshake.rest(afterHeadIn: Array("HTTP/1.1 403 Forbidden\r\n\r\n{\"error\":\"no\"}".utf8))) {
+        XCTAssertNil(try handshake.answer(in: Array(good.utf8.dropLast(2))))
+        XCTAssertEqual(try handshake.answer(in: Array(good.utf8) + [1, 2]), Handshake.Answer(rest: [1, 2], isCompressed: false))
+        XCTAssertThrowsError(try handshake.answer(in: Array("HTTP/1.1 403 Forbidden\r\n\r\n{\"error\":\"no\"}".utf8))) {
             XCTAssertEqual($0 as? WebSocketError, .refused(status: 403, body: "{\"error\":\"no\"}"))
         }
-        XCTAssertThrowsError(try handshake.rest(afterHeadIn: Array(good.replacingOccurrences(of: "s3pP", with: "XXXX").utf8)))
+        XCTAssertThrowsError(try handshake.answer(in: Array(good.replacingOccurrences(of: "s3pP", with: "XXXX").utf8)))
     }
 }

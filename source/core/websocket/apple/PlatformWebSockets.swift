@@ -4,8 +4,10 @@ import Foundation
 public struct PlatformWebSockets: WebSocketDialer {
     public init() {}
 
-    public func open(_ address: WebSocketAddress, subprotocol: String) async throws -> any WebSocket {
-        guard case .network(let host, let port, isSecure: true) = address.transport else { return try await PosixWebSockets().open(address, subprotocol: subprotocol) }
+    public func open(_ address: WebSocketAddress, subprotocol: String, isCompressed: Bool) async throws -> any WebSocket {
+        guard case .network(let host, let port, isSecure: true) = address.transport else {
+            return try await PosixWebSockets().open(address, subprotocol: subprotocol, isCompressed: isCompressed)
+        }
         guard let url = URL(string: "wss://\(host.contains(":") ? "[\(host)]" : host):\(port)\(address.path)") else { throw WebSocketError.cannotConnect("\(host) is not an address") }
         let socket = SystemWebSocket(URLSession.shared.webSocketTask(with: url, protocols: [subprotocol]))
         try await socket.open()

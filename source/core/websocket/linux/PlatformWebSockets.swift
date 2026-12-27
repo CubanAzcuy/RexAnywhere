@@ -2,7 +2,7 @@
 public struct PlatformWebSockets: WebSocketDialer {
     public init() {}
 
-    public func open(_ address: WebSocketAddress, subprotocol: String) async throws -> any WebSocket {
-        try await PosixWebSockets().open(address, subprotocol: subprotocol)
+    public func open(_ address: WebSocketAddress, subprotocol: String, isCompressed: Bool) async throws -> any WebSocket {
+        try await PosixWebSockets().open(address, subprotocol: subprotocol, isCompressed: isCompressed)
     }
 }

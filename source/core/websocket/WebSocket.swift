@@ -62,6 +62,14 @@ public protocol WebSocket: AnyObject, Sendable {
 
 /// Opens WebSockets. The app is given the platform's own (`PlatformWebSockets`), tests a fake.
 public protocol WebSocketDialer: Sendable {
-    /// `subprotocol` goes in `Sec-WebSocket-Protocol`, and the server must agree to it.
-    func open(_ address: WebSocketAddress, subprotocol: String) async throws -> any WebSocket
+    /// `subprotocol` goes in `Sec-WebSocket-Protocol`, and the server must agree to it. `isCompressed` offers `permessage-deflate`;
+    /// the server may say no, and the system's own WebSocket doesn't ask.
+    func open(_ address: WebSocketAddress, subprotocol: String, isCompressed: Bool) async throws -> any WebSocket
+}
+
+public extension WebSocketDialer {
+    /// Without compression.
+    func open(_ address: WebSocketAddress, subprotocol: String) async throws -> any WebSocket {
+        try await open(address, subprotocol: subprotocol, isCompressed: false)
+    }
 }

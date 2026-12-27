@@ -89,8 +89,10 @@ public final class RexControl: @unchecked Sendable {
     }
 
     /// Connects and says hello. `reconnectToken` is the one of the last welcome, to go on as the same client.
-    public static func open(_ dialer: any WebSocketDialer, _ endpoint: RexEndpoint, client: RexClient, reconnectToken: String? = nil) async throws -> RexControl {
-        let control = RexControl(try await dialer.open(endpoint.address("/api/control"), subprotocol: "rex.control.v1"))
+    public static func open(_ dialer: any WebSocketDialer, _ endpoint: RexEndpoint, client: RexClient, reconnectToken: String? = nil,
+                            isCompressed: Bool = true) async throws -> RexControl {
+        // Screens come as text, a lot of it: the server compresses them if asked. Data connections are never compressed.
+        let control = RexControl(try await dialer.open(endpoint.address("/api/control"), subprotocol: "rex.control.v1", isCompressed: isCompressed))
         var hello: [String: JSONValue] = [
             "type": "hello", "api_revision": .number(Double(apiRevision)),
             "client": ["kind": "app", "platform": .string(client.platform), "name": .string(String(client.name.prefix(64))), "version": .string(String(client.version.prefix(32)))],
