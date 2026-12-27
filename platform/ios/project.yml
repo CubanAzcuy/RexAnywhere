@@ -24,6 +24,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.rexanywhere.app
         INFOPLIST_KEY_CFBundleDisplayName: "RexAnywhere"
         GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon        # made by tools/make-icon.py
         # What the app says when it asks (SwiftMultiplatformPlatformBridge). Say why in your own words, and delete what you never ask for:
         # the App Store wants a text for everything the code can ask.
         INFOPLIST_KEY_NSCameraUsageDescription: "RexAnywhere uses the camera to take pictures and films you ask for."
