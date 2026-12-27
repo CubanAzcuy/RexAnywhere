@@ -8,12 +8,7 @@ private let ground = Color(0xFF000000 | materialTerminalBackground)
 /// Android: the terminal's text, dark as the terminal, selected with the system's handles and copied with its menu.
 @Composable
 func PaneTextScreen(_ screen: Screen<PaneTextState, PaneTextEvent>) {
-    let isDark = LocalColorScheme.current.isDark
-    let view = LocalView.current
-    DisposableEffect(isDark) {
-        view?.setDarkSystemBarIcons(false)
-        return { view?.setDarkSystemBarIcons(!isDark) }
-    }
+    DarkPageBars()
     MaterialTheme(colorScheme: darkColors) { TextContent(screen) }
 }
 
@@ -32,10 +27,11 @@ private func TextContent(_ screen: Screen<PaneTextState, PaneTextEvent>) {
                 } else {
                     Text(state.problem, modifier: Modifier.empty.align(.center).padding(24), size: 16)
                 }
+                if state.showsLinks { LinksPanel(state.links, send, Modifier.empty.align(.bottomCenter)) }
             }
         }
     }
-    if state.showsLinks { LinksSheet(state.links, send) }
+    BackHandler(enabled: state.showsLinks) { send(.linksDismissed) }
 }
 
 @Composable
@@ -84,11 +80,15 @@ private func SelectableText(_ text: String) {
     }
 }
 
+/// Over the lower part of the text. A panel in the page rather than a sheet in a window of its own, which crashes the app as it opens.
 @Composable
-private func LinksSheet(_ links: [String], _ send: EventSink<PaneTextEvent>) {
-    ModalBottomSheet(onDismissRequest: { send(.linksDismissed) }) {
-        Column(Modifier.empty.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom: 16)) {
-            Text("Links and Paths", modifier: Modifier.empty.padding(horizontal: 20, vertical: 8), size: 18, fontWeight: .semibold)
+private func LinksPanel(_ links: [String], _ send: EventSink<PaneTextEvent>, _ modifier: Modifier) {
+    Surface(modifier.fillMaxWidth().heightIn(max: 420), shape: .rounded(16), color: Color(0xFF1A1D23), contentColor: Color(0xFFE6E6E6)) {
+        Column(Modifier.empty.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom: 12)) {
+            Row(Modifier.empty.fillMaxWidth().padding(start: 20, end: 8, top: 4), verticalAlignment: .center) {
+                Text("Links and Paths", modifier: Modifier.empty.weight(1), size: 18, fontWeight: .semibold)
+                IconButton(onClick: { send(.linksDismissed) }) { Icon(imageVector: closeIcon, contentDescription: "Close") }
+            }
             if links.isEmpty { Text("There are none in this text.", modifier: Modifier.empty.padding(horizontal: 20, vertical: 8), size: 15) }
             for link in links {
                 key(link) {

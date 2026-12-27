@@ -13,13 +13,7 @@ private let barColor = Color(0xFF1A1D23)
 /// the keys a phone lacks, and a field for the reply, which rise with the keyboard.
 @Composable
 func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
-    let isDark = LocalColorScheme.current.isDark
-    let view = LocalView.current
-    // The system's clock and icons are light over this screen, whatever the appearance, and back to its own after.
-    DisposableEffect(isDark) {
-        view?.setDarkSystemBarIcons(false)
-        return { view?.setDarkSystemBarIcons(!isDark) }
-    }
+    DarkPageBars()
     MaterialTheme(colorScheme: darkColors) { PaneContent(screen) }
 }
 
