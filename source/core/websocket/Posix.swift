@@ -36,7 +36,11 @@ enum Posix {
             next = info.pointee.ai_next
             let fd = socket(info.pointee.ai_family, info.pointee.ai_socktype, info.pointee.ai_protocol)
             guard fd >= 0 else { continue }
-            if let failure = connect(fd, info.pointee.ai_addr, info.pointee.ai_addrlen, timeoutMs) {
+            guard let address = UnsafePointer<sockaddr>(info.pointee.ai_addr) else {
+                _ = close(fd)
+                continue
+            }
+            if let failure = connect(fd, address, info.pointee.ai_addrlen, timeoutMs) {
                 reason = failure
                 _ = close(fd)
                 continue
@@ -71,7 +75,7 @@ enum Posix {
     }
 
     /// Nil when connected, else why not. It waits no longer than `timeoutMs`, where the system's own wait is over a minute.
-    private static func connect(_ fd: Int32, _ address: UnsafePointer<sockaddr>?, _ length: socklen_t, _ timeoutMs: Int32) -> String? {
+    private static func connect(_ fd: Int32, _ address: UnsafePointer<sockaddr>, _ length: socklen_t, _ timeoutMs: Int32) -> String? {
         let flags = fcntl(fd, F_GETFL, 0)
         _ = fcntl(fd, F_SETFL, flags | O_NONBLOCK)
         defer { _ = fcntl(fd, F_SETFL, flags) }

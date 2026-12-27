@@ -6,7 +6,7 @@ android {
     sourceSets { getByName("main") { assets.srcDir("../../../assets") } }        // shared with the other platforms
     defaultConfig {
         applicationId = "dev.rexanywhere.app"
-        minSdk = 28
+        minSdk = 29
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
