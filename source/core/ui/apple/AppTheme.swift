@@ -1,10 +1,29 @@
 import DataRexApi
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
+import UIKit
 
 /// iPhone, iPad and Mac: the system's own colours and type, which every control already has.
 @Composable
 public func AppTheme(_ content: @escaping () -> Void) { content() }
+
+/// The system's dark colours whatever the appearance is, for the terminal: its fields and menus must be dark as it is.
+@Composable
+public func DarkTheme(_ content: @escaping () -> Void) {
+    let dark = remember { ColorScheme.resolve(UITraitCollection(userInterfaceStyle: .dark)) }
+    CompositionLocalProvider(LocalColorScheme.provides(dark), content: content)
+}
+
+/// White clock and battery while this is on screen.
+@Composable
+public func LightStatusBar() {
+    let bars = LocalSystemBars.current
+    DisposableEffect(true) {
+        let before = bars.statusBarStyle
+        bars.statusBarStyle = .lightContent
+        return { bars.statusBarStyle = before }
+    }
+}
 
 /// The colour that says what a terminal's program is doing.
 @Composable
@@ -17,12 +36,4 @@ public func statusColor(_ terminal: RexTerminal) -> Color {
     case .error: return colors.red
     case .idle, nil: return colors.tertiaryLabel
     }
-}
-
-/// A terminal in a list: a dot for its status, its name, and what it is doing below.
-@Composable
-public func TerminalRow(_ terminal: RexTerminal, onClick: @escaping () -> Void) {
-    ListRow(title: terminal.name, subtitle: terminalDetail(terminal), showsChevron: true, onClick: onClick, trailing: {
-        Box(Modifier.empty.size(10).background(statusColor(terminal), shape: .circle))
-    })
 }

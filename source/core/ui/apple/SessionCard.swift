@@ -1,0 +1,72 @@
+import DataRexApi
+import Foundation
+import SwiftMultiplatform
+import SwiftMultiplatformRuntime
+
+/// A terminal's row: badge, title and place, what it is doing below, and a capsule when it needs a look.
+@Composable
+public func TerminalRowContent(_ terminal: RexTerminal) {
+    let colors = LocalColorScheme.current
+    let detail = terminalDetail(terminal), word = statusWord(terminal)
+    let showsWord = terminal.status?.state == .blocked || terminal.status?.state == .error
+    Row(Modifier.empty.fillMaxWidth().heightIn(min: detail.isEmpty ? 48 : 60).padding(start: 14, top: 8, end: 12, bottom: 8),
+        horizontalArrangement: .spacedBy(12), verticalAlignment: .center) {
+        ProgramBadge(terminal)
+        Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(2)) {
+            TerminalTitleText(terminal, titleSize: 17, placeSize: 15)
+            if !detail.isEmpty {
+                Text(detail, size: 14, color: colors.secondaryLabel, overflow: .ellipsis, softWrap: false, maxLines: 1)
+            }
+        }
+        if showsWord {
+            Text(word, modifier: Modifier.empty.background(colors.tertiaryFill, shape: .capsule).padding(horizontal: 8, vertical: 3), size: 12, fontWeight: .semiBold, color: colors.secondaryLabel)
+        }
+        Icon(systemName: "chevron.right", contentDescription: nil, pointSize: 13, weight: .semibold, tint: colors.tertiaryLabel)
+    }
+}
+
+/// The title, then where it runs in grey; the place is what gets cut.
+@Composable
+public func TerminalTitleText(_ terminal: RexTerminal, titleSize: CGFloat, placeSize: CGFloat) {
+    let colors = LocalColorScheme.current
+    let title = textPresentation(terminalTitle(terminal)), place = terminalPlace(terminal)
+    Text(titleAndPlace(title, place, placeColor: colors.secondaryLabel, placeSize: placeSize), size: titleSize, fontWeight: .semiBold,
+         color: colors.label, overflow: .ellipsis, softWrap: false, maxLines: 1)
+}
+
+private func titleAndPlace(_ title: String, _ place: String, placeColor: Color, placeSize: CGFloat) -> AnnotatedString {
+    let text = AnnotatedString.Builder(title)
+    if !place.isEmpty, place != title {
+        text.withStyle(SpanStyle(color: placeColor, fontSize: .sp(placeSize), fontWeight: .normal)) { $0.append("  " + place) }
+    }
+    return text.toAnnotatedString()
+}
+
+/// One rounded card with a session's terminals, hairlines between them.
+@Composable
+public func SessionCard(_ terminals: [RexTerminal], onClick: @escaping (RexTerminal) -> Void) {
+    Card {
+        for (index, terminal) in terminals.enumerated() {
+            key(terminal.id) {
+                if index > 0 { Hairline(inset: 56) }
+                Box(Modifier.empty.fillMaxWidth().clickable(role: .button) { onClick(terminal) }) {
+                    TerminalRowContent(terminal)
+                }
+            }
+        }
+    }
+}
+
+/// The grouped look's white (or dark grey) card.
+@Composable
+public func Card(_ modifier: Modifier = .empty, _ content: @escaping () -> Void) {
+    let colors = LocalColorScheme.current
+    let shape = Shape.continuous(22)
+    Column(modifier.fillMaxWidth().clip(shape).background(colors.secondaryGroupedBackground, shape: shape)) { content() }
+}
+
+@Composable
+public func Hairline(inset: CGFloat = 16) {
+    let colors = LocalColorScheme.current
+    Box(Modifier.empty.fillMaxWidth().padding(start: inset).height(0.5).background(colors.separator))
+}

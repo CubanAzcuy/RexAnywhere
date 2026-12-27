@@ -2,69 +2,99 @@ import CorePresenter
 import CorePrompts
 import CoreUI
 import DataRexApi
+import Foundation
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// iPhone, iPad and Mac: the terminal's text fills the screen and stays at its end; below it the question's answers as buttons, the keys a
-/// phone lacks, and a field for the reply, which rise with the keyboard.
+/// iPhone, iPad and Mac: the terminal, dark and edge to edge, under a small title bar; below it the program's question, then the keys and a
+/// field for the reply, which rise with the keyboard.
 @Composable
 func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
     let state = screen.state, send = screen.eventSink
-    NavigationTitle(state.terminal?.name ?? "Terminal", displayMode: .inline)
-    ToolbarItem(placement: .topBarTrailing) {
-        Menu(items: [MenuItem("Close Terminal", systemImage: "xmark.circle", role: .destructive) { send(.closeClicked) }]) { Icon(systemName: "ellipsis.circle", contentDescription: "More") }
-    }
-    Column(Modifier.empty.fillMaxSize().imePadding()) {
-        TerminalText(state.screen.text, Modifier.empty.weight(1).fillMaxWidth())
-        Divider()
-        if let prompt = state.prompt { PromptButtons(prompt, send) }
-        KeysRow(state, send)
-        ReplyRow(state, send)
-    }
-}
-
-/// Monospaced, small enough for 80 columns to almost fit; wider lines scroll sideways. It follows the end unless the reader went up.
-@Composable
-func TerminalText(_ text: String, _ modifier: Modifier) {
-    let down = rememberScrollState(), sideways = rememberScrollState()
-    let follows = remember { mutableStateOf(true) }
-    LaunchedEffect(text) { _ in
-        if follows.value { down.scrollTo(down.maxValue) }
-    }
-    SideEffect { follows.value = down.maxValue - down.value < 40 }
-    Box(modifier.background(Color(0xFF16181D)).verticalScroll(down).horizontalScroll(sideways).padding(8)) {
-        Text(text.isEmpty ? " " : text, size: 11, fontDesign: .monospaced, color: Color(0xFFE6E6E6), softWrap: false)
+    NavigationBarHidden(true)
+    LightStatusBar()
+    #if DEBUG
+    DebugPaneStart(send)
+    #endif
+    DarkTheme {
+        Column(Modifier.empty.fillMaxSize().background(Color(0xFF000000 | terminalScreenBackground)).imePadding()) {
+            PaneTopBar(state, send)
+            TerminalView(state.screen, wraps: state.wraps, modifier: Modifier.empty.weight(1).fillMaxWidth())
+            if let prompt = state.prompt { QuestionCard(prompt, state.terminal, send) }
+            PaneBottomBar(state, send)
+        }
     }
 }
 
+#if DEBUG
+/// For screenshots without touching: `REX_TRAY=keys|quick` opens a tray, `REX_WRAP=off` stops wrapping.
 @Composable
-func PromptButtons(_ prompt: Prompt, _ send: EventSink<PaneEvent>) {
-    Column(Modifier.empty.fillMaxWidth().padding(horizontal: 12, vertical: 8), verticalArrangement: .spacedBy(6)) {
-        if !prompt.question.isEmpty { Text(prompt.question, style: LocalTypography.current.subheadline, fontWeight: .semiBold) }
-        for option in prompt.options {
-            key(option.number) {
-                Button("\(option.number). \(option.text)", modifier: Modifier.empty.fillMaxWidth(), style: option.isPointed ? .borderedProminent : .bordered) { send(.optionClicked(option)) }
+private func DebugPaneStart(_ send: EventSink<PaneEvent>) {
+    LaunchedEffect(true) { _ in
+        let environment = ProcessInfo.processInfo.environment
+        if let tray = environment["REX_TRAY"].flatMap(PaneTray.init(rawValue:)) { send(.trayClicked(tray)) }
+        if environment["REX_WRAP"] == "off" { send(.wrapToggled) }
+    }
+}
+#endif
+
+@Composable
+private func PaneTopBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
+    let button = Color(0xFF232833)
+    Row(Modifier.empty.fillMaxWidth().statusBarsPadding().padding(horizontal: 12, vertical: 6), horizontalArrangement: .spacedBy(10), verticalAlignment: .center) {
+        RoundButton("chevron.left", label: "Back", background: button, tint: .white, pointSize: 19) { send(.backClicked) }
+        if let terminal = state.terminal {
+            ProgramBadge(terminal, size: 30, ring: Color(0xFF000000 | terminalScreenBackground))
+            Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(1)) {
+                TerminalTitleText(terminal, titleSize: 16, placeSize: 14)
+                if !state.sessionLabel.isEmpty {
+                    Text(state.sessionLabel, size: 13, color: TerminalChrome.secondary, overflow: .ellipsis, softWrap: false, maxLines: 1)
+                }
             }
+        } else {
+            let problem = linkText(state.link)
+            Text(problem.isEmpty ? "Terminal" : problem, modifier: Modifier.empty.weight(1), size: 15, color: TerminalChrome.secondary, maxLines: 2)
+        }
+        Menu(items: [MenuItem("Wrap Lines", systemImage: "text.alignleft", isChecked: state.wraps) { send(.wrapToggled) },
+                     MenuItem("Close Terminal", systemImage: "xmark.circle", role: .destructive) { send(.closeClicked) }]) {
+            RoundFace("ellipsis", label: "More", background: button, tint: .white)
         }
     }
 }
 
 @Composable
-func KeysRow(_ state: PaneState, _ send: EventSink<PaneEvent>) {
-    Row(Modifier.empty.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal: 12, vertical: 6), horizontalArrangement: .spacedBy(6), verticalAlignment: .center) {
-        for reply in state.quickGroups.flatMap(\.replies) {
-            key(reply) { Button(reply, style: .bordered, controlSize: .small) { send(.quickReplyClicked(reply)) } }
+private func QuestionCard(_ prompt: Prompt, _ terminal: RexTerminal?, _ send: EventSink<PaneEvent>) {
+    let heading = terminal?.status?.waiting == .permission ? "PERMISSION REQUIRED" : "QUESTION"
+    PromptCard(heading, question: prompt.question, options: prompt.options.map { PromptChoice(number: $0.number, text: $0.text, isPointed: $0.isPointed) }) { number in
+        if let option = prompt.options.first(where: { $0.number == number }) { send(.optionClicked(option)) }
+    }
+}
+
+/// The two trays' switches, the open tray, the row of keys and the reply.
+@Composable
+private func PaneBottomBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
+    Column(Modifier.empty.fillMaxWidth().background(TerminalChrome.bar).navigationBarsPadding().padding(top: 6, bottom: 8), verticalArrangement: .spacedBy(8)) {
+        Row(Modifier.empty.fillMaxWidth().padding(horizontal: 10), horizontalArrangement: .spacedBy(8)) {
+            TrayToggle("Keys", systemImage: "keyboard", isOn: state.tray == .keys) { send(.trayClicked(.keys)) }
+            TrayToggle("Quick", systemImage: "bolt.fill", isOn: state.tray == .quick) { send(.trayClicked(.quick)) }
         }
-        for terminalKey in state.keys {
-            key(terminalKey) { Button(terminalKey.label, style: .bordered, controlSize: .small) { send(.keyClicked(terminalKey)) } }
+        switch state.tray {
+        case .none: KeyRow(state.keys) { send(.keyClicked($0)) }
+        case .keys: KeysTray(state.keys) { send(.keyClicked($0)) }
+        case .quick:
+            QuickTray(state.quickGroups, send)
+            KeyRow(state.keys) { send(.keyClicked($0)) }
         }
+        ReplyBar(state.draft, isSending: state.isSending, isEnabled: state.terminal != nil,
+                 onChange: { send(.draftChanged($0)) }, onSend: { send(.sendClicked) })
     }
 }
 
 @Composable
-func ReplyRow(_ state: PaneState, _ send: EventSink<PaneEvent>) {
-    Row(Modifier.empty.fillMaxWidth().padding(start: 12, top: 4, end: 12, bottom: 12), horizontalArrangement: .spacedBy(8), verticalAlignment: .bottom) {
-        TextField("Reply", text: Binding(get: { state.draft }, set: { send(.draftChanged($0)) }), style: .roundedBorder, modifier: Modifier.empty.weight(1), axis: .vertical)
-        Button("Send", systemImage: "arrow.up", style: .borderedProminent, enabled: state.terminal != nil, isLoading: state.isSending) { send(.sendClicked) }
+private func QuickTray(_ groups: [QuickGroup], _ send: EventSink<PaneEvent>) {
+    Column(Modifier.empty.fillMaxWidth(), verticalArrangement: .spacedBy(10)) {
+        for group in groups {
+            key(group.title) { QuickReplies(group.title, group.replies) { send(.quickReplyClicked($0)) } }
+        }
     }
 }

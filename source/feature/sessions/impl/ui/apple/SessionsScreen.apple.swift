@@ -1,48 +1,119 @@
 import CorePresenter
 import CoreUI
 import DataRexApi
+import Foundation
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// iPhone, iPad and Mac: a section for each session, a row for each terminal. Nothing moves when a terminal needs you: the line at the top
-/// counts them and goes to the first.
+/// iPhone, iPad and Mac: the server's name, then a card of terminals for each session. Nothing moves when a terminal needs you: a round
+/// button counts them and goes to the first.
 @Composable
 func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
     let state = screen.state, send = screen.eventSink
-    NavigationTitle("Sessions")
-    ToolbarItem(placement: .topBarLeading) { ToolbarButton("Servers", systemImage: "server.rack") { send(.serversClicked) } }
-    ToolbarItem(placement: .topBarTrailing) { ToolbarButton("New Session", systemImage: "plus") { send(.newClicked(sessionId: nil)) } }
-    List {
-        let problem = linkText(state.link)
-        if !problem.isEmpty {
-            Section { ListRow(title: problem, systemImage: "wifi.exclamationmark", iconColor: LocalColorScheme.current.orange) }
+    let colors = LocalColorScheme.current
+    NavigationBarHidden(true)
+    Box(Modifier.empty.fillMaxSize().background(colors.groupedBackground)) {
+        Column(Modifier.empty.fillMaxSize().statusBarsPadding()) {
+            SessionsHeader(state.serverName.isEmpty ? "Rex" : state.serverName, send)
+            SessionList(state, send)
         }
         if !state.needingYou.isEmpty {
-            Section {
-                ListRow(title: state.needingYou.count == 1 ? "1 terminal needs you" : "\(state.needingYou.count) terminals need you",
-                        subtitle: state.needingYou.first.map { $0.name }, systemImage: "exclamationmark.bubble.fill", iconColor: LocalColorScheme.current.orange,
-                        showsChevron: true, onClick: { send(.needsYouClicked) })
-            }
+            NeedsYouButton(state.needingYou.count) { send(.needsYouClicked) }
         }
-        for session in state.sessions {
-            key(session.id) { SessionSection(session, send) }
+    }
+}
+
+@Composable
+private func SessionsHeader(_ serverName: String, _ send: EventSink<SessionsEvent>) {
+    let colors = LocalColorScheme.current
+    Row(Modifier.empty.fillMaxWidth().padding(start: 20, top: 4, end: 12, bottom: 4), horizontalArrangement: .spacedBy(10), verticalAlignment: .center) {
+        Icon(systemName: "server.rack", contentDescription: nil, pointSize: 19, weight: .semibold, tint: colors.label)
+        Text(serverName, modifier: Modifier.empty.weight(1), size: 20, fontWeight: .semiBold, color: colors.label, overflow: .ellipsis, softWrap: false, maxLines: 1)
+        Menu(items: [MenuItem("New Session", systemImage: "plus") { send(.newClicked(sessionId: nil)) },
+                     MenuItem("Servers", systemImage: "server.rack") { send(.serversClicked) }]) {
+            RoundFace("ellipsis", label: "More", background: colors.secondaryGroupedBackground, tint: colors.label)
+        }
+    }
+}
+
+@Composable
+private func SessionList(_ state: SessionsState, _ send: EventSink<SessionsEvent>) {
+    let problem = linkText(state.link)
+    LazyColumn(Modifier.empty.fillMaxSize(), contentPadding: EdgeInsets(top: 4, bottom: 100),
+               horizontalAlignment: .center) { scope in
+        if !problem.isEmpty {
+            scope.item(key: "problem") { ProblemBanner(problem) }
+        }
+        scope.items(state.sessions, key: { $0.id }) { session in
+            SessionSection(session, send)
         }
         if state.sessions.isEmpty, problem.isEmpty {
-            Section { ListRow(title: "No sessions yet", subtitle: "Start one with the plus button.") }
+            scope.item(key: "empty") { NoSessions { send(.newClicked(sessionId: nil)) } }
+        }
+    }
+}
+
+/// The widest a card gets on an iPad.
+private let contentWidth: CGFloat = 700
+
+@Composable
+private func ProblemBanner(_ problem: String) {
+    let colors = LocalColorScheme.current
+    Box(Modifier.empty.widthIn(max: contentWidth).padding(horizontal: 16, vertical: 6)) {
+        Card {
+            Row(Modifier.empty.fillMaxWidth().padding(14), horizontalArrangement: .spacedBy(12), verticalAlignment: .center) {
+                Icon(systemName: "exclamationmark.triangle.fill", contentDescription: nil, pointSize: 20, tint: colors.orange)
+                Text(problem, modifier: Modifier.empty.weight(1), size: 15, color: colors.label)
+            }
         }
     }
 }
 
 @Composable
 private func SessionSection(_ session: RexSession, _ send: EventSink<SessionsEvent>) {
-    Section(session.label) {
-        for window in session.windows {
-            for terminal in window.terminals {
-                key(terminal.id) { TerminalRow(terminal) { send(.terminalClicked(terminal)) } }
+    Column(Modifier.empty.widthIn(max: contentWidth).padding(horizontal: 16)) {
+        SessionHeading(session, send)
+        if !session.terminals.isEmpty {
+            SessionCard(session.terminals) { send(.terminalClicked($0)) }
+        }
+    }
+}
+
+@Composable
+private func SessionHeading(_ session: RexSession, _ send: EventSink<SessionsEvent>) {
+    let colors = LocalColorScheme.current
+    ContextMenu(items: [MenuItem("New Tab", systemImage: "plus") { send(.newClicked(sessionId: session.id)) },
+                        MenuItem("Close Session", systemImage: "trash", role: .destructive) { send(.closeSessionClicked(session)) }]) {
+        Row(Modifier.empty.fillMaxWidth().padding(start: 6, top: 10, bottom: 2), verticalAlignment: .center) {
+            Text(session.label, modifier: Modifier.empty.weight(1), size: 15, fontWeight: .semiBold, color: colors.secondaryLabel, overflow: .ellipsis,
+                 softWrap: false, maxLines: 1)
+            Box(Modifier.empty.size(44).clip(.circle).clickable(role: .button) { send(.newClicked(sessionId: session.id)) }, contentAlignment: .center) {
+                Icon(systemName: "plus.circle", contentDescription: "New Tab", pointSize: 21, tint: colors.secondaryLabel)
             }
         }
-        ContextMenu(items: [MenuItem("Close Session", systemImage: "trash", role: .destructive) { send(.closeSessionClicked(session)) }]) {
-            ListRow(title: "New Tab", systemImage: "plus", titleColor: LocalColorScheme.current.tint, onClick: { send(.newClicked(sessionId: session.id)) })
+    }
+}
+
+@Composable
+private func NoSessions(onNew: @escaping () -> Void) {
+    let colors = LocalColorScheme.current
+    Column(Modifier.empty.fillMaxWidth().padding(start: 32, top: 120, end: 32), verticalArrangement: .spacedBy(14), horizontalAlignment: .center) {
+        Icon(systemName: "terminal", contentDescription: nil, pointSize: 52, tint: colors.secondaryLabel)
+        Text("No sessions yet", size: 20, fontWeight: .semiBold, color: colors.label)
+        Button("New Session", style: .borderedProminent, controlSize: .large, borderShape: .capsule, onClick: onNew)
+    }
+}
+
+@Composable
+private func NeedsYouButton(_ count: Int, onClick: @escaping () -> Void) {
+    let colors = LocalColorScheme.current
+    Box(Modifier.empty.fillMaxSize().navigationBarsPadding().padding(end: 20, bottom: 8), contentAlignment: .bottomEnd) {
+        Box(Modifier.empty.size(62)) {
+            RoundButton("eye.fill", label: "\(count) need you", background: colors.tint, tint: .white, size: 56, pointSize: 22,
+                        modifier: Modifier.empty.align(.bottomStart).shadow(8, shape: .circle, color: Color(0x40000000)), onClick: onClick)
+            Box(Modifier.empty.align(.topEnd).defaultMinSize(minWidth: 22, minHeight: 22).background(colors.red, shape: .capsule), contentAlignment: .center) {
+                Text("\(count)", modifier: Modifier.empty.padding(horizontal: 6), size: 13, fontWeight: .bold, color: .white)
+            }
         }
     }
 }
