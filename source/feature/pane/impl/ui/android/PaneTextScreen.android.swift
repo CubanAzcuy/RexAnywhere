@@ -85,7 +85,7 @@ private func SelectableText(_ text: String) {
 private func LinksPanel(_ links: [String], _ send: EventSink<PaneTextEvent>, _ modifier: Modifier) {
     Surface(modifier.fillMaxWidth().heightIn(max: 420), shape: .rounded(16), color: Color(0xFF1A1D23), contentColor: Color(0xFFE6E6E6)) {
         Column(Modifier.empty.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom: 12)) {
-            Row(Modifier.empty.fillMaxWidth().padding(start: 20, end: 8, top: 4), verticalAlignment: .center) {
+            Row(Modifier.empty.fillMaxWidth().padding(start: 20, top: 4, end: 8), verticalAlignment: .center) {
                 Text("Links and Paths", modifier: Modifier.empty.weight(1), size: 18, fontWeight: .semibold)
                 IconButton(onClick: { send(.linksDismissed) }) { Icon(imageVector: closeIcon, contentDescription: "Close") }
             }
