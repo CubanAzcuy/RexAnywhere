@@ -8,6 +8,7 @@ import SwiftMultiplatform
 import SwiftMultiplatformNavigation
 import SwiftMultiplatformNavigationUI
 import SwiftMultiplatformRuntime
+import UIKit
 
 #if targetEnvironment(macCatalyst)
 let rexPlatformName = "macos"
@@ -82,14 +83,30 @@ private func SidebarMenu(_ columns: MutableState<NavigationSplitViewVisibility>)
 #endif
 
 #if DEBUG
-/// For screenshots without touching: `REX_OPEN` is `servers`, `new`, `new:<session id>` or `pane:<terminal id>`, shown once at the start.
+/// For screenshots without touching: `REX_WINDOW=500x800` holds the Mac's window at that size, and `REX_OPEN` is `servers`, `new`, `new:<session id>` or `pane:<terminal id>`, shown once at the start.
 @Composable
 private func DebugStart(_ backStack: NavBackStack) {
     LaunchedEffect(true) { _ in
+        #if targetEnvironment(macCatalyst)
+        debugWindowSize(ProcessInfo.processInfo.environment["REX_WINDOW"] ?? "")
+        #endif
         let opened = debugScreen(ProcessInfo.processInfo.environment["REX_OPEN"] ?? "")
         if let opened { backStack.setKeys([AnyNavKey(Sessions()), opened]) }
     }
 }
+
+#if targetEnvironment(macCatalyst)
+@MainActor
+private func debugWindowSize(_ text: String) {
+    let parts = text.split(separator: "x").compactMap { Double($0) }
+    guard parts.count == 2 else { return }
+    let size = CGSize(width: parts[0], height: parts[1])
+    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+        scene.sizeRestrictions?.minimumSize = size
+        scene.sizeRestrictions?.maximumSize = size
+    }
+}
+#endif
 
 private func debugScreen(_ name: String) -> AnyNavKey? {
     let parts = name.split(separator: ":", maxSplits: 1).map(String.init)

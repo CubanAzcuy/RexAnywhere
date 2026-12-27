@@ -9,7 +9,12 @@ import SwiftMultiplatformRuntime
 /// button counts them and goes to the first.
 @Composable
 func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
+    #if targetEnvironment(macCatalyst)
+    // A narrow window: the hidden bar's room is taken back, under the window's title bar.
+    if LocalAppColumn.current == .list { SessionsSidebar(screen) } else { FillHiddenBar { SessionsPage(screen) } }
+    #else
     if LocalAppColumn.current == .list { SessionsSidebar(screen) } else { SessionsPage(screen) }
+    #endif
 }
 
 @Composable
