@@ -23,8 +23,8 @@ func MacPaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
         .onPreviewKeyEvent { macKeyPressed($0, send, clipboard: clipboard) }.focusable()
         .pointerInput(true) { scope in try await scope.detectTapGestures(onPress: { _, _ in await MainActor.run { _ = focus.requestFocus() } }) }) {
         MacDetailTitle(state, wraps: wraps, send)
-        TerminalView(state.screen, wraps: wraps, modifier: Modifier.empty.weight(1).fillMaxWidth(), textSize: 12, lineHeight: 14,
-                     insets: EdgeInsets(start: 11, top: 4, end: 8, bottom: 6))
+        TerminalView(state.screen, wraps: wraps, modifier: Modifier.empty.weight(1).fillMaxWidth(), textSize: MacPanel.textSize, lineHeight: MacPanel.lineHeight,
+                     insets: EdgeInsets(start: 11, top: 4, end: 8, bottom: 6), family: MacPanel.font)
         if let prompt = state.prompt { MacQuestion(prompt, state.terminal, send) }
         MacTray(state, send)
     }

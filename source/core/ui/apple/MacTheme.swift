@@ -26,7 +26,11 @@ public enum MacPanel {
     public static let dim = Color(0xFF6F7584)
     public static let control = Color(0xFF212833)
     /// The room around the panel, its corners, and the height of its title.
-    public static let margin: CGFloat = 3, radius: CGFloat = 10, strip: CGFloat = 34
+    /// Menlo at this size has Rex's cell: 7 points wide.
+    public static let font = FontFamily(Font("Menlo-Regular"), Font("Menlo-Bold", weight: .bold), Font("Menlo-Italic", style: .italic),
+                                        Font("Menlo-BoldItalic", weight: .bold, style: .italic))
+    public static let textSize: CGFloat = 11.6, lineHeight: CGFloat = 14
+    public static let margin: CGFloat = 2.5, radius: CGFloat = 10, strip: CGFloat = 34
 }
 
 /// The height of the window's title bar with the empty toolbar, the row of the window's buttons.
