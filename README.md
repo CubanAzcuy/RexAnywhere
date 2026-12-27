@@ -6,6 +6,7 @@ A client for [Rex](https://www.superlogical.com/rex), the terminal server, writt
 - **Sessions:** every session, tab and terminal on the server, with what each program says it is doing, kept up to date by the server's events.
 - **A terminal:** the end of what it shows, as text. A question with numbered answers becomes buttons; a row of keys has what a phone's keyboard lacks.
 - **Reply:** type and send; the text goes in as a paste and Enter follows.
+- **Attach:** pictures and files of the phone go to the terminal's machine, and the server types their paths into the terminal (50 MB each at most).
 - **New:** a shell or a program in a new tab or a new session.
 
 It is not a terminal emulator yet: the screen is read as text, without colours.

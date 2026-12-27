@@ -107,6 +107,7 @@ private func PaneBottomBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
             TrayToggle("Keys", systemImage: "keyboard", isOn: state.tray == .keys) { send(.trayClicked(.keys)) }
             TrayToggle("Quick", systemImage: "bolt.fill", isOn: state.tray == .quick) { send(.trayClicked(.quick)) }
         }
+        if let upload = state.upload { UploadLine(upload) }
         switch state.tray {
         case .none: KeyRow(state.keys) { send(.keyClicked($0)) }
         case .keys: KeysTray(state.keys) { send(.keyClicked($0)) }
@@ -114,8 +115,13 @@ private func PaneBottomBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
             QuickTray(state.quickGroups, send)
             KeyRow(state.keys) { send(.keyClicked($0)) }
         }
-        ReplyBar(state.draft, isSending: state.isSending, isEnabled: state.terminal != nil,
-                 onChange: { send(.draftChanged($0)) }, onSend: { send(.sendClicked) })
+        Row(Modifier.empty.fillMaxWidth().padding(start: 10), verticalAlignment: .bottom) {
+            AttachButton(state.terminal != nil && state.upload == nil, size: 44, send)
+            Box(Modifier.empty.weight(1)) {
+                ReplyBar(state.draft, isSending: state.isSending, isEnabled: state.terminal != nil,
+                         onChange: { send(.draftChanged($0)) }, onSend: { send(.sendClicked) })
+            }
+        }
     }
 }
 

@@ -46,6 +46,7 @@ let headless = Target.Dependency.product(name: "SwiftMultiplatformMolecule", pac
 let storage = Target.Dependency.product(name: "SwiftMultiplatformStorage", package: "swift-multiplatform-storage")
 let safeDI = Target.Dependency.product(name: "SafeDI", package: "SafeDI")       // it checks the tree of dependencies and writes the code that makes it
 let navigation = Target.Dependency.product(name: "SwiftMultiplatformNavigation", package: "swift-multiplatform-navigation")
+let platformBridge = Target.Dependency.product(name: "SwiftMultiplatformPlatformBridge", package: "swift-multiplatform-platform")       // pickers
 let navigationUI = Target.Dependency.product(name: "SwiftMultiplatformNavigationUI", package: "swift-multiplatform-navigation")
 
 let features = ["Servers", "Sessions", "Pane", "NewTerminal"]
@@ -57,6 +58,7 @@ let package = Package(
     platforms: [.iOS(.v17), .tvOS(.v17), .macOS(.v14)],
     products: [.library(name: "SharedApp", targets: ["SharedApp"])],        // for the Xcode project in platform/ios
     dependencies: [library("swift-multiplatform"), library("swift-multiplatform-navigation"), library("swift-multiplatform-storage"),
+                   library("swift-multiplatform-platform"),
                    .package(url: "https://github.com/dfed/SafeDI.git", from: "2.4.6")],
     targets: [
         module("CoreNavigation", "source/core/navigation", [navigation], di: false),
@@ -74,7 +76,7 @@ let package = Package(
         module("DataServersImpl", "source/data/servers/impl", ["DataServersApi", storage, runtime, safeDI]),
     ] + feature("Servers", "source/feature/servers", impl: ["FeatureSessionsApi"])
       + feature("Sessions", "source/feature/sessions", impl: ["FeaturePaneApi", "FeatureNewTerminalApi", "FeatureServersApi"])
-      + feature("Pane", "source/feature/pane", api: ["DataRexApi"], impl: ["CorePrompts"])
+      + feature("Pane", "source/feature/pane", api: ["DataRexApi"], impl: ["CorePrompts"] + (isTestingLogic ? [] : [platformBridge]))
       + feature("NewTerminal", "source/feature/newterminal", impl: ["FeaturePaneApi"]) + [
         // swift-multiplatform module: new ones come above this line
         module("SharedApp", "source/app", everything + ["CoreUI", ui, runtime, safeDI, navigation, navigationUI]),

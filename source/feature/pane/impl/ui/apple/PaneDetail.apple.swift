@@ -66,7 +66,9 @@ private func DetailBottomBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
         case .keys: Box(Modifier.empty.widthIn(max: 560)) { KeysTray(state.keys) { send(.keyClicked($0)) } }
         case .quick: Box(Modifier.empty.widthIn(max: 560)) { QuickTray(state.quickGroups, send) }
         }
+        if let upload = state.upload { UploadLine(upload) }
         Row(Modifier.empty.fillMaxWidth().padding(start: 8), verticalAlignment: .bottom) {
+            AttachButton(state.terminal != nil && state.upload == nil, size: 36, send)
             Box(Modifier.empty.height(36), contentAlignment: .center) {
                 TrayToggle("Keys", systemImage: "keyboard", isOn: state.tray == .keys, padding: 9) { send(.trayClicked(.keys)) }
             }

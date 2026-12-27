@@ -3,6 +3,7 @@ import CorePrompts
 import CoreUI
 import DataRexApi
 import SwiftMultiplatform
+import SwiftMultiplatformPlatformBridge
 import SwiftMultiplatformRuntime
 
 private let paneColor = Color(0xFF000000 | materialTerminalBackground)
@@ -33,6 +34,7 @@ private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
                 PromptCard(prompt, isPermission: state.terminal?.status?.waiting == .permission, send)
             }
             Column(Modifier.empty.fillMaxWidth().background(barColor).navigationBarsPadding().imePadding()) {
+                if let upload = state.upload { UploadLine(upload) }
                 TrayToggles(state.tray, send)
                 switch state.tray {
                 case .keys: KeyGrid(state.keys, send)
@@ -203,6 +205,7 @@ private func ReplyRow(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     let field = Color(0xFF262A33)
     let draft = rememberTyped(state.draft) { send(.draftChanged($0)) }
     Row(Modifier.empty.fillMaxWidth().padding(start: 8, top: 4, end: 8, bottom: 8), horizontalArrangement: .spacedBy(8), verticalAlignment: .bottom) {
+        AttachButton(state.terminal != nil && state.upload == nil, send)
         TextField(value: draft.text, onValueChange: { draft.type($0) }, modifier: Modifier.empty.weight(1),
                   placeholder: { Text("Type a reply…") }, keyboardOptions: KeyboardOptions(capitalization: .none), maxLines: 5, shape: .rounded(16),
                   colors: TextFieldDefaults.colors(focusedContainerColor: field, unfocusedContainerColor: field, focusedIndicatorColor: .clear,
@@ -214,5 +217,35 @@ private func ReplyRow(_ state: PaneState, _ send: EventSink<PaneEvent>) {
             if state.isSending { CircularProgressIndicator(modifier: Modifier.empty.size(22), color: Color(0xFFE6E6E6)) }
             else { Icon(imageVector: sendIcon, contentDescription: "Send") }
         }
+    }
+}
+
+/// The paperclip: pictures through the system's photo picker, other files through its document picker. Neither needs a permission.
+@Composable
+private func AttachButton(_ isEnabled: Bool, _ send: EventSink<PaneEvent>) {
+    let open = remember { mutableStateOf(false) }
+    // Made here and not in the menu: the result comes when the menu is long gone.
+    let photos = rememberPlatformLauncher(ActivityResultContracts.PickMultipleVisualMedia(maxItems: 10),
+                                          onError: { send(.pickFailed($0.message)) }) { sendPicked($0, to: send) }
+    let files = rememberPlatformLauncher(OpenMultipleDocuments(), onError: { send(.pickFailed($0.message)) }) { sendPicked($0, to: send) }
+    Box {
+        IconButton(onClick: { open.value = true }, modifier: Modifier.empty.size(width: 40, height: 56), enabled: isEnabled) {
+            Icon(imageVector: attachIcon, contentDescription: "Attach")
+        }
+        DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
+            DropdownMenuItem(text: { Text("Photos", size: 16) }, onClick: { open.value = false; photos.launch(.imageOnly) },
+                             leadingIcon: { Icon(imageVector: photoIcon, contentDescription: nil) })
+            DropdownMenuItem(text: { Text("Files", size: 16) }, onClick: { open.value = false; files.launch(["*/*"]) },
+                             leadingIcon: { Icon(imageVector: fileIcon, contentDescription: nil) })
+        }
+    }
+}
+
+/// The files on their way, just above the keys.
+@Composable
+private func UploadLine(_ upload: UploadProgress) {
+    Column(Modifier.empty.fillMaxWidth().padding(start: 16, top: 8, end: 16, bottom: 4), verticalArrangement: .spacedBy(6)) {
+        Text(upload.label, size: 15, color: Color(0xFFE6E6E6), overflow: .ellipsis, maxLines: 1)
+        LinearProgressIndicator(progress: { Float(upload.fraction) }, modifier: Modifier.empty.fillMaxWidth())
     }
 }
