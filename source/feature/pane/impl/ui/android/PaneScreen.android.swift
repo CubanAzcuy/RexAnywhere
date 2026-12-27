@@ -29,7 +29,7 @@ private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
     Surface(Modifier.empty.fillMaxSize(), color: paneColor, contentColor: Color(0xFFE6E6E6)) {
         Column(Modifier.empty.fillMaxSize()) {
             PaneBar(state, send)
-            TerminalView(state.screen, wraps: state.wraps, Modifier.empty.weight(1).fillMaxWidth())
+            TerminalView(state.screen, wraps: state.wraps, Modifier.empty.weight(1).fillMaxWidth(), onHistoryScroll: historyScroll(state, send))
             if let prompt = state.prompt {
                 PromptCard(prompt, isPermission: state.terminal?.status?.waiting == .permission, send)
             }

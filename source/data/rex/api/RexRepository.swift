@@ -42,6 +42,11 @@ public protocol RexRepository: AnyObject {
 
     /// The end of what the terminal shows, with its styles: at most the last 1500 lines.
     func screen(of terminal: RexTerminal) async throws -> TerminalScreen
+    /// What the program has asked of the terminal, as far as scrolling goes.
+    func modes(of terminal: RexTerminal) async throws -> TerminalModes
+    /// Turns the mouse wheel over the program by that many notches, negative towards older text. Nothing is typed unless the program
+    /// scrolls its own history.
+    func scroll(_ lines: Int, in terminal: RexTerminal) async throws
     /// Types `text` as a paste, so a line break in it doesn't send it, and then presses Enter.
     func send(_ text: String, to terminal: RexTerminal) async throws
     /// Types `text` as keys would, with no Enter and no paste marks.

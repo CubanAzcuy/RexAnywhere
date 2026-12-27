@@ -12,7 +12,8 @@ func PaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     let wraps = detailWraps(state.wraps)
     Column(Modifier.empty.fillMaxSize().imePadding()) {
         DetailTitle(state, wraps: wraps, send)
-        TerminalView(state.screen, wraps: wraps, modifier: Modifier.empty.weight(1).fillMaxWidth(), textSize: 13)
+        TerminalView(state.screen, wraps: wraps, modifier: Modifier.empty.weight(1).fillMaxWidth(), textSize: 13,
+                     onHistoryScroll: historyScroll(state, send))
         if let prompt = state.prompt {
             Box(Modifier.empty.widthIn(max: 640)) { QuestionCard(prompt, state.terminal, send) }
         }

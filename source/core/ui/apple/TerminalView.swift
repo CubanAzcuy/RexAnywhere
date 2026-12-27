@@ -10,7 +10,8 @@ public func terminalGround(_ screen: TerminalScreen) -> Color { Color(0xFF000000
 /// `wraps` false keeps every line whole and scrolls sideways, in smaller type.
 @Composable
 public func TerminalView(_ screen: TerminalScreen, wraps: Bool, modifier: Modifier = .empty, textSize: CGFloat? = nil, lineHeight: CGFloat? = nil,
-                         insets: EdgeInsets = EdgeInsets(start: 10, top: 8, end: 10, bottom: 8), family: FontFamily? = nil) {
+                         insets: EdgeInsets = EdgeInsets(start: 10, top: 8, end: 10, bottom: 8), family: FontFamily? = nil,
+                         onHistoryScroll: ((Int) -> Void)? = nil) {
     let size = textSize ?? (wraps ? 13 : 12)
     let text = remember(screen) { TerminalLines(screen.last(400)) }
     let list = rememberLazyListState()
@@ -29,7 +30,10 @@ public func TerminalView(_ screen: TerminalScreen, wraps: Bool, modifier: Modifi
     let wide = max(width.value, CGFloat(text.columns) * size * 0.62 * scale + insets.left + insets.right + 4)
     let look = TerminalType(size: size, lineHeight: lineHeight ?? size * 1.3, color: Color(0xFF000000 | (screen.palette?.textColor ?? terminalScreenForeground)), insets: insets,
                             family: family)
-    Box(modifier.background(terminalGround(screen)).onSizeChanged { width.value = $0.width }) {
+    let pull = remember { HistoryPull() }
+    pull.notches.lineHeight = look.lineHeight * scale
+    pull.send = onHistoryScroll
+    Box(modifier.background(terminalGround(screen)).onSizeChanged { width.value = $0.width }.nestedScroll(pull)) {
         if wraps {
             TerminalList(text.lines, rules: text.rules, list: list, type: look, wraps: true, modifier: Modifier.empty.fillMaxSize())
         } else {

@@ -21,6 +21,15 @@ final class FakeRex: RexRepository {
     func connect(to address: String) { link = .connected(address) }
     func disconnect() { link = .none }
     func screen(of terminal: RexTerminal) async throws -> TerminalScreen { TerminalScreen(plain: screens[terminal.id] ?? "") }
+    var terminalModes: [String: TerminalModes] = [:]
+    var scrolled: [Int] = []
+    func modes(of terminal: RexTerminal) async throws -> TerminalModes { terminalModes[terminal.id] ?? TerminalModes() }
+    func scroll(_ lines: Int, in terminal: RexTerminal) async throws {
+        try await Task.sleep(for: typingDelay)
+        if let failure { throw failure }
+        scrolled.append(lines)
+        inOrder.append("scroll \(lines)")
+    }
     func send(_ text: String, to terminal: RexTerminal) async throws {
         if let failure { throw failure }
         sent.append(text)

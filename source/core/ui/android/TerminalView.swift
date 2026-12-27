@@ -9,12 +9,15 @@ public let terminalFont = FontFamily(Font("JetBrainsMono-Regular"), Font("JetBra
 /// The end of a terminal's screen as styled monospaced text on the terminal's dark. It stays at the end unless the reader has scrolled up,
 /// and then a button leads back. Wrapping, lines that only pad or rule the server's wider terminal are fitted to the phone first.
 @Composable
-public func TerminalView(_ screen: TerminalScreen, wraps: Bool, _ modifier: Modifier) {
+public func TerminalView(_ screen: TerminalScreen, wraps: Bool, _ modifier: Modifier, onHistoryScroll: ((Int) -> Void)? = nil) {
     let down = rememberScrollState(), sideways = rememberScrollState()
     let follows = remember { mutableStateOf(true) }
     let width = remember { mutableStateOf(CGFloat(0)) }
     let fontScale = LocalDensity.current.fontScale
     let size: CGFloat = wraps ? 13 : 12
+    let pull = remember { HistoryPull() }
+    pull.notches.lineHeight = size * 1.32 * fontScale
+    pull.send = onHistoryScroll
     // The font is 0.6 of its size wide.
     let columns = wraps ? Int((width.value - 24) / (size * fontScale * 0.6)) : 0
     let text = remember(screen, columns) { terminalString(columns > 0 ? materialFit(screen.last(400), columns: columns) : screen.last(400)) }
@@ -23,7 +26,7 @@ public func TerminalView(_ screen: TerminalScreen, wraps: Bool, _ modifier: Modi
         if follows.value { down.scrollTo(down.maxValue) }
     }
     LaunchedEffect(down.value) { _ in follows.value = down.maxValue - down.value < 48 }
-    Box(modifier.background(Color(0xFF000000 | materialTerminalBackground)).onSizeChanged { width.value = $0.width }) {
+    Box(modifier.background(Color(0xFF000000 | materialTerminalBackground)).onSizeChanged { width.value = $0.width }.nestedScroll(pull)) {
         Box(wraps ? Modifier.empty.fillMaxSize().verticalScroll(down).padding(horizontal: 12, vertical: 8)
                   : Modifier.empty.fillMaxSize().verticalScroll(down).horizontalScroll(sideways).padding(horizontal: 12, vertical: 8)) {
             Text(text, size: size, color: Color(0xFF000000 | materialTerminalText), fontFamily: terminalFont, lineHeight: .sp(size * 1.32), softWrap: wraps)

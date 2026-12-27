@@ -1,0 +1,120 @@
+import CorePresenter
+import CoreUI
+import DataRexApi
+import FeaturePaneApi
+@testable import FeaturePaneImpl
+import XCTest
+
+private let agentModes = TerminalModes(isAlternateScreen: true, reportsMouse: true, usesSgrMouse: true, alternateScroll: true)
+
+final class ScrollInputTests: XCTestCase {
+    func testModes_areReadFromTheServersAnswer() throws {
+        let answer = try XCTUnwrap(JSONValue(parsing: """
+        {"screen":"alternate","modes":[{"name":"insert","number":4,"ansi":true,"set":true},{"name":"cursor_keys","number":1,"set":false},
+        {"name":"mouse_event_button","number":1002,"set":true},{"name":"mouse_format_sgr","number":1006,"set":true},
+        {"name":"mouse_alternate_scroll","number":1007,"set":true}]}
+        """))
+        XCTAssertEqual(TerminalModes(answer), agentModes)
+        XCTAssertEqual(TerminalModes(["screen": "primary", "modes": .null]), TerminalModes())
+    }
+
+    func testSgrMouse_oneWheelEventANotch() {
+        XCTAssertEqual(agentModes.scrollInput(-2), "\u{1B}[<64;10;10M\u{1B}[<64;10;10M")
+        XCTAssertEqual(agentModes.scrollInput(1), "\u{1B}[<65;10;10M")
+        XCTAssertEqual(agentModes.scrollInput(0), "")
+    }
+
+    func testMouseWithoutSgr_theOldForm() {
+        let old = TerminalModes(isAlternateScreen: true, reportsMouse: true)
+        XCTAssertEqual(Array(old.scrollInput(-1).utf8), [27, 91, 77, 96, 42, 42])
+        XCTAssertEqual(Array(old.scrollInput(1).utf8), [27, 91, 77, 97, 42, 42])
+    }
+
+    func testNoMouse_arrowsOnTheAlternateScreen() {
+        var modes = TerminalModes(isAlternateScreen: true, alternateScroll: true)
+        XCTAssertEqual(modes.scrollInput(-2), "\u{1B}[A\u{1B}[A")
+        XCTAssertEqual(modes.scrollInput(1), "\u{1B}[B")
+        modes.usesApplicationCursorKeys = true
+        XCTAssertEqual(modes.scrollInput(-1), "\u{1B}OA")
+    }
+
+    func testNothingIsTypedOnThePrimaryScreen_orWithoutAWay() {
+        var shell = agentModes
+        shell.isAlternateScreen = false
+        XCTAssertEqual(shell.scrollInput(-5), "")
+        XCTAssertFalse(shell.scrollsItsHistory)
+        XCTAssertEqual(TerminalModes(isAlternateScreen: true).scrollInput(-5), "")
+    }
+
+    func testOneWriteHasALimit() {
+        XCTAssertEqual(TerminalModes(isAlternateScreen: true, alternateScroll: true).scrollInput(-10_000).utf8.count, TerminalModes.mostNotches * 3)
+    }
+
+    func testNotches_oneForEachLineOfTravel() {
+        var notches = Notches(lineHeight: 10)
+        XCTAssertEqual(notches.pull(6), 0)
+        XCTAssertEqual(notches.pull(6), -1)
+        XCTAssertEqual(notches.pull(30), -3)
+        XCTAssertEqual(notches.pull(-9), 0)          // turned back: what was left over is gone
+        XCTAssertEqual(notches.pull(-1), 1)
+    }
+}
+
+@MainActor
+final class ScrollPresenterTests: XCTestCase {
+    private let rex = FakeRex(), toaster = Toaster()
+
+    private func pane() -> PresenterTester<PanePresenter> {
+        rex.snapshot = work
+        rex.link = .connected("x")
+        return PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster) }
+    }
+
+    func testAFullScreenProgram_isScrolled_inOrderWithKeys() async throws {
+        rex.terminalModes["b1"] = agentModes
+        rex.typingDelay = .milliseconds(30)
+        let screen = pane()
+        try await screen.state { $0.scrollsHistory }
+        screen.send(.scrolled(-1))
+        screen.send(.scrolled(-2))
+        screen.send(.scrolled(-3))              // waits with the one before: one write
+        screen.send(.keyClicked(TerminalKey("c")))
+        screen.send(.scrolled(4))
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertEqual(rex.inOrder, ["scroll -1", "scroll -5", "^C", "scroll 4"])
+        XCTAssertFalse(screen.current.isSending)
+    }
+
+    func testScrolling_doesNotLookLikeSending() async throws {
+        rex.terminalModes["b1"] = agentModes
+        rex.typingDelay = .milliseconds(100)
+        let screen = pane()
+        try await screen.state { $0.scrollsHistory }
+        screen.send(.scrolled(-1))
+        try await screen.settle()
+        XCTAssertFalse(screen.current.isSending)
+    }
+
+    func testPageKeys_turnTheWheelByAScreenful() async throws {
+        rex.terminalModes["b1"] = agentModes
+        let screen = pane()
+        try await screen.state { $0.scrollsHistory }
+        screen.send(.keyClicked(TerminalKey(.pageUp)))
+        try await Task.sleep(for: .milliseconds(300))
+        screen.send(.keyClicked(TerminalKey(.pageDown)))
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(rex.scrolled, [-15, 15])
+        XCTAssertEqual(rex.pressed, [])
+    }
+
+    func testAShell_keepsItsPageKeys_andIsNotScrolled() async throws {
+        let screen = pane()
+        try await screen.settle()
+        XCTAssertFalse(screen.current.scrollsHistory)
+        screen.send(.scrolled(-3))
+        screen.send(.keyClicked(TerminalKey(.pageUp)))
+        try await screen.settle()
+        XCTAssertEqual(rex.scrolled, [])
+        XCTAssertEqual(rex.pressed, ["PgUp"])
+    }
+}

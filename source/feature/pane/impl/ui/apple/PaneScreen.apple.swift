@@ -43,7 +43,7 @@ private func PaneFullPage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
 private func PanePhonePage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     Column(Modifier.empty.fillMaxSize().imePadding()) {
         PaneTopBar(state, send)
-        TerminalView(state.screen, wraps: state.wraps, modifier: Modifier.empty.weight(1).fillMaxWidth())
+        TerminalView(state.screen, wraps: state.wraps, modifier: Modifier.empty.weight(1).fillMaxWidth(), onHistoryScroll: historyScroll(state, send))
         if let prompt = state.prompt { QuestionCard(prompt, state.terminal, send) }
         PaneBottomBar(state, send)
     }

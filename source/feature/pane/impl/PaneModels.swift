@@ -16,6 +16,9 @@ public struct QuickGroup: Hashable, Sendable {
     }
 }
 
+/// What PgUp and PgDn turn the wheel by, in a program that scrolls its own history: about a screenful.
+let notchesPerPage = 15
+
 public struct PaneState: UiState {
     /// Nil while it isn't known: just made, or closed.
     public var terminal: RexTerminal?
@@ -36,9 +39,11 @@ public struct PaneState: UiState {
     public var sessionLabel = ""
     /// The files on their way to the terminal; nil when none are.
     public var upload: UploadProgress?
+    /// The program keeps the history itself (it is on the alternate screen), so scrolling past what shows is told to it.
+    public var scrollsHistory = false
 
     public init(terminal: RexTerminal? = nil, link: RexLink = .none, screen: TerminalScreen = .empty, prompt: Prompt? = nil, draft: String = "", isSending: Bool = false,
-                wraps: Bool = true, tray: PaneTray = .none, sessionLabel: String = "", upload: UploadProgress? = nil) {
+                wraps: Bool = true, tray: PaneTray = .none, sessionLabel: String = "", upload: UploadProgress? = nil, scrollsHistory: Bool = false) {
         self.terminal = terminal
         self.link = link
         self.screen = screen
@@ -49,6 +54,7 @@ public struct PaneState: UiState {
         self.tray = tray
         self.sessionLabel = sessionLabel
         self.upload = upload
+        self.scrollsHistory = scrollsHistory
     }
 
     public static let usualQuickGroups = [QuickGroup("Confirm", ["yes", "no"]), QuickGroup("Common", ["continue", "commit and push", "retry", "skip"])]
@@ -70,6 +76,8 @@ public enum PaneEvent: UiEvent {
     case keyClicked(TerminalKey)
     case optionClicked(Prompt.Option)
     case wrapToggled
+    /// Wheel notches for a program that scrolls its own history, negative towards older text.
+    case scrolled(Int)
     /// Opens that tray, or closes it if it is open.
     case trayClicked(PaneTray)
     /// Files of this device, to put on the terminal's machine; their paths are typed into it.

@@ -21,6 +21,8 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
     private let glanceBytes = 2 * 1024
     private let paletteBytes = 12 * 1024
     private let lastScreens = SeenScreens()
+    /// The modes of each terminal at the last look, and when that was.
+    private let lastModes = SeenModes()
     private let maxLines = 1500
 
     public init(webSockets: any WebSocketDialer, rexClient: RexClient) {
@@ -157,7 +159,8 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         guard let id = first["id"].int, let total = first["total"].int else { return TerminalScreen(vt: first["content"].string ?? "").last(maxLines) }
         let end = try await read(control, terminal, blob: id, from: max(0, total - glanceBytes), bytes: glanceBytes)
         let seen = lastScreens.value(for: terminal.id)
-        if let seen, seen.total == total, seen.end == end { return seen.screen }
+        // A program that was just scrolled can show other lines with the same size and the same end.
+        if let seen, seen.total == total, seen.end == end, !lastScreens.wasScrolled(terminal.id) { return seen.screen }
 
         let offset = max(0, total - tailBytes)
         let text = try await read(control, terminal, blob: id, from: offset, bytes: tailBytes)
@@ -176,6 +179,22 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         let part = try await control.callBlock("com.superlogical.terminal.blob_read", session: terminal.sessionId, block: terminal.id,
                                                ["id": .number(Double(id)), "offset": .number(Double(offset)), "max_bytes": .number(Double(bytes * 6))])
         return part["data"].string ?? ""
+    }
+
+    public func modes(of terminal: RexTerminal) async throws -> TerminalModes {
+        let answer = try await connection().callBlock("com.superlogical.terminal.modes", session: terminal.sessionId, block: terminal.id)
+        let modes = TerminalModes(answer)
+        lastModes.set(modes, for: terminal.id)
+        return modes
+    }
+
+    public func scroll(_ lines: Int, in terminal: RexTerminal) async throws {
+        // A program that ended a moment ago must not get its wheel typed into the shell, so only a fresh look counts.
+        let modes: TerminalModes = if let fresh = lastModes.value(for: terminal.id, noOlderThan: 1) { fresh } else { try await self.modes(of: terminal) }
+        let input = modes.scrollInput(lines)
+        guard !input.isEmpty else { return }
+        lastScreens.scrolled(terminal.id)
+        try await type(input, in: terminal)
     }
 
     public func send(_ text: String, to terminal: RexTerminal) async throws {
@@ -312,6 +331,18 @@ struct SeenScreen {
 final class SeenScreens: @unchecked Sendable {
     private let lock = NSLock()
     private var screens: [String: SeenScreen] = [:]
+    private var scrolls: [String: Date] = [:]
+
+    func scrolled(_ terminal: String) {
+        lock.lock(); defer { lock.unlock() }
+        scrolls[terminal] = Date()
+    }
+
+    /// Within the last seconds, in which the program draws again.
+    func wasScrolled(_ terminal: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return scrolls[terminal].map { -$0.timeIntervalSinceNow < 3 } ?? false
+    }
 
     func value(for terminal: String) -> SeenScreen? {
         lock.lock(); defer { lock.unlock() }
@@ -321,5 +352,20 @@ final class SeenScreens: @unchecked Sendable {
     func set(_ seen: SeenScreen, for terminal: String) {
         lock.lock(); defer { lock.unlock() }
         screens[terminal] = seen
+    }
+}
+
+final class SeenModes: @unchecked Sendable {
+    private let lock = NSLock()
+    private var modes: [String: (modes: TerminalModes, at: Date)] = [:]
+
+    func value(for terminal: String, noOlderThan seconds: TimeInterval) -> TerminalModes? {
+        lock.lock(); defer { lock.unlock() }
+        return modes[terminal].flatMap { -$0.at.timeIntervalSinceNow <= seconds ? $0.modes : nil }
+    }
+
+    func set(_ new: TerminalModes, for terminal: String) {
+        lock.lock(); defer { lock.unlock() }
+        modes[terminal] = (new, Date())
     }
 }
