@@ -37,8 +37,9 @@ func NewTerminalScreen(_ screen: Screen<NewTerminalState, NewTerminalEvent>) {
 @Composable
 private func FormField(_ label: String, _ value: String, _ help: String, _ options: KeyboardOptions, onChange: @escaping (String) -> Void) {
     let colors = MaterialThemeValues.colorScheme
+    let typed = rememberTyped(value)
     Column(Modifier.empty.fillMaxWidth(), verticalArrangement: .spacedBy(6)) {
-        TextField(value: value, onValueChange: onChange, modifier: Modifier.empty.fillMaxWidth(), label: { Text(label) },
+        TextField(value: typed.value, onValueChange: { typed.value = $0; onChange($0) }, modifier: Modifier.empty.fillMaxWidth(), label: { Text(label) },
                   keyboardOptions: options, singleLine: true, shape: .rounded(16),
                   colors: TextFieldDefaults.colors(focusedContainerColor: colors.surfaceContainer, unfocusedContainerColor: colors.surfaceContainer,
                                                    focusedIndicatorColor: .clear, unfocusedIndicatorColor: .clear))

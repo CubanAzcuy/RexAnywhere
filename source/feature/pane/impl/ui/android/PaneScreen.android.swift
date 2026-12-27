@@ -201,8 +201,9 @@ private func QuickButton(_ reply: String, _ modifier: Modifier, _ send: EventSin
 @Composable
 private func ReplyRow(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     let field = Color(0xFF262A33)
+    let draft = rememberTyped(state.draft)
     Row(Modifier.empty.fillMaxWidth().padding(start: 8, top: 4, end: 8, bottom: 8), horizontalArrangement: .spacedBy(8), verticalAlignment: .bottom) {
-        TextField(value: state.draft, onValueChange: { send(.draftChanged($0)) }, modifier: Modifier.empty.weight(1),
+        TextField(value: draft.value, onValueChange: { draft.value = $0; send(.draftChanged($0)) }, modifier: Modifier.empty.weight(1),
                   placeholder: { Text("Type a reply…") }, keyboardOptions: KeyboardOptions(capitalization: .none), maxLines: 5, shape: .rounded(16),
                   colors: TextFieldDefaults.colors(focusedContainerColor: field, unfocusedContainerColor: field, focusedIndicatorColor: .clear,
                                                    unfocusedIndicatorColor: .clear, focusedPlaceholderColor: Color(0xFFA9AFBC),

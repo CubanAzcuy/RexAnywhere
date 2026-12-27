@@ -10,13 +10,14 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
     let state = screen.state, send = screen.eventSink
     let keyboard = LocalSoftwareKeyboardController.current
     let colors = MaterialThemeValues.colorScheme
+    let address = rememberTyped(state.address)
     let connect = { keyboard?.hide(); send(.connectClicked) }
     Scaffold(topBar: { AppTopBar("Servers") }) { bars in
         Column(Modifier.empty.fillMaxSize().padding(bars).imePadding().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max: 640).padding(start: 16, top: 4, end: 16, bottom: 24),
                verticalArrangement: .spacedBy(16)) {
             Text("Connect to a Rex server. Enter its address, such as one on your tailnet.", modifier: Modifier.empty.padding(horizontal: 4),
                  size: 16, color: colors.onSurfaceVariant, lineHeight: .sp(23))
-            TextField(value: state.address, onValueChange: { send(.addressChanged($0)) }, modifier: Modifier.empty.fillMaxWidth(),
+            TextField(value: address.value, onValueChange: { address.value = $0; send(.addressChanged($0)) }, modifier: Modifier.empty.fillMaxWidth(),
                       label: { Text("Server address") }, placeholder: { Text("https://rex.my-tailnet.ts.net", overflow: .ellipsis, maxLines: 1) },
                       isError: !state.problem.isEmpty,
                       keyboardOptions: KeyboardOptions(capitalization: .none, autoCorrectEnabled: false, keyboardType: .uri, imeAction: .go),
@@ -27,7 +28,7 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
             if !state.problem.isEmpty {
                 Text(state.problem, modifier: Modifier.empty.padding(horizontal: 4), size: 14, color: colors.error, lineHeight: .sp(20))
             }
-            WideButton("Connect", enabled: !state.address.isEmpty, onClick: connect)
+            WideButton("Connect", enabled: !address.value.isEmpty, onClick: connect)
             if !state.servers.isEmpty {
                 Column(Modifier.empty.fillMaxWidth().padding(top: 8), verticalArrangement: .spacedBy(8)) {
                     SectionHeading("Saved servers", Modifier.empty.padding(start: 16))
