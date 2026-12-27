@@ -1,5 +1,6 @@
 import CoreWebSocket
 import DataRexApi
+import Foundation
 import SafeDI
 import SwiftMultiplatformRuntime
 
@@ -12,6 +13,8 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
     private let linkState = mutableStateOf(RexLink.none)
     private let snapshotState = mutableStateOf(RexSnapshot())
     private var control: RexControl?
+    /// Where `control` goes, for the data connections.
+    private var endpoint: RexEndpoint?
     private var work: Task<Void, Never>?
     /// How much of a long screen is read, escape sequences included, and how much of that is kept.
     private let tailBytes = 96 * 1024
@@ -46,6 +49,7 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
             linkState.value = .failed(address, reason: "That is not an address.")
             return
         }
+        self.endpoint = endpoint
         var token: String?
         while !Task.isCancelled {
             do {
@@ -178,6 +182,48 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         try await connection().call("client.key", ["session_id": .string(terminal.sessionId), "block_id": .string(terminal.id), "key": event])
     }
 
+    public func upload(_ files: [OutgoingFile], to terminal: RexTerminal, progress: @escaping @MainActor (UploadProgress) -> Void) async throws {
+        if let refusal = Uploads.refusal(files) { throw RexFailure(code: "too_large", message: refusal, status: 413) }
+        // A ticket is only given to a client of the session, which `session.attach_all` doesn't make this one.
+        let control = try connection(), session: JSONValue = ["session_id": .string(terminal.sessionId)]
+        try await control.call("session.attach", session)
+        do {
+            try await transfer(files, to: terminal, progress: progress)
+        } catch {
+            _ = try? await control.call("session.detach", session)
+            throw error
+        }
+        _ = try? await control.call("session.detach", session)
+    }
+
+    private func transfer(_ files: [OutgoingFile], to terminal: RexTerminal, progress: @escaping @MainActor (UploadProgress) -> Void) async throws {
+        let total = files.reduce(0) { $0 + $1.bytes.count }
+        // Files with one batch have their paths typed together, once the last of them is there.
+        let batch = files.count > 1 ? UUID().uuidString.lowercased() : nil
+        var before = 0
+        for (index, file) in files.enumerated() {
+            var arguments: [String: JSONValue] = ["ref": .string("upload:" + UUID().uuidString.lowercased()), "name": .string(file.name),
+                                                  "size": .number(Double(file.bytes.count))]
+            if let batch {
+                arguments["batch"] = .string(batch)
+                arguments["index"] = .number(Double(index))
+                arguments["count"] = .number(Double(files.count))
+            }
+            await progress(UploadProgress(name: file.name, sent: before, total: total))
+            let reserved: JSONValue
+            do {
+                reserved = try await connection().callBlock("com.superlogical.terminal.upload_begin", session: terminal.sessionId, block: terminal.id, .object(arguments))
+            } catch let failure as RexFailure {
+                throw refusedUpload(failure, of: file.name)
+            }
+            guard let endpoint else { throw RexConnectionError.closed(code: 1006, reason: "not connected") }
+            try await RexData.send(file.bytes, ticket: reserved["ticket"].string ?? "", to: endpoint, webSockets) { [before] sent in
+                await progress(UploadProgress(name: file.name, sent: before + sent, total: total))
+            }
+            before += file.bytes.count
+        }
+    }
+
     public func newSession(label: String, _ program: TerminalProgram) async throws -> String {
         var arguments: [String: JSONValue] = ["initial_windows": [["layout": layout(program)]]]
         if !label.isEmpty { arguments["label"] = .string(label) }
@@ -211,6 +257,17 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
     public func close(session id: String) async throws {
         try await connection().call("session.destroy", ["session_id": .string(id)])
     }
+}
+
+/// Why the server didn't reserve an upload, in words for a person.
+func refusedUpload(_ failure: RexFailure, of name: String) -> RexFailure {
+    let message = switch failure.code {
+    case "too_large": "\(name) is too large for the server."
+    case "conflict": "The server has too many uploads waiting. Try again in a moment."
+    case "method_not_found": "This Rex server is too old to take files."
+    default: "Couldn't send \(name): \(describe(failure))"
+    }
+    return RexFailure(code: failure.code, message: message, status: failure.status)
 }
 
 /// `~/code/app` for a directory in the home directory.

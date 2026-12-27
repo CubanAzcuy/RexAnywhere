@@ -38,6 +38,16 @@ final class FakeRex: RexRepository {
         pressed.append(key.label)
         inOrder.append(key.label)
     }
+    var uploads: [[OutgoingFile]] = []
+    /// While true an upload stays half way.
+    var holdsUploads = false
+    func upload(_ files: [OutgoingFile], to terminal: RexTerminal, progress: @escaping @MainActor (UploadProgress) -> Void) async throws {
+        uploads.append(files)
+        let total = files.reduce(0) { $0 + $1.bytes.count }
+        await progress(UploadProgress(name: files[0].name, sent: total / 2, total: total))
+        while holdsUploads { try await Task.sleep(for: .milliseconds(5)) }
+        if let failure { throw failure }
+    }
     func newSession(label: String, _ program: TerminalProgram) async throws -> String {
         if let failure { throw failure }
         started.append(program)

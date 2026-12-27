@@ -15,8 +15,16 @@ struct Frame: Equatable {
         default: bytes += [0x80 | 127] + (0..<8).map { UInt8(truncatingIfNeeded: payload.count >> (56 - 8 * $0)) }
         }
         bytes += key
-        bytes.reserveCapacity(bytes.count + payload.count)
-        for (index, byte) in payload.enumerated() { bytes.append(byte ^ key[index & 3]) }
+        let start = bytes.count
+        bytes += payload
+        // In place: an upload's frames are large, and a debug build is slow at appending byte by byte.
+        bytes.withUnsafeMutableBufferPointer { buffer in
+            var index = 0
+            while index < buffer.count - start {
+                buffer[start + index] ^= key[index & 3]
+                index += 1
+            }
+        }
         return bytes
     }
 

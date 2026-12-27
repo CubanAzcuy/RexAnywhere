@@ -30,6 +30,8 @@ public struct PanePresenter: Presenter, Instantiable {
         /// numbers them, so that the same key twice is two pieces of work.
         let outbox = remember { mutableStateOf([Sending]()) }
         let serial = remember { mutableStateOf(0) }
+        /// Beside the outbox, so that typing goes on while files are on their way.
+        let upload = rememberRetained { mutableStateOf(UploadProgress?.none) }
         let terminal = rex.snapshot.terminal(key.terminalId), link = rex.link
 
         // Reads while there is something to read from. A lost link stops it, a new one starts it again.
@@ -74,6 +76,10 @@ public struct PanePresenter: Presenter, Instantiable {
             case .trayClicked(let clicked): tray.value = tray.value == clicked ? PaneTray.none : clicked
             case .keyClicked(let key): add(.key(key), to: outbox, serial)
             case .optionClicked(let option): add(.key(TerminalKey(Character(String(option.number)), ctrl: false)), to: outbox, serial)
+            case .filesPicked(let files):
+                if let terminal, upload.value == nil, !files.isEmpty { send(files, to: terminal, showing: upload) }
+                else if !files.isEmpty { toaster.show(terminal == nil ? "The files weren't sent: the terminal isn't there." : "Wait until the files before are sent.") }
+            case .pickFailed(let why): toaster.show(why)
             case .closeClicked:
                 if let terminal { close(terminal) }
                 navigator.back()
@@ -83,7 +89,8 @@ public struct PanePresenter: Presenter, Instantiable {
         let sessionLabel = rex.snapshot.sessions.first { $0.id == terminal?.sessionId }?.label ?? ""
         // A prompt is only looked for at the end, so the whole screen need not be joined each time.
         return Screen(PaneState(terminal: terminal, link: link, screen: shown.value, prompt: Prompt(in: shown.value.last(60).text), draft: draft.value,
-                                isSending: !outbox.value.isEmpty, wraps: wraps.value, tray: tray.value, sessionLabel: sessionLabel), eventSink)
+                                isSending: !outbox.value.isEmpty, wraps: wraps.value, tray: tray.value, sessionLabel: sessionLabel,
+                                upload: upload.value), eventSink)
     }
 
     private func add(_ what: Sending.What, to outbox: MutableState<[Sending]>, _ serial: MutableState<Int>) {
@@ -103,6 +110,15 @@ public struct PanePresenter: Presenter, Instantiable {
             outbox.value[outbox.value.count - 1].what = .typed(before + text)
         } else {
             add(.typed(text), to: outbox, serial)
+        }
+    }
+
+    /// Not tied to the screen being shown: it goes on behind another app or screen, and is never started twice.
+    private func send(_ files: [OutgoingFile], to terminal: RexTerminal, showing upload: MutableState<UploadProgress?>) {
+        upload.value = UploadProgress(name: files[0].name, sent: 0, total: files.reduce(0) { $0 + $1.bytes.count })
+        Task { @MainActor in
+            do { try await rex.upload(files, to: terminal) { upload.value = $0 } } catch { toaster.show(describe(error)) }
+            upload.value = nil
         }
     }
 

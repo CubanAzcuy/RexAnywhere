@@ -34,9 +34,11 @@ public struct PaneState: UiState {
     public var tray = PaneTray.none
     /// The label of the terminal's session; empty if unknown.
     public var sessionLabel = ""
+    /// The files on their way to the terminal; nil when none are.
+    public var upload: UploadProgress?
 
     public init(terminal: RexTerminal? = nil, link: RexLink = .none, screen: TerminalScreen = .empty, prompt: Prompt? = nil, draft: String = "", isSending: Bool = false,
-                wraps: Bool = true, tray: PaneTray = .none, sessionLabel: String = "") {
+                wraps: Bool = true, tray: PaneTray = .none, sessionLabel: String = "", upload: UploadProgress? = nil) {
         self.terminal = terminal
         self.link = link
         self.screen = screen
@@ -46,6 +48,7 @@ public struct PaneState: UiState {
         self.wraps = wraps
         self.tray = tray
         self.sessionLabel = sessionLabel
+        self.upload = upload
     }
 
     public static let usualQuickGroups = [QuickGroup("Confirm", ["yes", "no"]), QuickGroup("Common", ["continue", "commit and push", "retry", "skip"])]
@@ -69,6 +72,10 @@ public enum PaneEvent: UiEvent {
     case wrapToggled
     /// Opens that tray, or closes it if it is open.
     case trayClicked(PaneTray)
+    /// Files of this device, to put on the terminal's machine; their paths are typed into it.
+    case filesPicked([OutgoingFile])
+    /// What was picked couldn't be read, or is too big.
+    case pickFailed(String)
     case closeClicked
     case backClicked
 }

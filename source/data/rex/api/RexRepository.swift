@@ -49,6 +49,9 @@ public protocol RexRepository: AnyObject {
     /// Pastes `text`, with no Enter.
     func paste(_ text: String, to terminal: RexTerminal) async throws
     func press(_ key: TerminalKey, in terminal: RexTerminal) async throws
+    /// Puts the files on the terminal's machine; the server then pastes their paths into the terminal, in this order. Either all of the paths
+    /// are typed or it throws.
+    func upload(_ files: [OutgoingFile], to terminal: RexTerminal, progress: @escaping @MainActor (UploadProgress) -> Void) async throws
 
     /// A new session with one tab. Returns the id of its terminal.
     func newSession(label: String, _ program: TerminalProgram) async throws -> String
