@@ -145,34 +145,48 @@ public func OutlineButton(_ title: String, modifier: Modifier, onClick: @escapin
 
 /// "Keys" or "Quick", highlighted while its tray is open.
 @Composable
-public func TrayToggle(_ title: String, systemImage: String, isOn: Bool, onClick: @escaping () -> Void) {
+public func TrayToggle(_ title: String, systemImage: String, isOn: Bool, padding: CGFloat = 14, onClick: @escaping () -> Void) {
     let shape = Shape.continuous(10)
     let tint = isOn ? TerminalChrome.accent : TerminalChrome.secondary
-    Row(Modifier.empty.height(40).clip(shape).background(isOn ? Color(0xFF1D3353) : .transparent, shape: shape).clickable(role: .button, onClick).padding(horizontal: 14),
+    Row(Modifier.empty.height(40).clip(shape).background(isOn ? Color(0xFF1D3353) : .transparent, shape: shape).clickable(role: .button, onClick).padding(horizontal: padding),
         horizontalArrangement: .spacedBy(6), verticalAlignment: .center) {
         Icon(systemName: systemImage, contentDescription: nil, pointSize: 16, weight: .medium, tint: tint)
         Text(title, size: 15, fontWeight: .semiBold, color: tint, softWrap: false, maxLines: 1)
     }
 }
 
-/// The reply's field, up to five lines, and the round send button.
+/// The reply's field, up to five lines, and the round send button. On the Mac Return sends and Shift-Return starts a new line.
+/// `height` is the least the field and the button are.
 @Composable
-public func ReplyBar(_ draft: String, isSending: Bool, isEnabled: Bool, onChange: @escaping (String) -> Void, onSend: @escaping () -> Void) {
+public func ReplyBar(_ draft: String, isSending: Bool, isEnabled: Bool, height: CGFloat = 44, onChange: @escaping (String) -> Void,
+                     onSend: @escaping () -> Void) {
     Row(Modifier.empty.fillMaxWidth().padding(horizontal: 10), horizontalArrangement: .spacedBy(8), verticalAlignment: .bottom) {
         let shape = Shape.continuous(12)
-        Box(Modifier.empty.weight(1).heightIn(min: 44).background(TerminalChrome.field, shape: shape).border(1, Color(0xFF3D4452), shape: shape)
-            .padding(horizontal: 12, vertical: 11), contentAlignment: .centerStart) {
+        Box(Modifier.empty.weight(1).heightIn(min: height).background(TerminalChrome.field, shape: shape).border(1, Color(0xFF3D4452), shape: shape)
+            .padding(horizontal: 12, vertical: (height - 22) / 2), contentAlignment: .centerStart) {
             if draft.isEmpty { Text("Type a reply…", size: 16, color: TerminalChrome.secondary, softWrap: false, maxLines: 1) }
-            BasicTextField(value: draft, onValueChange: onChange, modifier: Modifier.empty.fillMaxWidth(),
+            BasicTextField(value: draft, onValueChange: onChange,
+                           modifier: Modifier.empty.fillMaxWidth().onPreviewKeyEvent { sendsOnReturn($0, isEnabled && !isSending, onSend) },
                            textStyle: TextStyle(color: TerminalChrome.text, fontSize: .sp(16)), maxLines: 5, cursorBrush: .solid(TerminalChrome.accent))
         }
-        SendButton(isSending: isSending, isEnabled: isEnabled, onClick: onSend)
+        SendButton(isSending: isSending, isEnabled: isEnabled, size: height, onClick: onSend)
     }
 }
 
+/// A plain Return on a Mac sends; it is taken also while a reply is on its way, so that it doesn't end up in the text.
+private func sendsOnReturn(_ event: KeyEvent, _ canSend: Bool, _ onSend: () -> Void) -> Bool {
+    #if targetEnvironment(macCatalyst)
+    guard event.key == Key.Enter, !event.isShiftPressed, event.type == .keyDown else { return false }
+    if canSend { onSend() }
+    return true
+    #else
+    return false
+    #endif
+}
+
 @Composable
-private func SendButton(isSending: Bool, isEnabled: Bool, onClick: @escaping () -> Void) {
-    Box(Modifier.empty.size(44).clip(.circle).background(isEnabled ? TerminalChrome.text : TerminalChrome.key, shape: .circle)
+private func SendButton(isSending: Bool, isEnabled: Bool, size: CGFloat, onClick: @escaping () -> Void) {
+    Box(Modifier.empty.size(size).clip(.circle).background(isEnabled ? TerminalChrome.text : TerminalChrome.key, shape: .circle)
         .clickable(enabled: isEnabled && !isSending, role: .button, onClick), contentAlignment: .center) {
         if isSending {
             ProgressView(tint: Color(0xFF1A1D23))

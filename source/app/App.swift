@@ -76,21 +76,30 @@ public func App(_ component: AppComponent) {
     let first: AnyNavKey = component.servers.current == nil ? AnyNavKey(Servers()) : AnyNavKey(Sessions())
     let backStack = rememberNavBackStack(keys: [first], registry: keys)
     let retained = rememberViewModelStoreNavEntryDecorator(viewModelStoreOwner: component.retained)
+    let twoColumns = hasTwoColumns()
 
     AppTheme {
         Box(Modifier.empty.fillMaxSize()) {
             AppNavigation(backStack, decorators: [rememberSaveableStateHolderNavEntryDecorator(), retained], entry: entryProvider {
-                $0.entry(Servers.self) { ServersRoute(component.serversPresenter, navigator: navigator(backStack, for: $0)) }
-                $0.entry(Sessions.self) { SessionsRoute(component.sessionsPresenter, navigator: navigator(backStack, for: $0)) }
-                $0.entry(Pane.self) { PaneRoute(component.panePresenter, key: $0, navigator: navigator(backStack, for: $0)) }
-                $0.entry(NewTerminal.self) { NewTerminalRoute(component.newTerminalPresenter, key: $0, navigator: navigator(backStack, for: $0)) }
+                $0.entry(Servers.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.list] }) { ServersRoute(component.serversPresenter, navigator: navigator(backStack, for: $0, twoColumns)) }
+                $0.entry(Sessions.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.list] }) { SessionsRoute(component.sessionsPresenter, navigator: navigator(backStack, for: $0, twoColumns)) }
+                $0.entry(Pane.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }) { PaneRoute(component.panePresenter, key: $0, navigator: navigator(backStack, for: $0, twoColumns)) }
+                $0.entry(NewTerminal.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }) { NewTerminalRoute(component.newTerminalPresenter, key: $0, navigator: navigator(backStack, for: $0, twoColumns)) }
             })
             ToastHost(component.toaster)
         }
     }
 }
 
-/// Each route gets a navigator of its own; its presenter decides where to go.
-private func navigator(_ backStack: NavBackStack, for screen: some NavKey) -> BackStackNavigator {
-    BackStackNavigator(backStack, screen: AnyNavKey(screen), hasTwoColumns: false) { _ in false }
+/// Room for a terminal beside the list, by Android's window size classes: at least medium both ways. A phone has one column, also on its
+/// side. It is the window that counts, not the device: a narrow window has one column.
+@Composable
+func hasTwoColumns() -> Bool {
+    currentWindowAdaptiveInfoV2().windowSizeClass.isAtLeastBreakpoint(widthDpBreakpoint: WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
+                                                                      heightDpBreakpoint: WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
+}
+
+/// Each route gets a navigator of its own; its presenter decides where to go. A terminal and the form for a new one are the details.
+private func navigator(_ backStack: NavBackStack, for screen: some NavKey, _ hasTwoColumns: Bool) -> BackStackNavigator {
+    BackStackNavigator(backStack, screen: AnyNavKey(screen), hasTwoColumns: hasTwoColumns) { $0.as(Pane.self) != nil || $0.as(NewTerminal.self) != nil }
 }

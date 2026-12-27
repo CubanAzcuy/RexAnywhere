@@ -27,10 +27,10 @@ public func TerminalRowContent(_ terminal: RexTerminal) {
 
 /// The title, then where it runs in grey; the place is what gets cut.
 @Composable
-public func TerminalTitleText(_ terminal: RexTerminal, titleSize: CGFloat, placeSize: CGFloat) {
+public func TerminalTitleText(_ terminal: RexTerminal, titleSize: CGFloat, placeSize: CGFloat, weight: FontWeight = .semiBold) {
     let colors = LocalColorScheme.current
     let title = textPresentation(terminalTitle(terminal)), place = terminalPlace(terminal)
-    Text(titleAndPlace(title, place, placeColor: colors.secondaryLabel, placeSize: placeSize), size: titleSize, fontWeight: .semiBold,
+    Text(titleAndPlace(title, place, placeColor: colors.secondaryLabel, placeSize: placeSize), size: titleSize, fontWeight: weight,
          color: colors.label, overflow: .ellipsis, softWrap: false, maxLines: 1)
 }
 
@@ -61,7 +61,7 @@ public func SessionCard(_ terminals: [RexTerminal], onClick: @escaping (RexTermi
 @Composable
 public func Card(_ modifier: Modifier = .empty, _ content: @escaping () -> Void) {
     let colors = LocalColorScheme.current
-    let shape = Shape.continuous(22)
+    let shape = Shape.continuous(GroupedSize.corner)
     Column(modifier.fillMaxWidth().clip(shape).background(colors.secondaryGroupedBackground, shape: shape)) { content() }
 }
 

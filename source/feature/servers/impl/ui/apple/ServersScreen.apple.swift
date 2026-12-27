@@ -10,17 +10,22 @@ import SwiftMultiplatformRuntime
 func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
     let state = screen.state, send = screen.eventSink
     let colors = LocalColorScheme.current
+    let column = LocalAppColumn.current
     NavigationTitle("Rex Servers", displayMode: .inline)
     GroupedPage {
+        // The narrow list's bar has no room for the title.
+        if column == .list {
+            Text("Rex Servers", modifier: Modifier.empty.fillMaxWidth().padding(horizontal: 4), size: 14, fontWeight: .semiBold, color: colors.label)
+        }
         Text("Connect to a Rex server. Enter its address, such as one on your tailnet.", modifier: Modifier.empty.fillMaxWidth().padding(horizontal: 12),
-             size: 16, color: colors.secondaryLabel, textAlign: .center)
+             size: GroupedSize.text, color: colors.secondaryLabel, textAlign: .center)
         AddressCard(state, send)
         WideButton("Connect") { send(.connectClicked) }
         if !state.servers.isEmpty {
             CardGroup("Saved servers") {
                 for (index, server) in state.servers.enumerated() {
                     key(server.id) {
-                        if index > 0 { Hairline(inset: 60) }
+                        if index > 0 { Hairline(inset: GroupedSize.rowIcon + 28) }
                         ServerRow(server, send)
                     }
                 }
@@ -50,12 +55,12 @@ private func ServerRow(_ server: SavedServer, _ send: EventSink<ServersEvent>) {
     let items = [MenuItem("Remove", systemImage: "trash", role: .destructive) { send(.removeClicked(server)) }]
     SwipeActions(trailing: [SwipeAction("Remove", systemImage: "trash", role: .destructive) { send(.removeClicked(server)) }]) {
         ContextMenu(items: items) {
-            Row(Modifier.empty.fillMaxWidth().heightIn(min: 56).background(colors.secondaryGroupedBackground).clickable(role: .button) { send(.serverClicked(server)) }.padding(horizontal: 16, vertical: 8),
+            Row(Modifier.empty.fillMaxWidth().heightIn(min: GroupedSize.row).background(colors.secondaryGroupedBackground).clickable(role: .button) { send(.serverClicked(server)) }.padding(horizontal: 16, vertical: 8),
                 horizontalArrangement: .spacedBy(12), verticalAlignment: .center) {
-                Box(Modifier.empty.size(32).background(colors.tint, shape: .continuous(8)), contentAlignment: .center) {
-                    Icon(systemName: "server.rack", contentDescription: nil, pointSize: 16, weight: .semibold, tint: .white)
+                Box(Modifier.empty.size(GroupedSize.rowIcon).background(colors.tint, shape: .continuous(GroupedSize.rowIcon / 4)), contentAlignment: .center) {
+                    Icon(systemName: "server.rack", contentDescription: nil, pointSize: GroupedSize.rowIcon / 2, weight: .semibold, tint: .white)
                 }
-                Text(server.title, modifier: Modifier.empty.weight(1), size: 17, color: colors.label, overflow: .ellipsis, softWrap: false, maxLines: 1)
+                Text(server.title, modifier: Modifier.empty.weight(1), size: GroupedSize.text + 1, color: colors.label, overflow: .ellipsis, softWrap: false, maxLines: 1)
                 Icon(systemName: "chevron.right", contentDescription: nil, pointSize: 13, weight: .semibold, tint: colors.tertiaryLabel)
             }
         }

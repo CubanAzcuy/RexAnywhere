@@ -12,12 +12,9 @@ public func PageGround(_ color: Color) {
 }
 
 /// A pushed page keeps the room of the navigation bar even when the bar is hidden (the library's `NavigationStack`), which leaves a gap
-/// above a bar of our own. This measures the gap under the status bar and takes it back. On the Mac the page is left as it is.
+/// above a bar of our own. This measures the gap under the status bar and takes it back.
 @Composable
 public func FillHiddenBar(_ content: @escaping () -> Void) {
-    #if targetEnvironment(macCatalyst)
-    content()
-    #else
     let gap = remember { mutableStateOf(CGFloat(0)) }
     let status = WindowInsets.statusBars.top
     let taken = gap.value
@@ -28,5 +25,4 @@ public func FillHiddenBar(_ content: @escaping () -> Void) {
             return layout(constraints.maxW, constraints.maxH) { _ in placeable.place(x: 0, y: -taken) }
         }) { content() }
     }
-    #endif
 }

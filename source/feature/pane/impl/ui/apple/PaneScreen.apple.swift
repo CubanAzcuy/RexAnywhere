@@ -28,6 +28,11 @@ func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
 
 @Composable
 private func PanePage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
+    if LocalAppColumn.current == .detail { PaneDetail(state, send) } else { PanePhonePage(state, send) }
+}
+
+@Composable
+private func PanePhonePage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     Column(Modifier.empty.fillMaxSize().imePadding()) {
         PaneTopBar(state, send)
         TerminalView(state.screen, wraps: state.wraps, modifier: Modifier.empty.weight(1).fillMaxWidth())
@@ -44,7 +49,7 @@ private func DebugPaneStart(_ send: EventSink<PaneEvent>) {
     LaunchedEffect(true) { _ in
         let environment = ProcessInfo.processInfo.environment
         if let tray = environment["REX_TRAY"].flatMap(PaneTray.init(rawValue:)) { send(.trayClicked(tray)) }
-        if environment["REX_WRAP"] == "off" { send(.wrapToggled) }
+        if environment["REX_WRAP"] == "off" { send(.wrapToggled) }          // beside the list it starts unwrapped, so there this wraps
         if let reply = environment["REX_REPLY"] {
             send(.draftChanged(reply))
             send(.sendClicked)
@@ -79,7 +84,7 @@ private func PaneTopBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
 }
 
 @Composable
-private func QuestionCard(_ prompt: Prompt, _ terminal: RexTerminal?, _ send: EventSink<PaneEvent>) {
+func QuestionCard(_ prompt: Prompt, _ terminal: RexTerminal?, _ send: EventSink<PaneEvent>) {
     let heading = terminal?.status?.waiting == .permission ? "PERMISSION REQUIRED" : "QUESTION"
     PromptCard(heading, question: prompt.question, options: prompt.options.map { PromptChoice(number: $0.number, text: $0.text, isPointed: $0.isPointed) }) { number in
         if let option = prompt.options.first(where: { $0.number == number }) { send(.optionClicked(option)) }
@@ -107,7 +112,7 @@ private func PaneBottomBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
 }
 
 @Composable
-private func QuickTray(_ groups: [QuickGroup], _ send: EventSink<PaneEvent>) {
+func QuickTray(_ groups: [QuickGroup], _ send: EventSink<PaneEvent>) {
     Column(Modifier.empty.fillMaxWidth(), verticalArrangement: .spacedBy(10)) {
         for group in groups {
             key(group.title) { QuickReplies(group.title, group.replies) { send(.quickReplyClicked($0)) } }

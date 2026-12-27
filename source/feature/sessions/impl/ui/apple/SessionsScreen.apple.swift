@@ -9,6 +9,11 @@ import SwiftMultiplatformRuntime
 /// button counts them and goes to the first.
 @Composable
 func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
+    if LocalAppColumn.current == .list { SessionsSidebar(screen) } else { SessionsPage(screen) }
+}
+
+@Composable
+private func SessionsPage(_ screen: Screen<SessionsState, SessionsEvent>) {
     let state = screen.state, send = screen.eventSink
     let colors = LocalColorScheme.current
     NavigationBarHidden(true)
