@@ -71,7 +71,11 @@ private func ServerRow(_ server: SavedServer, _ send: EventSink<ServersEvent>) {
             Box(Modifier.empty.size(36).background(colors.primaryContainer, shape: .rounded(10)), contentAlignment: .center) {
                 Icon(imageVector: serverIcon, contentDescription: nil, modifier: Modifier.empty.size(22), tint: colors.onPrimaryContainer)
             }
-            Text(server.title, modifier: Modifier.empty.weight(1).padding(start: 12), size: 16, overflow: .ellipsis, maxLines: 2)
+            Column(Modifier.empty.weight(1).padding(start: 12)) {
+                Text(server.title, size: 16, overflow: .ellipsis, maxLines: 2)
+                // The whole address below: two servers of one machine differ only there.
+                Text(server.address, size: 13, color: colors.onSurfaceVariant, overflow: .middleEllipsis, softWrap: false, maxLines: 1)
+            }
             Icon(imageVector: chevronIcon, contentDescription: nil, tint: colors.onSurfaceVariant)
         }
         DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {

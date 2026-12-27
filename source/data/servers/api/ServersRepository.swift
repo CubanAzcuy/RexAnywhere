@@ -1,8 +1,10 @@
+import Foundation
+
 /// A Rex server the person has connected to.
 public struct SavedServer: Hashable, Sendable, Codable, Identifiable {
     /// As it was typed, such as `https://rex.my-tailnet.ts.net`.
     public var address: String
-    /// What the person calls it; empty to show the address.
+    /// What the person calls it; empty to show the host.
     public var name: String
 
     public init(address: String, name: String = "") {
@@ -11,7 +13,19 @@ public struct SavedServer: Hashable, Sendable, Codable, Identifiable {
     }
 
     public var id: String { address }
-    public var title: String { name.isEmpty ? address : name }
+    public var title: String { name.isEmpty ? host : name }
+
+    /// The machine of the address, without scheme, account, port and path. A socket's path is a server on this computer.
+    public var host: String {
+        if address.hasPrefix("unix://") || address.hasPrefix("/") { return "This computer" }
+        var rest = Substring(address)
+        if let scheme = address.range(of: "://") { rest = address[scheme.upperBound...] }
+        rest = rest.prefix { $0 != "/" && $0 != "?" && $0 != "#" }
+        if let at = rest.lastIndex(of: "@") { rest = rest[rest.index(after: at)...] }
+        if rest.hasPrefix("[") { rest = rest.dropFirst().prefix { $0 != "]" } }
+        else if let colon = rest.lastIndex(of: ":") { rest = rest[..<colon] }
+        return rest.isEmpty ? address : String(rest)
+    }
 }
 
 /// The servers this device knows and what is set about them, kept until the app is removed. Main thread only; what can be read is state.
