@@ -67,12 +67,13 @@ private func MacColumns(_ backStack: NavBackStack, _ entries: [NavEntry], _ colu
     let lists = entries.filter { $0.paneRole != .detail }, details = entries.last { $0.paneRole == .detail }
     let dark = LocalColorScheme.current.isDark
     let colors = dark ? MacColors.dark : MacColors.light
-    let width = remember { mutableStateOf(190.0) }
+    let width = remember { mutableStateOf(158.0) }
     let drag = rememberDraggableState { delta in width.value = min(360, max(150, width.value + Double(delta))) }
     let isShown = columns.value != .detailOnly
     let side = CGFloat(width.value)
     let shape = Shape.continuous(MacPanel.radius)
     Box(Modifier.empty.fillMaxSize().background(Brush.verticalGradient([colors.sidebarTop, colors.sidebarBottom]))) {
+        MacTitlebarClaim()
         Row(Modifier.empty.fillMaxSize()) {
             if isShown, let list = lists.first {
                 Box(Modifier.empty.width(side).fillMaxHeight()) {
@@ -94,6 +95,21 @@ private func MacColumns(_ backStack: NavBackStack, _ entries: [NavEntry], _ colu
     }
 }
 
+/// The sidebar's switch and the panel's buttons stand in the title bar's row, where AppKit keeps the clicks for itself. The library hands them
+/// on to a page that has a toolbar of its own there, so one is here, too small to be seen.
+@Composable
+private func MacTitlebarClaim() {
+    Box(Modifier.empty.size(1).alpha(0).clipToBounds()) { NavigationStack(root: { MacNothing() }) }
+    // The library asks for the tall toolbar as it takes the row.
+    LaunchedEffect(true) { _ in
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        macScene()?.titlebar?.toolbarStyle = .unifiedCompact
+    }
+}
+
+@Composable
+private func MacNothing() {}
+
 /// What the panel has: a page of the list's side that was opened over it (the servers), else the form for a new terminal, else the terminal.
 @Composable
 private func MacDetails(_ backStack: NavBackStack, _ page: NavEntry?, _ details: NavEntry?) {
@@ -102,7 +118,22 @@ private func MacDetails(_ backStack: NavBackStack, _ page: NavEntry?, _ details:
     } else if let details, let form = details.key.as(NewTerminal.self) {
         MacPage(form.sessionId == nil ? "New Session" : "New Tab", backStack, details)
     } else {
-        DarkTheme { Details(details) }
+        DarkTheme {
+            Box(Modifier.empty.fillMaxSize()) {
+                Details(details)
+                // A terminal has the button in its title strip; with none open it stands here.
+                if details == nil { MacShowSidebar() }
+            }
+        }
+    }
+}
+
+@Composable
+private func MacShowSidebar() {
+    if let showList = LocalShowList.current {
+        Row(Modifier.empty.height(MacPanel.strip).padding(start: 80), verticalAlignment: .center) {
+            MacIconButton("sidebar.leading", label: "Show Sidebar", tint: MacPanel.secondary, size: 28, pointSize: 15, onClick: showList.show)
+        }
     }
 }
 
@@ -187,12 +218,13 @@ private func Columns(list: @escaping () -> Void, details: @escaping () -> Void) 
 #endif
 
 #if DEBUG
-/// For screenshots without touching: `REX_WINDOW=500x800` holds the Mac's window at that size, and `REX_OPEN` is `servers`, `new`, `new:<session id>` or `pane:<terminal id>`, shown once at the start.
+/// For screenshots without touching: `REX_WINDOW=500x800` holds the Mac's window at that size, `REX_APPEARANCE=light` draws the Mac's window light or dark whatever the system has, and `REX_OPEN` is `servers`, `new`, `new:<session id>` or `pane:<terminal id>`, shown once at the start.
 @Composable
 private func DebugStart(_ backStack: NavBackStack) {
     LaunchedEffect(true) { _ in
         #if targetEnvironment(macCatalyst)
         debugWindowSize(ProcessInfo.processInfo.environment["REX_WINDOW"] ?? "")
+        debugAppearance(ProcessInfo.processInfo.environment["REX_APPEARANCE"] ?? "")
         #endif
         let opened = debugScreen(ProcessInfo.processInfo.environment["REX_OPEN"] ?? "")
         if let opened { backStack.setKeys([AnyNavKey(Sessions()), opened]) }
@@ -200,6 +232,14 @@ private func DebugStart(_ backStack: NavBackStack) {
 }
 
 #if targetEnvironment(macCatalyst)
+@MainActor
+private func debugAppearance(_ text: String) {
+    guard text == "light" || text == "dark" else { return }
+    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+        for window in scene.windows { window.overrideUserInterfaceStyle = text == "light" ? .light : .dark }
+    }
+}
+
 @MainActor
 private func debugWindowSize(_ text: String) {
     let parts = text.split(separator: "x").compactMap { Double($0) }
