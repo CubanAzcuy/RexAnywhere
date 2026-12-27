@@ -14,7 +14,10 @@ public struct PanePresenter: Presenter, Instantiable {
     @Received private let rex: any RexRepository
     @Received private let toaster: Toaster
 
-    public init(key: Pane, rex: any RexRepository, toaster: Toaster) {
+    @Received private let copier: Copier
+
+    public init(key: Pane, rex: any RexRepository, toaster: Toaster, copier: Copier) {
+        self.copier = copier
         self.key = key
         self.rex = rex
         self.toaster = toaster
@@ -48,6 +51,10 @@ public struct PanePresenter: Presenter, Instantiable {
                     try? await Task.sleep(nanoseconds: 700_000_000)
                 }
             }
+        }
+
+        if let terminal {
+            StartedEffect(terminal.id) { await copyWhatProgramsCopy(in: terminal, from: rex, to: copier) }
         }
 
         if let terminal, let work = outbox.value.first {
@@ -108,6 +115,10 @@ public struct PanePresenter: Presenter, Instantiable {
                 }
                 else if !files.isEmpty { toaster.show(terminal == nil ? "The files weren't sent: the terminal isn't there." : "Wait until the files before are sent.") }
             case .pickFailed(let why): toaster.show(why)
+            case .selectTextClicked: if terminal != nil { navigator.push(PaneText(terminalId: key.terminalId)) }
+            case .copyScreenClicked:
+                let text = shown.value.text
+                if text.isEmpty { toaster.show("Nothing to copy yet.") } else { copier.copy(text) }
             case .closeClicked:
                 if let terminal { close(terminal) }
                 navigator.back()

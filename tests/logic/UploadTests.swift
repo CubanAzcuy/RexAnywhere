@@ -53,7 +53,7 @@ final class UploadTests: XCTestCase {
         rex.snapshot = work
         rex.link = .connected("x")
         _ = toaster.attach(messages)
-        return PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster) }
+        return PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster, copier: Copier()) }
     }
 
     func testPickedFiles_reachTheServer_withProgressShown_whileTypingGoesOn() async throws {

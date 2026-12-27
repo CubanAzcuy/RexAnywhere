@@ -11,7 +11,7 @@ public func terminalGround(_ screen: TerminalScreen) -> Color { Color(0xFF000000
 @Composable
 public func TerminalView(_ screen: TerminalScreen, wraps: Bool, modifier: Modifier = .empty, textSize: CGFloat? = nil, lineHeight: CGFloat? = nil,
                          insets: EdgeInsets = EdgeInsets(start: 10, top: 8, end: 10, bottom: 8), family: FontFamily? = nil,
-                         onHistoryScroll: ((Int) -> Void)? = nil) {
+                         onHistoryScroll: ((Int) -> Void)? = nil, onLongPress: (() -> Void)? = nil) {
     let size = textSize ?? (wraps ? 13 : 12)
     let text = remember(screen) { TerminalLines(screen.last(400)) }
     let list = rememberLazyListState()
@@ -33,7 +33,7 @@ public func TerminalView(_ screen: TerminalScreen, wraps: Bool, modifier: Modifi
     let pull = remember { HistoryPull() }
     pull.notches.lineHeight = look.lineHeight * scale
     pull.send = onHistoryScroll
-    Box(modifier.background(terminalGround(screen)).onSizeChanged { width.value = $0.width }.nestedScroll(pull)) {
+    Box(modifier.combinedClickable(indication: nil, onLongClick: onLongPress, onClick: {}).background(terminalGround(screen)).onSizeChanged { width.value = $0.width }.nestedScroll(pull)) {
         if wraps {
             TerminalList(text.lines, rules: text.rules, list: list, type: look, wraps: true, modifier: Modifier.empty.fillMaxSize())
         } else {

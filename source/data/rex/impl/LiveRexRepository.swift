@@ -23,6 +23,7 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
     private let lastScreens = SeenScreens()
     /// The modes of each terminal at the last look, and when that was.
     private let lastModes = SeenModes()
+    private let copies = CopyListeners()
     private let maxLines = 1500
 
     public init(webSockets: any WebSocketDialer, rexClient: RexClient) {
@@ -148,6 +149,11 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
             guard let id = event.sessionId, let session = snapshot.sessions.first(where: { $0.id == id }) else { return }
             if (event.payload["revision"].int ?? .max) > session.revision { await readView(of: id, control) }
         case "block_event":
+            if event.payload["name"].string == "clipboard_written", let id = event.payload["block_id"].string {
+                let copied = event.payload["payload"]
+                copies.send(ProgramCopy(terminalId: id, id: copied["id"].int, text: copied["text"].string, bytes: copied["bytes"].int ?? 0))
+                return
+            }
             guard let id = event.payload["block_id"].string, let terminal = snapshot.terminal(id) else { return }
             switch event.payload["name"].string {
             case "program_status_changed", "program_status_removed": await readDetails(of: terminal, control, only: ["status"])
@@ -190,6 +196,36 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         }
         lastScreens.set(SeenScreen(total: total, end: end, screen: screen, palette: screen.palette), for: terminal.id)
         return screen
+    }
+
+    public func text(of terminal: RexTerminal, unwrapped: Bool) async throws -> String {
+        let control = try connection()
+        var arguments: [String: JSONValue] = ["format": "text", "trim": true, "max_bytes": .number(Double(glanceBytes))]
+        if unwrapped { arguments["unwrap"] = true }
+        let first = try await control.callBlock("com.superlogical.terminal.format", session: terminal.sessionId, block: terminal.id, .object(arguments))
+        guard let id = first["id"].int, let total = first["total"].int else { return lastLines(first["content"].string ?? "", maxLines) }
+        let offset = max(0, total - tailBytes)
+        let text = try await read(control, terminal, blob: id, from: offset, bytes: tailBytes)
+        return lastLines(offset > 0 ? fromFirstWholeLine(text) : text, maxLines)
+    }
+
+    public func programCopies() -> AsyncStream<ProgramCopy> { copies.stream() }
+
+    public func text(of copy: ProgramCopy, in terminal: RexTerminal) async throws -> String {
+        if let text = copy.text { return text }
+        guard copy.bytes > 0 else { return "" }
+        var arguments: [String: JSONValue] = ["max_bytes": .number(983040)]
+        if let id = copy.id { arguments["id"] = .number(Double(id)) }
+        var text = "", offset = 0
+        while true {
+            arguments["offset"] = .number(Double(offset))
+            let part = try await connection().callBlock("com.superlogical.terminal.clipboard_read", session: terminal.sessionId, block: terminal.id, .object(arguments))
+            let data = part["data"].string ?? ""
+            text += data
+            offset += data.utf8.count
+            if part["eof"].bool != false || data.isEmpty { return text }
+            if let id = part["id"].int { arguments["id"] = .number(Double(id)) }
+        }
     }
 
     private func read(_ control: RexControl, _ terminal: RexTerminal, blob id: Int, from offset: Int, bytes: Int) async throws -> String {
@@ -331,6 +367,13 @@ func shortened(_ directory: String, home: String) -> String {
     return "~" + directory.dropFirst(home.count)
 }
 
+/// The last `count` lines, without the empty ones at the end.
+func lastLines(_ text: String, _ count: Int) -> String {
+    var lines = text.replacingOccurrences(of: "\r", with: "").split(separator: "\n", omittingEmptySubsequences: false)
+    while lines.last?.allSatisfy(\.isWhitespace) == true { lines.removeLast() }
+    return lines.suffix(count).joined(separator: "\n")
+}
+
 /// A tail starts anywhere, also inside an escape sequence: from its first whole line, or else from its first sequence.
 func fromFirstWholeLine(_ tail: String) -> String {
     let scalars = tail.unicodeScalars
@@ -370,6 +413,35 @@ final class SeenScreens: @unchecked Sendable {
     func set(_ seen: SeenScreen, for terminal: String) {
         lock.lock(); defer { lock.unlock() }
         screens[terminal] = seen
+    }
+}
+
+/// Who wants to hear what programs copy.
+final class CopyListeners: @unchecked Sendable {
+    private let lock = NSLock()
+    private var listeners: [Int: AsyncStream<ProgramCopy>.Continuation] = [:]
+    private var count = 0
+
+    func stream() -> AsyncStream<ProgramCopy> {
+        let (stream, continuation) = AsyncStream<ProgramCopy>.makeStream()
+        lock.lock(); defer { lock.unlock() }
+        count += 1
+        let number = count
+        listeners[number] = continuation
+        continuation.onTermination = { [weak self] _ in self?.remove(number) }
+        return stream
+    }
+
+    func send(_ copy: ProgramCopy) {
+        lock.lock()
+        let now = Array(listeners.values)
+        lock.unlock()
+        for listener in now { listener.yield(copy) }
+    }
+
+    private func remove(_ number: Int) {
+        lock.lock(); defer { lock.unlock() }
+        listeners[number] = nil
     }
 }
 

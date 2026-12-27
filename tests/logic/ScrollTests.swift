@@ -67,7 +67,7 @@ final class ScrollPresenterTests: XCTestCase {
     private func pane() -> PresenterTester<PanePresenter> {
         rex.snapshot = work
         rex.link = .connected("x")
-        return PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster) }
+        return PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster, copier: Copier()) }
     }
 
     func testAFullScreenProgram_isScrolled_inOrderWithKeys() async throws {
@@ -127,7 +127,7 @@ final class ScrollControlTests: XCTestCase {
         rex.snapshot = work
         rex.link = .connected("x")
         rex.terminalModes["b1"] = agentModes
-        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster) }
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster, copier: Copier()) }
         try await screen.state { $0.scrollsHistory }
         return screen
     }

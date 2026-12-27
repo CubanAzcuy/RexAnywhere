@@ -6,3 +6,9 @@ public struct Pane: NavKey {
     public let terminalId: String
     public init(terminalId: String) { self.terminalId = terminalId }
 }
+
+/// The text of a terminal, to select from and copy.
+public struct PaneText: NavKey {
+    public let terminalId: String
+    public init(terminalId: String) { self.terminalId = terminalId }
+}

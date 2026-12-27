@@ -44,7 +44,8 @@ private func PanePhonePage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     Column(Modifier.empty.fillMaxSize().imePadding()) {
         PaneTopBar(state, send)
         Box(Modifier.empty.weight(1).fillMaxWidth()) {
-            TerminalView(state.screen, wraps: state.wraps, modifier: Modifier.empty.fillMaxSize(), onHistoryScroll: historyScroll(state, send))
+            TerminalView(state.screen, wraps: state.wraps, modifier: Modifier.empty.fillMaxSize(), onHistoryScroll: historyScroll(state, send),
+                         onLongPress: { send(.selectTextClicked) })
             if state.scrolling == .older { LoadingLine("Loading earlier…", Modifier.empty.align(.topCenter)) }
             if state.scrolling == .newer { LoadingLine("Loading later…", Modifier.empty.align(.bottomCenter)) }
             if state.scrollsHistory { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
@@ -89,7 +90,9 @@ private func PaneTopBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
             let problem = linkText(state.link)
             Text(problem.isEmpty ? "Terminal" : problem, modifier: Modifier.empty.weight(1), size: 15, color: TerminalChrome.secondary, maxLines: 2)
         }
-        Menu(items: [MenuItem("Wrap Lines", systemImage: "text.alignleft", isChecked: state.wraps) { send(.wrapToggled) },
+        Menu(items: [MenuItem("Select Text", systemImage: "selection.pin.in.out") { send(.selectTextClicked) },
+                     MenuItem("Copy Screen", systemImage: "doc.on.doc") { send(.copyScreenClicked) },
+                     MenuItem("Wrap Lines", systemImage: "text.alignleft", isChecked: state.wraps) { send(.wrapToggled) },
                      MenuItem("Close Terminal", systemImage: "xmark.circle", role: .destructive) { send(.closeClicked) }]) {
             RoundFace("ellipsis", label: "More", background: button, tint: .white)
         }

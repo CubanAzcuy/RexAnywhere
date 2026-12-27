@@ -8,7 +8,12 @@ public final class BackStackNavigator: Navigator {
     private let hasTwoColumns: Bool
     private let isDetail: (AnyNavKey) -> Bool
 
-    public init(_ backStack: NavBackStack, screen: AnyNavKey, hasTwoColumns: Bool, isDetail: @escaping (AnyNavKey) -> Bool) {
+    private let isOnTop: (AnyNavKey) -> Bool
+
+    /// `isOnTop` names the details that open over the one there is, so that back returns to it.
+    public init(_ backStack: NavBackStack, screen: AnyNavKey, hasTwoColumns: Bool, isDetail: @escaping (AnyNavKey) -> Bool,
+                isOnTop: @escaping (AnyNavKey) -> Bool = { _ in false }) {
+        self.isOnTop = isOnTop
         self.backStack = backStack
         self.screen = screen
         self.hasTwoColumns = hasTwoColumns
@@ -17,7 +22,9 @@ public final class BackStackNavigator: Navigator {
 
     public func push(_ destination: any NavKey) {
         let destination = AnyNavKey(destination), lists = backStack.keys.filter { !isDetail($0) }, details = backStack.keys.filter(isDetail)
-        if isDetail(destination) {
+        if isOnTop(destination) {
+            if !backStack.keys.contains(destination) { backStack.setKeys(backStack.keys + [destination]) }
+        } else if isDetail(destination) {
             backStack.setKeys(lists + [destination])
         } else if !lists.contains(destination) {
             backStack.setKeys(lists + [destination] + details)

@@ -102,6 +102,10 @@ public enum PaneEvent: UiEvent {
     case filesPicked([OutgoingFile])
     /// What was picked couldn't be read, or is too big.
     case pickFailed(String)
+    /// Opens the terminal's text on a page of its own, to select from.
+    case selectTextClicked
+    /// All the text the terminal's view holds.
+    case copyScreenClicked
     case closeClicked
     case backClicked
 }

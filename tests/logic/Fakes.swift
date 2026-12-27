@@ -22,6 +22,24 @@ final class FakeRex: RexRepository {
     func connect(to address: String) { link = .connected(address) }
     func disconnect() { link = .none }
     func screen(of terminal: RexTerminal) async throws -> TerminalScreen { TerminalScreen(plain: screens[terminal.id] ?? "") }
+    var unwrappedTexts: [String: String] = [:]
+    /// One for each read of the text: whether it was unwrapped.
+    var textReads: [Bool] = []
+    func text(of terminal: RexTerminal, unwrapped: Bool) async throws -> String {
+        textReads.append(unwrapped)
+        if let failure { throw failure }
+        return (unwrapped ? unwrappedTexts[terminal.id] : nil) ?? screens[terminal.id] ?? ""
+    }
+    private var copyListeners: [AsyncStream<ProgramCopy>.Continuation] = []
+    var copyReaders = 0
+    func programCopies() -> AsyncStream<ProgramCopy> {
+        let (stream, continuation) = AsyncStream<ProgramCopy>.makeStream()
+        copyListeners.append(continuation)
+        copyReaders += 1
+        return stream
+    }
+    func programCopied(_ copy: ProgramCopy) { for listener in copyListeners { listener.yield(copy) } }
+    func text(of copy: ProgramCopy, in terminal: RexTerminal) async throws -> String { copy.text ?? "read \(copy.id ?? 0)" }
     var terminalModes: [String: TerminalModes] = [:]
     var scrolled: [Int] = []
     func modes(of terminal: RexTerminal) async throws -> TerminalModes { terminalModes[terminal.id] ?? TerminalModes() }

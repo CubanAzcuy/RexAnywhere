@@ -30,7 +30,8 @@ private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
         Column(Modifier.empty.fillMaxSize()) {
             PaneBar(state, send)
             Box(Modifier.empty.weight(1).fillMaxWidth()) {
-                TerminalView(state.screen, wraps: state.wraps, Modifier.empty.fillMaxSize(), onHistoryScroll: historyScroll(state, send))
+                TerminalView(state.screen, wraps: state.wraps, Modifier.empty.fillMaxSize(), onHistoryScroll: historyScroll(state, send),
+                             onLongPress: { send(.selectTextClicked) })
                 if state.scrolling == .older { LoadingLine("Loading earlier…", Modifier.empty.align(.topCenter)) }
                 if state.scrolling == .newer { LoadingLine("Loading later…", Modifier.empty.align(.bottomCenter)) }
                 if state.scrollsHistory { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
@@ -73,6 +74,10 @@ private func PaneBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
         Box {
             IconButton(onClick: { open.value = true }) { Icon(imageVector: moreIcon, contentDescription: "More") }
             DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
+                DropdownMenuItem(text: { Text("Select Text", size: 16) }, onClick: { open.value = false; send(.selectTextClicked) },
+                                 leadingIcon: { Icon(imageVector: selectIcon, contentDescription: nil) })
+                DropdownMenuItem(text: { Text("Copy Screen", size: 16) }, onClick: { open.value = false; send(.copyScreenClicked) },
+                                 leadingIcon: { Icon(imageVector: copyIcon, contentDescription: nil) })
                 DropdownMenuItem(text: { Text("Wrap Lines", size: 16) }, onClick: { open.value = false; send(.wrapToggled) },
                                  leadingIcon: { Icon(imageVector: wrapIcon, contentDescription: nil) },
                                  trailingIcon: state.wraps ? { Icon(imageVector: checkIcon, contentDescription: "On") } : nil)

@@ -14,7 +14,7 @@ final class TypingTests: XCTestCase {
     private func pane() -> PresenterTester<PanePresenter> {
         rex.snapshot = work
         rex.link = .connected("x")
-        return PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster) }
+        return PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster, copier: Copier()) }
     }
 
     func testTyping_arrivesWholeAndInOrder_withKeysBetween() async throws {

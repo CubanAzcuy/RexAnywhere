@@ -6,7 +6,7 @@ import Foundation
 import XCTest
 
 /// Opens real sockets and keeps them, so that a test can count what went over them.
-private final class CountingDialer: WebSocketDialer, @unchecked Sendable {
+final class CountingDialer: WebSocketDialer, @unchecked Sendable {
     private let asksForCompression: Bool
     private let lock = NSLock()
     private var opened: [PosixWebSocket] = []

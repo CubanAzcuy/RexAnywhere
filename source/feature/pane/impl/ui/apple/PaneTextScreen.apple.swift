@@ -1,0 +1,97 @@
+import CorePresenter
+import CoreUI
+import Foundation
+import SwiftMultiplatform
+import SwiftMultiplatformRuntime
+
+/// iPhone, iPad and Mac: the terminal's text, dark as the terminal, selected as anywhere on the system; on the Mac with the mouse, then Cmd-C.
+@Composable
+func PaneTextScreen(_ screen: Screen<PaneTextState, PaneTextEvent>) {
+    NavigationBarHidden(true)
+    LightStatusBar()
+    DarkTheme { TextPageHolder(screen) }
+}
+
+@Composable
+private func TextPageHolder(_ screen: Screen<PaneTextState, PaneTextEvent>) {
+    let state = screen.state, send = screen.eventSink
+    let shown = Binding(get: { state.showsLinks }, set: { if !$0 { send(.linksDismissed) } })
+    FillHiddenBar {
+        Box(Modifier.empty.fillMaxSize()) {
+            PageGround(Color(0xFF000000 | terminalScreenBackground))
+            TextPage(state, send)
+        }
+    }
+    Sheet(isPresented: shown, detents: [.medium, .large]) { LinkList(state.links, send) }
+}
+
+@Composable
+private func TextPage(_ state: PaneTextState, _ send: EventSink<PaneTextEvent>) {
+    let mode = Binding(get: { state.mode == .screen ? 0 : 1 }, set: { send(.modeClicked($0 == 0 ? .screen : .unwrapped)) })
+    Column(Modifier.empty.fillMaxSize()) {
+        TextBar(state, send)
+        SegmentedControl(selection: mode, segments: ["Screen", "Unwrapped"], modifier: Modifier.empty.padding(horizontal: 12, vertical: 6))
+        Box(Modifier.empty.weight(1).fillMaxWidth().navigationBarsPadding()) {
+            if let text = state.text {
+                key(state.mode) { SelectableText(text) }
+            } else {
+                Text(state.problem.isEmpty ? "Reading…" : state.problem, modifier: Modifier.empty.align(.center).padding(24), size: 15, color: TerminalChrome.secondary)
+            }
+        }
+    }
+}
+
+@Composable
+private func TextBar(_ state: PaneTextState, _ send: EventSink<PaneTextEvent>) {
+    let button = Color(0xFF232833)
+    let showList = LocalShowList.current
+    // While the list is hidden the window's buttons stand over this line.
+    Row(Modifier.empty.fillMaxWidth().statusBarsPadding().padding(start: showList == nil ? 12 : 84, top: 6, end: 12, bottom: 6),
+        horizontalArrangement: .spacedBy(10), verticalAlignment: .center) {
+        RoundButton("chevron.left", label: "Back", background: button, tint: .white, size: 36, pointSize: 16) { send(.backClicked) }
+        Text("Select Text", modifier: Modifier.empty.weight(1), size: 16, fontWeight: .semiBold, color: TerminalChrome.text, maxLines: 1)
+        OutlineButton("Links", modifier: Modifier.empty) { send(.linksClicked) }
+        OutlineButton("Copy All", modifier: Modifier.empty) { send(.copyAllClicked) }
+    }
+}
+
+/// Opens at the end, as the terminal does. The text is as the server gave it, so that what is copied is exact.
+@Composable
+private func SelectableText(_ text: String) {
+    let down = rememberScrollState()
+    let isPlaced = remember { mutableStateOf(false) }
+    let blocks = remember(text) { textBlocks(text) }
+    LaunchedEffect(down.maxValue) { _ in
+        if !isPlaced.value, down.maxValue > 0 {
+            down.scrollTo(down.maxValue)
+            isPlaced.value = true
+        }
+    }
+    SelectionContainer(Modifier.empty.fillMaxSize()) {
+        Column(Modifier.empty.fillMaxSize().verticalScroll(down).padding(horizontal: 12, vertical: 8)) {
+            for (number, block) in blocks.enumerated() {
+                key(number) {
+                    Text(block, modifier: Modifier.empty.fillMaxWidth(), size: 13, fontDesign: .monospaced, color: Color(0xFF000000 | terminalScreenForeground),
+                         lineHeight: .sp(17))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private func LinkList(_ links: [String], _ send: EventSink<PaneTextEvent>) {
+    Column(Modifier.empty.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal: 20, vertical: 16)) {
+        Text("Links and Paths", modifier: Modifier.empty.padding(bottom: 8), size: 17, fontWeight: .semiBold)
+        if links.isEmpty { Text("There are none in this text.", size: 15) }
+        for link in links {
+            key(link) {
+                Row(Modifier.empty.fillMaxWidth().clickable { send(.linkClicked(link)) }.padding(vertical: 12), horizontalArrangement: .spacedBy(12),
+                    verticalAlignment: .center) {
+                    Icon(systemName: "doc.on.doc", contentDescription: "Copy", pointSize: 15, tint: LocalColorScheme.current.tint)
+                    Text(link, modifier: Modifier.empty.weight(1), size: 14, fontDesign: .monospaced)
+                }
+            }
+        }
+    }
+}

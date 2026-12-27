@@ -30,6 +30,24 @@ public struct TerminalProgram: Hashable, Sendable, Codable {
     }
 }
 
+/// Something a program in a terminal copied to the clipboard (OSC 52).
+public struct ProgramCopy: Hashable, Sendable {
+    public var terminalId: String
+    /// Where the server keeps it, for a little while; nil on an older server.
+    public var id: Int?
+    /// Nil when it was too large to be told, or is empty.
+    public var text: String?
+    /// How long the text is.
+    public var bytes: Int
+
+    public init(terminalId: String, id: Int? = nil, text: String? = nil, bytes: Int = 0) {
+        self.terminalId = terminalId
+        self.id = id
+        self.text = text
+        self.bytes = bytes
+    }
+}
+
 /// One Rex server: what runs on it, kept up to date while connected, and what can be done to it. Main thread only.
 /// `link` and `snapshot` are state: a composable that reads them is drawn again when they change.
 public protocol RexRepository: AnyObject {
@@ -44,6 +62,12 @@ public protocol RexRepository: AnyObject {
 
     /// The end of what the terminal shows, with its styles: at most the last 1500 lines.
     func screen(of terminal: RexTerminal) async throws -> TerminalScreen
+    /// The end of what the terminal shows as plain text, limited as `screen(of:)`. `unwrapped` joins the lines the terminal wrapped.
+    func text(of terminal: RexTerminal, unwrapped: Bool) async throws -> String
+    /// What programs in any terminal copy from now on, until the reader stops.
+    func programCopies() -> AsyncStream<ProgramCopy>
+    /// The whole of what was copied.
+    func text(of copy: ProgramCopy, in terminal: RexTerminal) async throws -> String
     /// What the program has asked of the terminal, as far as scrolling goes.
     func modes(of terminal: RexTerminal) async throws -> TerminalModes
     /// Turns the mouse wheel over the program by that many notches, negative towards older text. Nothing is typed unless the program

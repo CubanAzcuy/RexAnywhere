@@ -32,6 +32,7 @@ public final class AppComponent: Instantiable {
     @Instantiated let rex: any RexRepository
     @Instantiated let servers: any ServersRepository
     @Instantiated let toaster: Toaster
+    @Instantiated let copier: Copier
     @Instantiated let alertSystem: any AlertSystem
     @Instantiated let alerts: AlertWatcher
 
@@ -40,25 +41,29 @@ public final class AppComponent: Instantiable {
     @Instantiated let sessionsPresenter: Instantiator<SessionsPresenter>
     @Instantiated let panePresenter: Instantiator<PanePresenter>
     @Instantiated let newTerminalPresenter: Instantiator<NewTerminalPresenter>
+    @Instantiated let paneTextPresenter: Instantiator<PaneTextPresenter>
 
     /// Holds what the screens on the back stack keep (`rememberRetained`). It is here because the app lives longer than an Android activity.
     let retained = SimpleViewModelStoreOwner()
 
-    public init(webSockets: any WebSocketDialer, rexClient: RexClient, rex: any RexRepository, servers: any ServersRepository, toaster: Toaster,
+    public init(webSockets: any WebSocketDialer, rexClient: RexClient, rex: any RexRepository, servers: any ServersRepository, toaster: Toaster, copier: Copier,
                 alertSystem: any AlertSystem, alerts: AlertWatcher,
                 serversPresenter: Instantiator<ServersPresenter>, sessionsPresenter: Instantiator<SessionsPresenter>, panePresenter: Instantiator<PanePresenter>,
-                newTerminalPresenter: Instantiator<NewTerminalPresenter>) {
+                newTerminalPresenter: Instantiator<NewTerminalPresenter>,
+                paneTextPresenter: Instantiator<PaneTextPresenter>) {
         self.webSockets = webSockets
         self.rexClient = rexClient
         self.rex = rex
         self.servers = servers
         self.toaster = toaster
+        self.copier = copier
         self.alertSystem = alertSystem
         self.alerts = alerts
         self.serversPresenter = serversPresenter
         self.sessionsPresenter = sessionsPresenter
         self.panePresenter = panePresenter
         self.newTerminalPresenter = newTerminalPresenter
+        self.paneTextPresenter = paneTextPresenter
         // The server of last time, at once: by the first frame it is already connecting.
         if servers.current == nil, let here = rexServerOfThisComputer() {
             servers.save(SavedServer(address: here, name: "This computer"))
@@ -78,6 +83,7 @@ public func App(_ component: AppComponent) {
         keys.register(Sessions.self)
         keys.register(Pane.self)
         keys.register(NewTerminal.self)
+        keys.register(PaneText.self)
         return keys
     }
     let first: AnyNavKey = component.servers.current == nil ? AnyNavKey(Servers()) : AnyNavKey(Sessions())
@@ -92,7 +98,9 @@ public func App(_ component: AppComponent) {
                 $0.entry(Sessions.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.list] }) { SessionsRoute(component.sessionsPresenter, navigator: navigator(backStack, for: $0, twoColumns)) }
                 $0.entry(Pane.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }) { PaneRoute(component.panePresenter, key: $0, navigator: navigator(backStack, for: $0, twoColumns)) }
                 $0.entry(NewTerminal.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }) { NewTerminalRoute(component.newTerminalPresenter, key: $0, navigator: navigator(backStack, for: $0, twoColumns)) }
+                $0.entry(PaneText.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }) { PaneTextRoute(component.paneTextPresenter, key: $0, navigator: navigator(backStack, for: $0, twoColumns)) }
             })
+            CopyHost(component.copier, component.toaster)
             ToastHost(component.toaster)
             AlertEffects(component, backStack)
         }
@@ -103,7 +111,7 @@ public func App(_ component: AppComponent) {
 /// system's permission.
 @Composable
 private func AlertEffects(_ component: AppComponent, _ backStack: NavBackStack) {
-    let open = backStack.keys.last?.as(Pane.self)?.terminalId
+    let open = openTerminalId(backStack.keys.last)
     LifecycleStartEffect(true) {
         component.alerts.start()
         // After the notification's "Disconnect" the app connects again once it is looked at.
@@ -143,5 +151,10 @@ func hasTwoColumns() -> Bool {
 
 /// Each route gets a navigator of its own; its presenter decides where to go. A terminal and the form for a new one are the details.
 private func navigator(_ backStack: NavBackStack, for screen: some NavKey, _ hasTwoColumns: Bool) -> BackStackNavigator {
-    BackStackNavigator(backStack, screen: AnyNavKey(screen), hasTwoColumns: hasTwoColumns) { $0.as(Pane.self) != nil || $0.as(NewTerminal.self) != nil }
+    BackStackNavigator(backStack, screen: AnyNavKey(screen), hasTwoColumns: hasTwoColumns,
+                       isDetail: { $0.as(Pane.self) != nil || $0.as(NewTerminal.self) != nil || $0.as(PaneText.self) != nil },
+                       isOnTop: { $0.as(PaneText.self) != nil })
 }
+
+/// The terminal a screen shows, as itself or as its text.
+func openTerminalId(_ key: AnyNavKey?) -> String? { key?.as(Pane.self)?.terminalId ?? key?.as(PaneText.self)?.terminalId }

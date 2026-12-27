@@ -36,7 +36,7 @@ func AppNavigation(_ backStack: NavBackStack, decorators: [any NavEntryDecorator
     #else
     if hasTwoColumns() {
         let lists = entries.filter { $0.paneRole != .detail }, details = entries.last { $0.paneRole == .detail }
-        CompositionLocalProvider(LocalOpenTerminalId.provides(details?.key.as(Pane.self)?.terminalId)) {
+        CompositionLocalProvider(LocalOpenTerminalId.provides(openTerminalId(details?.key))) {
             Columns(list: {
                         CompositionLocalProvider(LocalAppColumn.provides(.list)) { SystemStack(backStack, lists, keeping: details.map { [$0.key] } ?? []) }
                     },
@@ -77,7 +77,7 @@ private func MacColumns(_ backStack: NavBackStack, _ entries: [NavEntry], _ colu
         Row(Modifier.empty.fillMaxSize()) {
             if isShown, let list = lists.first {
                 Box(Modifier.empty.width(side).fillMaxHeight()) {
-                    CompositionLocalProvider(LocalAppColumn.provides(.list), LocalOpenTerminalId.provides(details?.key.as(Pane.self)?.terminalId),
+                    CompositionLocalProvider(LocalAppColumn.provides(.list), LocalOpenTerminalId.provides(openTerminalId(details?.key)),
                                              LocalHideList.provides(ShowList { columns.value = .detailOnly })) { Entry(list) }
                 }
             }
@@ -218,7 +218,7 @@ private func Columns(list: @escaping () -> Void, details: @escaping () -> Void) 
 #endif
 
 #if DEBUG
-/// For screenshots without touching: `REX_WINDOW=500x800` holds the Mac's window at that size, `REX_APPEARANCE=light` draws the Mac's window light or dark whatever the system has, and `REX_OPEN` is `servers`, `new`, `new:<session id>` or `pane:<terminal id>`, shown once at the start.
+/// For screenshots without touching: `REX_WINDOW=500x800` holds the Mac's window at that size, `REX_APPEARANCE=light` draws the Mac's window light or dark whatever the system has, and `REX_OPEN` is `servers`, `new`, `new:<session id>`, `pane:<terminal id>` or `text:<terminal id>`, shown once at the start.
 @Composable
 private func DebugStart(_ backStack: NavBackStack) {
     LaunchedEffect(true) { _ in
@@ -259,6 +259,7 @@ private func debugScreen(_ name: String) -> AnyNavKey? {
     case "servers": return AnyNavKey(Servers())
     case "new": return AnyNavKey(NewTerminal(sessionId: rest))
     case "pane": return rest.map { AnyNavKey(Pane(terminalId: $0)) }
+    case "text": return rest.map { AnyNavKey(PaneText(terminalId: $0)) }
     default: return nil
     }
 }

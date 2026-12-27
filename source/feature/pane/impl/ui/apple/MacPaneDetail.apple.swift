@@ -24,7 +24,8 @@ func MacPaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
         .pointerInput(true) { scope in try await scope.detectTapGestures(onPress: { _, _ in await MainActor.run { _ = focus.requestFocus() } }) }) {
         MacDetailTitle(state, wraps: wraps, send)
         TerminalView(state.screen, wraps: wraps, modifier: Modifier.empty.weight(1).fillMaxWidth(), textSize: MacPanel.textSize, lineHeight: MacPanel.lineHeight,
-                     insets: EdgeInsets(start: 11, top: 4, end: 8, bottom: 6), family: MacPanel.font, onHistoryScroll: historyScroll(state, send))
+                     insets: EdgeInsets(start: 11, top: 4, end: 8, bottom: 6), family: MacPanel.font, onHistoryScroll: historyScroll(state, send),
+                         onLongPress: { send(.selectTextClicked) })
         if let prompt = state.prompt { MacQuestion(prompt, state.terminal, send) }
         MacTray(state, send)
     }
@@ -48,7 +49,9 @@ private func MacDetailTitle(_ state: PaneState, wraps: Bool, _ send: EventSink<P
         }
         MacTextButton("Keys", isOn: state.tray == .keys) { send(.trayClicked(.keys)) }
         MacTextButton("Quick", isOn: state.tray == .quick) { send(.trayClicked(.quick)) }
-        Menu(items: [MenuItem("Wrap Lines", systemImage: wraps ? "checkmark" : nil) { send(.wrapToggled) },
+        Menu(items: [MenuItem("Select Text", systemImage: "selection.pin.in.out") { send(.selectTextClicked) },
+                     MenuItem("Copy Screen", systemImage: "doc.on.doc") { send(.copyScreenClicked) },
+                     MenuItem("Wrap Lines", systemImage: wraps ? "checkmark" : nil) { send(.wrapToggled) },
                      MenuItem("Close Terminal", systemImage: "trash", role: .destructive) { send(.closeClicked) }]) {
             Box(Modifier.empty.width(26).height(22), contentAlignment: .center) {
                 Icon(systemName: "ellipsis", contentDescription: "More", pointSize: 15, tint: MacPanel.secondary)
