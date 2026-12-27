@@ -75,3 +75,9 @@ public func textPresentation(_ text: String) -> String {
     }
     return String(result)
 }
+
+/// A line that is only a drawn rule. It is cut at the screen's edge rather than wrapped into several.
+public func isRule(_ line: String) -> Bool {
+    let drawn = line.unicodeScalars.filter { $0 != " " }
+    return drawn.count >= 8 && drawn.allSatisfy { (0x2500...0x257F).contains($0.value) || $0 == "-" || $0 == "=" || $0 == "_" }
+}

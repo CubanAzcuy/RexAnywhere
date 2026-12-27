@@ -12,7 +12,8 @@ func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
     let state = screen.state, send = screen.eventSink
     let colors = LocalColorScheme.current
     NavigationBarHidden(true)
-    Box(Modifier.empty.fillMaxSize().background(colors.groupedBackground)) {
+    Box(Modifier.empty.fillMaxSize()) {
+        PageGround(colors.groupedBackground)
         Column(Modifier.empty.fillMaxSize().statusBarsPadding()) {
             SessionsHeader(state.serverName.isEmpty ? "Rex" : state.serverName, send)
             SessionList(state, send)

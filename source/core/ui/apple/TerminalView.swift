@@ -25,10 +25,10 @@ public func TerminalView(_ screen: TerminalScreen, wraps: Bool, modifier: Modifi
     let wide = max(width.value, CGFloat(text.columns) * size * 0.62 * scale + 24)
     Box(modifier.background(Color(0xFF000000 | terminalScreenBackground)).onSizeChanged { width.value = $0.width }) {
         if wraps {
-            TerminalList(text.lines, list: list, size: size, wraps: true, modifier: Modifier.empty.fillMaxSize())
+            TerminalList(text.lines, rules: text.rules, list: list, size: size, wraps: true, modifier: Modifier.empty.fillMaxSize())
         } else {
             Box(Modifier.empty.fillMaxSize().horizontalScroll(rememberScrollState())) {
-                TerminalList(text.lines, list: list, size: size, wraps: false, modifier: Modifier.empty.width(wide).fillMaxHeight())
+                TerminalList(text.lines, rules: text.rules, list: list, size: size, wraps: false, modifier: Modifier.empty.width(wide).fillMaxHeight())
             }
         }
         if !follows.value, !atEnd {
@@ -42,11 +42,11 @@ public func TerminalView(_ screen: TerminalScreen, wraps: Bool, modifier: Modifi
 }
 
 @Composable
-private func TerminalList(_ lines: [AnnotatedString], list: LazyListState, size: CGFloat, wraps: Bool, modifier: Modifier) {
+private func TerminalList(_ lines: [AnnotatedString], rules: Set<Int>, list: LazyListState, size: CGFloat, wraps: Bool, modifier: Modifier) {
     LazyColumn(modifier, state: list, contentPadding: EdgeInsets(start: 10, top: 8, end: 10, bottom: 8)) { scope in
         scope.items(count: lines.count) { index in
             Text(lines[index], size: size, fontDesign: .monospaced, color: Color(0xFF000000 | terminalScreenForeground), lineHeight: .sp(size * 1.3),
-                 softWrap: wraps)
+                 softWrap: wraps && !rules.contains(index), maxLines: rules.contains(index) ? 1 : .max)
         }
     }
 }
@@ -60,11 +60,14 @@ private struct TerminalEnd: Hashable {
 /// The screen as styled lines, made once for each change.
 private struct TerminalLines {
     var lines: [AnnotatedString]
+    /// Which lines are drawn rules.
+    var rules: Set<Int>
     /// Signs in the longest line.
     var columns: Int
 
     init(_ screen: TerminalScreen) {
         lines = screen.lines.map { annotatedLine($0) }
+        rules = Set(screen.lines.indices.filter { isRule(screen.lines[$0].text) })
         columns = screen.lines.reduce(0) { max($0, $1.text.unicodeScalars.count) }
     }
 }

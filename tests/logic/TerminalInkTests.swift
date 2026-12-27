@@ -39,4 +39,11 @@ final class TerminalInkTests: XCTestCase {
         XCTAssertEqual(textPresentation("✳\u{FE0E}").unicodeScalars.count, 2)
         XCTAssertEqual(textPresentation("✅"), "✅")
     }
+
+    func testRulesAreTold() {
+        XCTAssertTrue(isRule("────────────────"))
+        XCTAssertTrue(isRule("  ╭──────────╮"))
+        XCTAssertFalse(isRule("── Title ──────────"))
+        XCTAssertFalse(isRule("--"))
+    }
 }

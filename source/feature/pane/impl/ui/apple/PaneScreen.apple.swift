@@ -17,12 +17,22 @@ func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
     DebugPaneStart(send)
     #endif
     DarkTheme {
-        Column(Modifier.empty.fillMaxSize().background(Color(0xFF000000 | terminalScreenBackground)).imePadding()) {
-            PaneTopBar(state, send)
-            TerminalView(state.screen, wraps: state.wraps, modifier: Modifier.empty.weight(1).fillMaxWidth())
-            if let prompt = state.prompt { QuestionCard(prompt, state.terminal, send) }
-            PaneBottomBar(state, send)
+        FillHiddenBar {
+            Box(Modifier.empty.fillMaxSize()) {
+                PageGround(Color(0xFF000000 | terminalScreenBackground))
+                PanePage(state, send)
+            }
         }
+    }
+}
+
+@Composable
+private func PanePage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
+    Column(Modifier.empty.fillMaxSize().imePadding()) {
+        PaneTopBar(state, send)
+        TerminalView(state.screen, wraps: state.wraps, modifier: Modifier.empty.weight(1).fillMaxWidth())
+        if let prompt = state.prompt { QuestionCard(prompt, state.terminal, send) }
+        PaneBottomBar(state, send)
     }
 }
 
