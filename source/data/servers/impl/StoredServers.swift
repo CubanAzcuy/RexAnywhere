@@ -10,6 +10,9 @@ public final class StoredServers: ServersRepository, Instantiable, @unchecked Se
     private struct Saved: Codable, Equatable {
         var servers: [SavedServer] = []
         var current: String?
+        // Optional, so that a file written before they were there is still read.
+        var notifies: Bool?
+        var asked: Bool?
     }
     private static let key = stringPreferencesKey("servers")
 
@@ -39,11 +42,18 @@ public final class StoredServers: ServersRepository, Instantiable, @unchecked Se
 
     public func setCurrent(_ address: String?) { write { $0.current = address } }
 
+    public var notifiesWhenWaiting: Bool { saved.value.notifies ?? true }
+    public func setNotifiesWhenWaiting(_ notifies: Bool) { write { $0.notifies = notifies } }
+    public var askedForNotifications: Bool { saved.value.asked ?? false }
+    public func setAskedForNotifications() { write { $0.asked = true } }
+    public var onChange: (() -> Void)?
+
     private func write(_ change: (inout Saved) -> Void) {
         var next = saved.value
         change(&next)
         guard next != saved.value else { return }
         saved.value = next
+        onChange?()
         guard let store, let data = try? JSONEncoder().encode(next) else { return }
         let text = String(decoding: data, as: UTF8.self)
         Task { _ = try? await store.edit { $0[Self.key] = text } }

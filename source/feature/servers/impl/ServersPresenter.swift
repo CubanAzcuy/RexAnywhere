@@ -36,9 +36,13 @@ public struct ServersPresenter: Presenter, Instantiable {
             case .removeClicked(let server):
                 if rex.link.address == server.address { rex.disconnect() }
                 servers.remove(server)
+            case .notifiesChanged(let notifies): servers.setNotifiesWhenWaiting(notifies)
             }
         }
-        return Screen(state.value.copy { $0.servers = servers.all }, eventSink)
+        return Screen(state.value.copy {
+            $0.servers = servers.all
+            $0.notifies = servers.notifiesWhenWaiting
+        }, eventSink)
     }
 
     private func open(_ address: String, _ navigator: any Navigator) {

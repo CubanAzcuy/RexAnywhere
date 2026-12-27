@@ -15,8 +15,9 @@ final class FakeRex: RexRepository {
     var sent: [String] = [], typed: [String] = [], pasted: [String] = [], inOrder: [String] = [], pressed: [String] = [], closed: [String] = [], started: [TerminalProgram] = []
     var failure: Error?
 
-    var link: RexLink { get { linkState.value } set { linkState.value = newValue } }
-    var snapshot: RexSnapshot { get { snapshotState.value } set { snapshotState.value = newValue } }
+    var onChange: (() -> Void)?
+    var link: RexLink { get { linkState.value } set { linkState.value = newValue; onChange?() } }
+    var snapshot: RexSnapshot { get { snapshotState.value } set { snapshotState.value = newValue; onChange?() } }
 
     func connect(to address: String) { link = .connected(address) }
     func disconnect() { link = .none }
@@ -77,6 +78,11 @@ final class FakeServers: ServersRepository {
     func save(_ server: SavedServer) { all = all.filter { $0.address != server.address } + [server] }
     func remove(_ server: SavedServer) { all.removeAll { $0.address == server.address } }
     func setCurrent(_ address: String?) { current = address }
+    var notifiesWhenWaiting = true { didSet { onChange?() } }
+    func setNotifiesWhenWaiting(_ notifies: Bool) { notifiesWhenWaiting = notifies }
+    var askedForNotifications = false
+    func setAskedForNotifications() { askedForNotifications = true }
+    var onChange: (() -> Void)?
 }
 
 let agent = RexTerminal(id: "b1", sessionId: "s1", windowId: "w1", title: "Fix the login", program: "claude", status: ProgramStatus(state: .blocked, waiting: .permission, app: "claude-code"))

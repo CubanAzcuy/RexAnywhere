@@ -35,6 +35,8 @@ public struct TerminalProgram: Hashable, Sendable, Codable {
 public protocol RexRepository: AnyObject {
     var link: RexLink { get }
     var snapshot: RexSnapshot { get }
+    /// Called after each change of `link` or `snapshot`, also with no screen to draw. For one listener.
+    var onChange: (() -> Void)? { get set }
 
     /// Connects, and connects again whenever the link is lost, until `disconnect` or another `connect`.
     func connect(to address: String)

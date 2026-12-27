@@ -14,7 +14,7 @@ public struct SavedServer: Hashable, Sendable, Codable, Identifiable {
     public var title: String { name.isEmpty ? address : name }
 }
 
-/// The servers this device knows, kept until the app is removed. Main thread only; `all` and `current` are state.
+/// The servers this device knows and what is set about them, kept until the app is removed. Main thread only; what can be read is state.
 public protocol ServersRepository: AnyObject {
     var all: [SavedServer] { get }
     /// The address the app is connected to, or was when it last ran.
@@ -23,4 +23,13 @@ public protocol ServersRepository: AnyObject {
     func save(_ server: SavedServer)
     func remove(_ server: SavedServer)
     func setCurrent(_ address: String?)
+
+    /// Whether to tell with a notification that a terminal waits. On until the person turns it off.
+    var notifiesWhenWaiting: Bool { get }
+    func setNotifiesWhenWaiting(_ notifies: Bool)
+    /// The system's question about notifications is put once.
+    var askedForNotifications: Bool { get }
+    func setAskedForNotifications()
+    /// Called after each change. For one listener.
+    var onChange: (() -> Void)? { get set }
 }

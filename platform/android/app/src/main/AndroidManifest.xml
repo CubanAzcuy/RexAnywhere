@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Granted without asking. Take it out if the app never goes online. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Notifications about terminals that wait, and the service that keeps the connection for them behind other apps. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <application android:name=".RexApplication" android:label="RexAnywhere" android:icon="@drawable/icon" android:theme="@style/App" android:enableOnBackInvokedCallback="true">
         <activity android:name="dev.swiftmultiplatform.ComposeActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize">
             <intent-filter>
@@ -8,5 +12,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- "specialUse": the other types are for other work, and dataSync is stopped after six hours a day. -->
+        <service android:name=".ConnectionService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the person's own terminal server connection open to tell them when a terminal waits for them." />
+        </service>
     </application>
 </manifest>

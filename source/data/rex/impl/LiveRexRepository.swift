@@ -30,12 +30,29 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         self.rexClient = rexClient
     }
 
-    public var link: RexLink { linkState.value }
-    public var snapshot: RexSnapshot { snapshotState.value }
+    public var onChange: (() -> Void)?
+
+    public private(set) var link: RexLink {
+        get { linkState.value }
+        set {
+            guard newValue != linkState.value else { return }
+            linkState.value = newValue
+            onChange?()
+        }
+    }
+
+    public private(set) var snapshot: RexSnapshot {
+        get { snapshotState.value }
+        set {
+            guard newValue != snapshotState.value else { return }
+            snapshotState.value = newValue
+            onChange?()
+        }
+    }
 
     public func connect(to address: String) {
         disconnect()
-        linkState.value = .connecting(address)
+        link = .connecting(address)
         work = Task { @MainActor [weak self] in await self?.stayConnected(to: address) }
     }
 
@@ -44,14 +61,14 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         work = nil
         control?.close()
         control = nil
-        linkState.value = .none
-        snapshotState.value = RexSnapshot()
+        link = .none
+        snapshot = RexSnapshot()
     }
 
     @MainActor
     private func stayConnected(to address: String) async {
         guard let endpoint = RexEndpoint(address) else {
-            linkState.value = .failed(address, reason: "That is not an address.")
+            link = .failed(address, reason: "That is not an address.")
             return
         }
         self.endpoint = endpoint
@@ -64,16 +81,16 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
                 token = control.welcome.reconnectToken
                 try await readEverything(control)
                 guard !Task.isCancelled else { return }
-                linkState.value = .connected(address)
+                link = .connected(address)
                 for await event in control.events {
                     guard !Task.isCancelled else { return }
                     await handle(event, control)
                 }
                 guard !Task.isCancelled else { return }
-                linkState.value = .connecting(address)
+                link = .connecting(address)
             } catch {
                 guard !Task.isCancelled else { return }
-                linkState.value = .failed(address, reason: describe(error))
+                link = .failed(address, reason: describe(error))
             }
             control?.close()
             control = nil
@@ -85,16 +102,17 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
     private func readEverything(_ control: RexControl) async throws {
         // Events start with this call, so nothing that happens from here on is missed; a change seen twice does no harm.
         let listed = try await control.call("session.attach_all", ["event_scope": "all"])
-        snapshotState.value = snapshotState.value.listing(listed["sessions"])
-        for session in snapshotState.value.sessions { await readView(of: session.id, control) }
+        snapshot = snapshot.listing(listed["sessions"])
+        // All of each again: what a program said while the link was down is not repeated.
+        for session in snapshot.sessions { await readView(of: session.id, control, again: true) }
     }
 
     @MainActor
-    private func readView(of sessionId: String, _ control: RexControl) async {
+    private func readView(of sessionId: String, _ control: RexControl, again: Bool = false) async {
         guard let view = try? await control.call("session.view", ["session_id": .string(sessionId)]) else { return }
-        let known = Set(snapshotState.value.terminals.map(\.id))
-        snapshotState.value = snapshotState.value.viewing(view)
-        for terminal in snapshotState.value.sessions.first(where: { $0.id == sessionId })?.terminals ?? [] where !known.contains(terminal.id) || terminal.program.isEmpty {
+        let known = Set(snapshot.terminals.map(\.id))
+        snapshot = snapshot.viewing(view)
+        for terminal in snapshot.sessions.first(where: { $0.id == sessionId })?.terminals ?? [] where again || !known.contains(terminal.id) || terminal.program.isEmpty {
             await readDetails(of: terminal, control)
         }
     }
@@ -106,7 +124,7 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         async let title = parts.contains("title") ? try? control.callBlock(prefix + "title", session: terminal.sessionId, block: terminal.id) : nil
         async let process = parts.contains("process") ? try? control.callBlock(prefix + "process", session: terminal.sessionId, block: terminal.id) : nil
         let (newStatus, newTitle, newProcess) = await (status, title, process)
-        snapshotState.value = snapshotState.value.updating(terminal: terminal.id) {
+        snapshot = snapshot.updating(terminal: terminal.id) {
             if let newStatus { $0.status = ProgramStatus(records: newStatus["records"]) }
             if let newTitle { $0.title = newTitle["title"].string ?? "" }
             if let front = newProcess?["foreground"] ?? newProcess?["child"], !front.isNull {
@@ -120,17 +138,17 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
     private func handle(_ event: RexEvent, _ control: RexControl) async {
         switch event.type {
         case "session_created": 
-            snapshotState.value = snapshotState.value.adding(session: event.payload["session"])
+            snapshot = snapshot.adding(session: event.payload["session"])
             if let id = event.payload["session"]["session_id"].string { await readView(of: id, control) }
         case "session_destroyed":
-            if let id = event.payload["session_id"].string { snapshotState.value = snapshotState.value.removing(session: id) }
+            if let id = event.payload["session_id"].string { snapshot = snapshot.removing(session: id) }
         case "session_label_changed":
-            if let id = event.sessionId { snapshotState.value = snapshotState.value.relabeling(session: id, event.payload["label"].string ?? "") }
+            if let id = event.sessionId { snapshot = snapshot.relabeling(session: id, event.payload["label"].string ?? "") }
         case "session_view_changed":
-            guard let id = event.sessionId, let session = snapshotState.value.sessions.first(where: { $0.id == id }) else { return }
+            guard let id = event.sessionId, let session = snapshot.sessions.first(where: { $0.id == id }) else { return }
             if (event.payload["revision"].int ?? .max) > session.revision { await readView(of: id, control) }
         case "block_event":
-            guard let id = event.payload["block_id"].string, let terminal = snapshotState.value.terminal(id) else { return }
+            guard let id = event.payload["block_id"].string, let terminal = snapshot.terminal(id) else { return }
             switch event.payload["name"].string {
             case "program_status_changed", "program_status_removed": await readDetails(of: terminal, control, only: ["status"])
             case "title_changed": await readDetails(of: terminal, control, only: ["title"])

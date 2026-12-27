@@ -55,7 +55,7 @@ let zlib: [Target.Dependency] = folders == "linux" ? ["CZlib"] : []
 let webSocketLibraries: [LinkerSetting] = [.linkedLibrary("z")] + (folders == "android" ? [.linkedLibrary("log")] : [])
 
 let features = ["Servers", "Sessions", "Pane", "NewTerminal"]
-let everything: [Target.Dependency] = ["CoreNavigation", "CorePresenter", "CoreWebSocket", "CoreRex", "CorePrompts", "DataRexApi", "DataRexImpl", "DataServersApi", "DataServersImpl"]
+let everything: [Target.Dependency] = ["CoreNavigation", "CorePresenter", "CoreWebSocket", "CoreRex", "CorePrompts", "DataRexApi", "DataRexImpl", "DataServersApi", "DataServersImpl", "DataAlerts"]
     + features.flatMap { [.init(stringLiteral: "Feature\($0)Api"), .init(stringLiteral: "Feature\($0)Impl")] }
 
 let package = Package(
@@ -79,12 +79,14 @@ let package = Package(
         module("DataRexImpl", "source/data/rex/impl", ["DataRexApi", "CoreRex", "CoreWebSocket", runtime, safeDI]),
         module("DataServersApi", "source/data/servers/api", di: false),
         module("DataServersImpl", "source/data/servers/impl", ["DataServersApi", storage, runtime, safeDI]),
+        // Which terminals to tell the person about; the platform's part of it is in source/app.
+        module("DataAlerts", "source/data/alerts", ["DataRexApi", "DataServersApi", "CoreUI", runtime, safeDI]),
     ] + feature("Servers", "source/feature/servers", impl: ["FeatureSessionsApi"])
       + feature("Sessions", "source/feature/sessions", impl: ["FeaturePaneApi", "FeatureNewTerminalApi", "FeatureServersApi"])
       + feature("Pane", "source/feature/pane", api: ["DataRexApi"], impl: ["CorePrompts"] + (isTestingLogic ? [] : [platformBridge]))
       + feature("NewTerminal", "source/feature/newterminal", impl: ["FeaturePaneApi"]) + [
         // swift-multiplatform module: new ones come above this line
-        module("SharedApp", "source/app", everything + ["CoreUI", ui, runtime, safeDI, navigation, navigationUI]),
+        module("SharedApp", "source/app", everything + ["CoreUI", ui, runtime, safeDI, navigation, navigationUI, platformBridge]),
         .testTarget(name: "LogicTests", dependencies: everything + ["CoreUI", storage, runtime, headless, navigation], path: "tests/logic"),
     ],
     swiftLanguageModes: [.v5]

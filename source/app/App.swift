@@ -3,6 +3,7 @@ import CorePresenter
 import CoreRex
 import CoreUI
 import CoreWebSocket
+import DataAlerts
 import DataRexApi
 import DataRexImpl
 import DataServersApi
@@ -19,6 +20,7 @@ import SafeDI
 import SwiftMultiplatform
 import SwiftMultiplatformNavigation
 import SwiftMultiplatformNavigationUI
+import SwiftMultiplatformPlatformBridge
 import SwiftMultiplatformRuntime
 
 /// The root of the app's dependencies: what is here, everything below can receive. SafeDI writes `init()`, which makes them all, and the build
@@ -30,6 +32,8 @@ public final class AppComponent: Instantiable {
     @Instantiated let rex: any RexRepository
     @Instantiated let servers: any ServersRepository
     @Instantiated let toaster: Toaster
+    @Instantiated let alertSystem: any AlertSystem
+    @Instantiated let alerts: AlertWatcher
 
     // Each screen gets a new one when it opens.
     @Instantiated let serversPresenter: Instantiator<ServersPresenter>
@@ -41,6 +45,7 @@ public final class AppComponent: Instantiable {
     let retained = SimpleViewModelStoreOwner()
 
     public init(webSockets: any WebSocketDialer, rexClient: RexClient, rex: any RexRepository, servers: any ServersRepository, toaster: Toaster,
+                alertSystem: any AlertSystem, alerts: AlertWatcher,
                 serversPresenter: Instantiator<ServersPresenter>, sessionsPresenter: Instantiator<SessionsPresenter>, panePresenter: Instantiator<PanePresenter>,
                 newTerminalPresenter: Instantiator<NewTerminalPresenter>) {
         self.webSockets = webSockets
@@ -48,6 +53,8 @@ public final class AppComponent: Instantiable {
         self.rex = rex
         self.servers = servers
         self.toaster = toaster
+        self.alertSystem = alertSystem
+        self.alerts = alerts
         self.serversPresenter = serversPresenter
         self.sessionsPresenter = sessionsPresenter
         self.panePresenter = panePresenter
@@ -87,6 +94,41 @@ public func App(_ component: AppComponent) {
                 $0.entry(NewTerminal.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }) { NewTerminalRoute(component.newTerminalPresenter, key: $0, navigator: navigator(backStack, for: $0, twoColumns)) }
             })
             ToastHost(component.toaster)
+            AlertEffects(component, backStack)
+        }
+    }
+}
+
+/// What the notifications need from the screens: whether the app is in front and with which terminal, where a tapped one leads, and the
+/// system's permission.
+@Composable
+private func AlertEffects(_ component: AppComponent, _ backStack: NavBackStack) {
+    let open = backStack.keys.last?.as(Pane.self)?.terminalId
+    LifecycleStartEffect(true) {
+        component.alerts.start()
+        // After the notification's "Disconnect" the app connects again once it is looked at.
+        if component.rex.link == .none, let address = component.servers.current { component.rex.connect(to: address) }
+        component.alerts.retryConnection()
+        return {}
+    }
+    LifecycleStartEffect(open ?? "") {
+        component.alerts.showing(open)
+        return { component.alerts.showing(nil) }
+    }
+    if let id = component.alerts.requested.value {
+        LaunchedEffect(id) { _ in
+            backStack.setKeys([AnyNavKey(Sessions()), AnyNavKey(Pane(terminalId: id))])
+            component.alerts.requested.value = nil
+        }
+    }
+    let permission = rememberPermissionState(.notifications) { _ in component.alerts.retryConnection() }
+    var isConnected = false
+    if case .connected = component.rex.link { isConnected = true }
+    // Asked the first time a server has answered. A no is not asked about again.
+    if isConnected && permission.status == .denied && component.servers.notifiesWhenWaiting && !component.servers.askedForNotifications {
+        LaunchedEffect(true) { _ in
+            component.servers.setAskedForNotifications()
+            permission.launchPermissionRequest()
         }
     }
 }

@@ -8,11 +8,14 @@ public struct ServersState: UiState, Codable {
     public var servers: [SavedServer] = []
     /// Why the typed address can't be used; empty when it can.
     public var problem = ""
+    /// The setting "Notify when a terminal waits".
+    public var notifies = true
 
-    public init(address: String = "", servers: [SavedServer] = [], problem: String = "") {
+    public init(address: String = "", servers: [SavedServer] = [], problem: String = "", notifies: Bool = true) {
         self.address = address
         self.servers = servers
         self.problem = problem
+        self.notifies = notifies
     }
 }
 
@@ -21,4 +24,5 @@ public enum ServersEvent: UiEvent {
     case connectClicked
     case serverClicked(SavedServer)
     case removeClicked(SavedServer)
+    case notifiesChanged(Bool)
 }

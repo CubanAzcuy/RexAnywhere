@@ -29,6 +29,7 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
                 Text(state.problem, modifier: Modifier.empty.padding(horizontal: 4), size: 14, color: colors.error, lineHeight: .sp(20))
             }
             WideButton("Connect", enabled: !address.text.isEmpty, onClick: connect)
+            GroupCard(Modifier.empty.padding(top: 8)) { NotifyRow(state.notifies, send) }
             if !state.servers.isEmpty {
                 Column(Modifier.empty.fillMaxWidth().padding(top: 8), verticalArrangement: .spacedBy(8)) {
                     SectionHeading("Saved servers", Modifier.empty.padding(start: 16))
@@ -44,6 +45,19 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private func NotifyRow(_ isOn: Bool, _ send: EventSink<ServersEvent>) {
+    let colors = MaterialThemeValues.colorScheme
+    Row(Modifier.empty.fillMaxWidth().clickable { send(.notifiesChanged(!isOn)) }.heightIn(min: 64).padding(start: 16, top: 10, end: 16, bottom: 10),
+        horizontalArrangement: .spacedBy(12), verticalAlignment: .center) {
+        Column(Modifier.empty.weight(1)) {
+            Text("Notify when a terminal waits", size: 16)
+            Text("Stays connected in the background", size: 13, color: colors.onSurfaceVariant)
+        }
+        Switch(checked: isOn, onCheckedChange: { send(.notifiesChanged($0)) })
     }
 }
 

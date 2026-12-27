@@ -14,6 +14,8 @@ class RexApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         PlatformBridge.add(DocumentsPlugin())
+        PlatformBridge.add(AlertsPlugin())
+        Alerts.watch(this)
     }
 }
 
