@@ -40,8 +40,8 @@ public protocol RexRepository: AnyObject {
     func connect(to address: String)
     func disconnect()
 
-    /// The end of what the terminal shows, as plain text.
-    func screen(of terminal: RexTerminal) async throws -> String
+    /// The end of what the terminal shows, with its styles: at most the last 1500 lines.
+    func screen(of terminal: RexTerminal) async throws -> TerminalScreen
     /// Types `text` as a paste, so a line break in it doesn't send it, and then presses Enter.
     func send(_ text: String, to terminal: RexTerminal) async throws
     func press(_ key: TerminalKey, in terminal: RexTerminal) async throws

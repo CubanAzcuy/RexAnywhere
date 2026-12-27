@@ -60,6 +60,13 @@ final class RexProtocolTests: XCTestCase {
         var snapshot = RexSnapshot().listing(try await control.call("session.attach_all", ["event_scope": "session"])["sessions"])
         for session in snapshot.sessions { snapshot = snapshot.viewing(try await control.call("session.view", ["session_id": .string(session.id)])) }
         print("live:", snapshot.sessions.map { "\($0.label): \($0.windows.map { "\($0.label)[\($0.terminals.count)]" })" })
+        // Every screen as the app reads it: styled text with no escape left in it.
+        for terminal in snapshot.terminals.prefix(4) {
+            let read = try await control.callBlock("com.superlogical.terminal.format", session: terminal.sessionId, block: terminal.id, ["format": "vt", "trim": true, "max_bytes": 98304])
+            let screen = TerminalScreen(vt: read["content"].string ?? "")
+            XCTAssertFalse(screen.text.unicodeScalars.contains { $0 == "\u{1B}" || $0 == "\r" })
+            print("live screen:", screen.lines.count, "lines,", screen.lines.reduce(0) { $0 + $1.runs.count }, "runs")
+        }
         do {
             try await control.call("no.such.method")
             XCTFail("a method that doesn't exist was answered")

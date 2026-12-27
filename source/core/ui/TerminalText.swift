@@ -1,25 +1,22 @@
 import DataRexApi
 
-/// One line about a terminal: what it waits for or says, else its program and directory.
+/// The second line of a terminal's row: what its program says, else what it is doing. Empty for a program that reports nothing.
 public func terminalDetail(_ terminal: RexTerminal) -> String {
-    let place = [terminal.program, terminal.directory].filter { !$0.isEmpty }.joined(separator: " · ")
-    guard let status = terminal.status else { return place }
-    let app = status.app.isEmpty ? terminal.program : status.app
-    let doing: String
+    guard let status = terminal.status else { return "" }
+    if !status.message.isEmpty { return status.message.split(whereSeparator: \.isNewline).joined(separator: " ") }
     switch status.state {
     case .blocked:
         switch status.waiting {
-        case .permission: doing = "asks for permission"
-        case .question: doing = "asks a question"
-        case .auth: doing = "asks you to sign in"
-        case nil: doing = "waits for you"
+        case .permission: return "Asks for permission"
+        case .question: return "Asks a question"
+        case .auth: return "Asks you to sign in"
+        case nil: return "Waits for you"
         }
-    case .working: doing = status.progress.map { "working, \($0)%" } ?? "working"
-    case .done: doing = "done"
-    case .error: doing = "stopped with an error"
-    case .idle: doing = "idle"
+    case .working: return status.progress.map { "Working \($0)%" } ?? "Working"
+    case .done: return "Done"
+    case .error: return "Stopped with an error"
+    case .idle: return ""
     }
-    return ([app, doing].filter { !$0.isEmpty }.joined(separator: " ") + (status.message.isEmpty ? "" : ": \(status.message)"))
 }
 
 /// What the link to the server is, in a few words; empty while all is well.

@@ -20,7 +20,7 @@ final class FakeRex: RexRepository {
 
     func connect(to address: String) { link = .connected(address) }
     func disconnect() { link = .none }
-    func screen(of terminal: RexTerminal) async throws -> String { screens[terminal.id] ?? "" }
+    func screen(of terminal: RexTerminal) async throws -> TerminalScreen { TerminalScreen(plain: screens[terminal.id] ?? "") }
     func send(_ text: String, to terminal: RexTerminal) async throws {
         if let failure { throw failure }
         sent.append(text)

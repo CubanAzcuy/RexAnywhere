@@ -65,7 +65,9 @@ let package = Package(
         module("CoreWebSocket", "source/core/websocket", di: false),
         module("CoreRex", "source/core/rex", ["CoreWebSocket"], di: false),
         module("CorePrompts", "source/core/prompts", di: false),
-        module("CoreUI", "source/core/ui", ["CorePresenter", "DataRexApi", ui, runtime]),
+        // For the tests of the logic only the plain files of its folder, without the screens' library.
+        isTestingLogic ? .target(name: "CoreUI", dependencies: ["DataRexApi"], path: "source/core/ui", exclude: ["android", "apple", "linux"])
+                       : module("CoreUI", "source/core/ui", ["CorePresenter", "DataRexApi", ui, runtime]),
         module("DataRexApi", "source/data/rex/api", ["CoreRex"], di: false),
         module("DataRexImpl", "source/data/rex/impl", ["DataRexApi", "CoreRex", "CoreWebSocket", runtime, safeDI]),
         module("DataServersApi", "source/data/servers/api", di: false),
@@ -76,7 +78,7 @@ let package = Package(
       + feature("NewTerminal", "source/feature/newterminal", impl: ["FeaturePaneApi"]) + [
         // swift-multiplatform module: new ones come above this line
         module("SharedApp", "source/app", everything + ["CoreUI", ui, runtime, safeDI, navigation, navigationUI]),
-        .testTarget(name: "LogicTests", dependencies: everything + [storage, runtime, headless, navigation], path: "tests/logic"),
+        .testTarget(name: "LogicTests", dependencies: everything + ["CoreUI", storage, runtime, headless, navigation], path: "tests/logic"),
     ],
     swiftLanguageModes: [.v5]
 )
@@ -85,7 +87,7 @@ let package = Package(
 switch platform {
 case "none":
     package.products = []
-    package.targets.removeAll { ["CoreUI", "SharedApp"].contains($0.name) }
+    package.targets.removeAll { $0.name == "SharedApp" }
 case "android":
     package.products = [.library(name: "RexAnywhere", type: .dynamic, targets: ["AndroidApp"])]
     package.targets.append(.target(name: "AndroidApp", dependencies: ["SharedApp", ui], path: "platform/android/swift"))

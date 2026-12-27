@@ -12,10 +12,12 @@ import SwiftMultiplatformRuntime
 @Instantiable
 public struct SessionsPresenter: Presenter, Instantiable {
     @Received private let rex: any RexRepository
+    @Received private let servers: any ServersRepository
     @Received private let toaster: Toaster
 
-    public init(rex: any RexRepository, toaster: Toaster) {
+    public init(rex: any RexRepository, servers: any ServersRepository, toaster: Toaster) {
         self.rex = rex
+        self.servers = servers
         self.toaster = toaster
     }
 
@@ -30,8 +32,9 @@ public struct SessionsPresenter: Presenter, Instantiable {
             case .serversClicked: navigator.push(Servers())
             }
         }
-        let snapshot = rex.snapshot
-        return Screen(SessionsState(link: rex.link, sessions: snapshot.sessions, needingYou: snapshot.needingYou), eventSink)
+        let snapshot = rex.snapshot, address = servers.current
+        let serverName = servers.all.first { $0.address == address }?.title ?? address ?? ""
+        return Screen(SessionsState(link: rex.link, sessions: snapshot.sessions, needingYou: snapshot.needingYou, serverName: serverName), eventSink)
     }
 
     /// The repository's connection outlives the screen, so this needs no effect of the screen's.

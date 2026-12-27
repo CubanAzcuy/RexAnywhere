@@ -15,7 +15,7 @@ func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
         Menu(items: [MenuItem("Close Terminal", systemImage: "xmark.circle", role: .destructive) { send(.closeClicked) }]) { Icon(systemName: "ellipsis.circle", contentDescription: "More") }
     }
     Column(Modifier.empty.fillMaxSize().imePadding()) {
-        TerminalText(state.text, Modifier.empty.weight(1).fillMaxWidth())
+        TerminalText(state.screen.text, Modifier.empty.weight(1).fillMaxWidth())
         Divider()
         if let prompt = state.prompt { PromptButtons(prompt, send) }
         KeysRow(state, send)
@@ -52,7 +52,7 @@ func PromptButtons(_ prompt: Prompt, _ send: EventSink<PaneEvent>) {
 @Composable
 func KeysRow(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     Row(Modifier.empty.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal: 12, vertical: 6), horizontalArrangement: .spacedBy(6), verticalAlignment: .center) {
-        for reply in state.quickReplies {
+        for reply in state.quickGroups.flatMap(\.replies) {
             key(reply) { Button(reply, style: .bordered, controlSize: .small) { send(.quickReplyClicked(reply)) } }
         }
         for terminalKey in state.keys {

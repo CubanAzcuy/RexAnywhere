@@ -12,7 +12,7 @@ func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
     let state = screen.state, send = screen.eventSink
     Scaffold(topBar: { AppTopBar(state.terminal?.name ?? "Terminal", onBack: { send(.backClicked) }, actions: { TextButton(onClick: { send(.closeClicked) }) { Text("Close") } }) }) { bars in
         Column(Modifier.empty.fillMaxSize().padding(bars).imePadding()) {
-            TerminalText(state.text, Modifier.empty.weight(1).fillMaxWidth())
+            TerminalText(state.screen.text, Modifier.empty.weight(1).fillMaxWidth())
             if let prompt = state.prompt { PromptButtons(prompt, send) }
             KeysRow(state, send)
             ReplyRow(state, send)
@@ -53,7 +53,7 @@ func PromptButtons(_ prompt: Prompt, _ send: EventSink<PaneEvent>) {
 @Composable
 func KeysRow(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     Row(Modifier.empty.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal: 8), horizontalArrangement: .spacedBy(6), verticalAlignment: .center) {
-        for reply in state.quickReplies {
+        for reply in state.quickGroups.flatMap(\.replies) {
             key(reply) { AssistChip(onClick: { send(.quickReplyClicked(reply)) }, label: { Text(reply) }) }
         }
         for terminalKey in state.keys {

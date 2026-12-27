@@ -33,7 +33,7 @@ final class PresenterTests: XCTestCase {
 
     func testSessions_showWhatNeedsYou_andOpenIt() async throws {
         rex.snapshot = work
-        let screen = PresenterTester { [rex, toaster] in SessionsPresenter(rex: rex, toaster: toaster) }
+        let screen = PresenterTester { [rex, servers, toaster] in SessionsPresenter(rex: rex, servers: servers, toaster: toaster) }
         XCTAssertEqual(screen.current.needingYou, [agent])
         XCTAssertEqual(screen.current.sessions.first?.label, "work")
         screen.send(.needsYouClicked)
@@ -81,6 +81,46 @@ final class PresenterTests: XCTestCase {
         let after = try await screen.state { !$0.isSending }
         XCTAssertEqual(after.draft, "hello")
         XCTAssertEqual(rex.sent, [])
+    }
+
+    func testSessions_nameTheServer() async throws {
+        servers.current = "http://mac-mini:7777"
+        let unsaved = PresenterTester { [rex, servers, toaster] in SessionsPresenter(rex: rex, servers: servers, toaster: toaster) }
+        XCTAssertEqual(unsaved.current.serverName, "http://mac-mini:7777")
+        unsaved.stop()
+        servers.save(SavedServer(address: "http://mac-mini:7777", name: "Mac mini"))
+        let saved = PresenterTester { [rex, servers, toaster] in SessionsPresenter(rex: rex, servers: servers, toaster: toaster) }
+        XCTAssertEqual(saved.current.serverName, "Mac mini")
+        servers.current = nil
+        let none = PresenterTester { [rex, servers, toaster] in SessionsPresenter(rex: rex, servers: servers, toaster: toaster) }
+        XCTAssertEqual(none.current.serverName, "")
+    }
+
+    func testPane_traysWrapAndSession() async throws {
+        rex.snapshot = work
+        rex.link = .connected("x")
+        rex.screens["b2"] = "$ ls\nREADME.md"
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster) }
+        let first = try await screen.state { !$0.screen.isEmpty }
+        XCTAssertEqual(first.screen, TerminalScreen(plain: "$ ls\nREADME.md"))
+        XCTAssertEqual(first.sessionLabel, "work")
+        XCTAssertTrue(first.wraps)
+        XCTAssertEqual(first.tray, PaneTray.none)
+        XCTAssertEqual(first.quickGroups.map(\.title), ["Confirm", "Common"])
+        screen.send(.wrapToggled)
+        try await screen.state { !$0.wraps }
+        screen.send(.trayClicked(.keys))
+        try await screen.state { $0.tray == .keys }
+        screen.send(.trayClicked(.quick))
+        try await screen.state { $0.tray == .quick }
+        screen.send(.trayClicked(.quick))
+        try await screen.state { $0.tray == PaneTray.none }
+        screen.send(.trayClicked(.quick))
+        try await screen.state { $0.tray == .quick }
+        screen.send(.quickReplyClicked("continue"))
+        try await screen.state { $0.tray == PaneTray.none && !$0.isSending }
+        try await screen.settle()
+        XCTAssertEqual(rex.sent, ["continue"])
     }
 
     func testNewTerminal_startsTheProgram_andOpensItsTerminal() async throws {

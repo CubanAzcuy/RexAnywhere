@@ -6,11 +6,14 @@ public struct SessionsState: UiState {
     public var sessions: [RexSession] = []
     /// The terminals that wait for a person, first to last as the server lists them.
     public var needingYou: [RexTerminal] = []
+    /// What the person calls the server, else its address; empty without one.
+    public var serverName = ""
 
-    public init(link: RexLink = .none, sessions: [RexSession] = [], needingYou: [RexTerminal] = []) {
+    public init(link: RexLink = .none, sessions: [RexSession] = [], needingYou: [RexTerminal] = [], serverName: String = "") {
         self.link = link
         self.sessions = sessions
         self.needingYou = needingYou
+        self.serverName = serverName
     }
 }
 

@@ -13,8 +13,9 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
     private let snapshotState = mutableStateOf(RexSnapshot())
     private var control: RexControl?
     private var work: Task<Void, Never>?
-    /// How much of a screen is read: enough for a few pages on a phone.
-    private let tailBytes = 48 * 1024
+    /// How much of a long screen is read, escape sequences included, and how much of that is kept.
+    private let tailBytes = 96 * 1024
+    private let maxLines = 1500
 
     public init(webSockets: any WebSocketDialer, rexClient: RexClient) {
         self.webSockets = webSockets
@@ -138,15 +139,17 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         return control
     }
 
-    public func screen(of terminal: RexTerminal) async throws -> String {
+    public func screen(of terminal: RexTerminal) async throws -> TerminalScreen {
         let control = try connection(), prefix = "com.superlogical.terminal."
-        let first = try await control.callBlock(prefix + "format", session: terminal.sessionId, block: terminal.id, ["format": "text", "trim": true, "max_bytes": .number(Double(tailBytes))])
-        guard let id = first["id"].int, let total = first["total"].int, total > tailBytes else { return first["content"].string ?? "" }
-        // Longer than one answer: the end of it, from the first whole line.
+        let first = try await control.callBlock(prefix + "format", session: terminal.sessionId, block: terminal.id, ["format": "vt", "trim": true, "max_bytes": .number(Double(tailBytes))])
+        // With an id there is more than this answer holds. `max_bytes` counts the text as JSON, so that can be so below `tailBytes` too.
+        guard let id = first["id"].int, let total = first["total"].int else { return TerminalScreen(vt: first["content"].string ?? "").last(maxLines) }
+        let offset = max(0, total - tailBytes)
+        // An escape is six bytes in JSON, so this holds the whole tail whatever is in it.
         let tail = try await control.callBlock(prefix + "blob_read", session: terminal.sessionId, block: terminal.id,
-                                               ["id": .number(Double(id)), "offset": .number(Double(total - tailBytes)), "max_bytes": .number(Double(tailBytes * 2))])
+                                               ["id": .number(Double(id)), "offset": .number(Double(offset)), "max_bytes": .number(Double(tailBytes * 6))])
         let text = tail["data"].string ?? ""
-        return text.firstIndex(of: "\n").map { String(text[text.index(after: $0)...]) } ?? text
+        return TerminalScreen(vt: offset > 0 ? fromFirstWholeLine(text) : text).last(maxLines)
     }
 
     public func send(_ text: String, to terminal: RexTerminal) async throws {
@@ -203,4 +206,11 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
 func shortened(_ directory: String, home: String) -> String {
     guard !home.isEmpty, directory == home || directory.hasPrefix(home + "/") else { return directory }
     return "~" + directory.dropFirst(home.count)
+}
+
+/// A tail starts anywhere, also inside an escape sequence: from its first whole line, or else from its first sequence.
+func fromFirstWholeLine(_ tail: String) -> String {
+    let scalars = tail.unicodeScalars
+    if let end = scalars.firstIndex(of: "\n") { return String(scalars[scalars.index(after: end)...]) }
+    return scalars.firstIndex(of: "\u{1B}").map { String(scalars[$0...]) } ?? tail
 }
