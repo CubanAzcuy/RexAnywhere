@@ -16,19 +16,27 @@ func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
     #if DEBUG
     DebugPaneStart(send)
     #endif
-    DarkTheme {
-        FillHiddenBar {
-            Box(Modifier.empty.fillMaxSize()) {
-                PageGround(Color(0xFF000000 | terminalScreenBackground))
-                PanePage(state, send)
-            }
-        }
-    }
+    DarkTheme { PanePage(state, send) }
 }
 
 @Composable
 private func PanePage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
-    if LocalAppColumn.current == .detail { PaneDetail(state, send) } else { PanePhonePage(state, send) }
+    #if targetEnvironment(macCatalyst)
+    // The Mac's panel has no bar of the system's above it to take back.
+    if LocalAppColumn.current == .detail { MacPaneDetail(state, send) } else { PaneFullPage(state, send) }
+    #else
+    PaneFullPage(state, send)
+    #endif
+}
+
+@Composable
+private func PaneFullPage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
+    FillHiddenBar {
+        Box(Modifier.empty.fillMaxSize()) {
+            PageGround(terminalGround(state.screen))
+            if LocalAppColumn.current == .detail { PaneDetail(state, send) } else { PanePhonePage(state, send) }
+        }
+    }
 }
 
 @Composable
@@ -65,7 +73,7 @@ private func PaneTopBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     Row(Modifier.empty.fillMaxWidth().statusBarsPadding().padding(horizontal: 12, vertical: 6), horizontalArrangement: .spacedBy(10), verticalAlignment: .center) {
         RoundButton("chevron.left", label: "Back", background: button, tint: .white, pointSize: 19) { send(.backClicked) }
         if let terminal = state.terminal {
-            ProgramBadge(terminal, size: 30, ring: Color(0xFF000000 | terminalScreenBackground))
+            ProgramBadge(terminal, size: 30, ring: terminalGround(state.screen))
             Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(1)) {
                 TerminalTitleText(terminal, titleSize: 16, placeSize: 14)
                 if !state.sessionLabel.isEmpty {

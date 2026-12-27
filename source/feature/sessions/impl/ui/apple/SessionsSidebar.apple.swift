@@ -5,14 +5,12 @@ import Foundation
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// The narrow list beside the open terminal (Mac, iPad): small headings, a line for each terminal, the open one marked, and a bar below.
+/// The narrow list beside the open terminal (iPad; the Mac has `MacSidebar`): small headings, a line for each terminal, the open one marked, and a bar below.
 @Composable
 func SessionsSidebar(_ screen: Screen<SessionsState, SessionsEvent>) {
     let state = screen.state, send = screen.eventSink
     #if targetEnvironment(macCatalyst)
-    // The system's bar stays, empty: it keeps the list below the window's buttons and has the button that hides it.
-    NavigationTitle("", displayMode: .inline)
-    SidebarColumn(state, send)
+    MacSidebar(state, send)
     #else
     let colors = LocalColorScheme.current
     NavigationBarHidden(true)
@@ -23,11 +21,7 @@ func SessionsSidebar(_ screen: Screen<SessionsState, SessionsEvent>) {
     #endif
 }
 
-#if targetEnvironment(macCatalyst)
-private let rowHeight: CGFloat = 32
-#else
 private let rowHeight: CGFloat = 44
-#endif
 
 @Composable
 private func SidebarColumn(_ state: SessionsState, _ send: EventSink<SessionsEvent>) {
@@ -114,7 +108,7 @@ private func SidebarRow(_ terminal: RexTerminal, isOpen: Bool, onClick: @escapin
     let isHovered = source.collectIsHoveredAsState().value
     let shape = Shape.continuous(9)
     let ground = isOpen ? colors.label.copy(alpha: 0.12) : isHovered ? colors.label.copy(alpha: 0.06) : Color.transparent
-    let ring = colors.isDark ? Color(0xFF232325) : Color(0xFFECECEE)
+    let ring = colors.secondaryGroupedBackground
     Row(Modifier.empty.fillMaxWidth().height(rowHeight).clip(shape).background(ground, shape: shape).hoverable(source).clickable(role: .tab, onClick)
         .padding(horizontal: 8), horizontalArrangement: .spacedBy(9), verticalAlignment: .center) {
         ProgramBadge(terminal, size: 22, ring: ring)

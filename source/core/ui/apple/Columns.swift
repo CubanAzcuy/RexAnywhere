@@ -20,3 +20,6 @@ public struct ShowList {
 
 /// Set while the list is hidden.
 public let LocalShowList = compositionLocalOf { ShowList?.none }
+
+/// Hides the list, for the button that stands on it.
+public let LocalHideList = compositionLocalOf { ShowList?.none }

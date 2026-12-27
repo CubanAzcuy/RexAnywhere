@@ -3,10 +3,14 @@ import Foundation
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
+/// The ground of a terminal's screen: the server theme's, else ours.
+public func terminalGround(_ screen: TerminalScreen) -> Color { Color(0xFF000000 | (screen.palette?.groundColor ?? terminalScreenBackground)) }
+
 /// The terminal's text in its colours, on the dark ground. It stays at the end until the reader goes up, and then offers to go back there.
 /// `wraps` false keeps every line whole and scrolls sideways, in smaller type.
 @Composable
-public func TerminalView(_ screen: TerminalScreen, wraps: Bool, modifier: Modifier = .empty, textSize: CGFloat? = nil) {
+public func TerminalView(_ screen: TerminalScreen, wraps: Bool, modifier: Modifier = .empty, textSize: CGFloat? = nil, lineHeight: CGFloat? = nil,
+                         insets: EdgeInsets = EdgeInsets(start: 10, top: 8, end: 10, bottom: 8)) {
     let size = textSize ?? (wraps ? 13 : 12)
     let text = remember(screen) { TerminalLines(screen.last(400)) }
     let list = rememberLazyListState()
@@ -22,13 +26,14 @@ public func TerminalView(_ screen: TerminalScreen, wraps: Bool, modifier: Modifi
     }
     // A monospaced sign is a bit over 0.6 of the type's size wide.
     let scale = LocalDensity.current.fontScale
-    let wide = max(width.value, CGFloat(text.columns) * size * 0.62 * scale + 24)
-    Box(modifier.background(Color(0xFF000000 | terminalScreenBackground)).onSizeChanged { width.value = $0.width }) {
+    let wide = max(width.value, CGFloat(text.columns) * size * 0.62 * scale + insets.left + insets.right + 4)
+    let look = TerminalType(size: size, lineHeight: lineHeight ?? size * 1.3, color: Color(0xFF000000 | (screen.palette?.textColor ?? terminalScreenForeground)), insets: insets)
+    Box(modifier.background(terminalGround(screen)).onSizeChanged { width.value = $0.width }) {
         if wraps {
-            TerminalList(text.lines, rules: text.rules, list: list, size: size, wraps: true, modifier: Modifier.empty.fillMaxSize())
+            TerminalList(text.lines, rules: text.rules, list: list, type: look, wraps: true, modifier: Modifier.empty.fillMaxSize())
         } else {
             Box(Modifier.empty.fillMaxSize().horizontalScroll(rememberScrollState())) {
-                TerminalList(text.lines, rules: text.rules, list: list, size: size, wraps: false, modifier: Modifier.empty.width(wide).fillMaxHeight())
+                TerminalList(text.lines, rules: text.rules, list: list, type: look, wraps: false, modifier: Modifier.empty.width(wide).fillMaxHeight())
             }
         }
         if !follows.value, !atEnd {
@@ -42,13 +47,19 @@ public func TerminalView(_ screen: TerminalScreen, wraps: Bool, modifier: Modifi
 }
 
 @Composable
-private func TerminalList(_ lines: [AnnotatedString], rules: Set<Int>, list: LazyListState, size: CGFloat, wraps: Bool, modifier: Modifier) {
-    LazyColumn(modifier, state: list, contentPadding: EdgeInsets(start: 10, top: 8, end: 10, bottom: 8)) { scope in
+private func TerminalList(_ lines: [AnnotatedString], rules: Set<Int>, list: LazyListState, type: TerminalType, wraps: Bool, modifier: Modifier) {
+    LazyColumn(modifier, state: list, contentPadding: type.insets) { scope in
         scope.items(count: lines.count) { index in
-            Text(lines[index], size: size, fontDesign: .monospaced, color: Color(0xFF000000 | terminalScreenForeground), lineHeight: .sp(size * 1.3),
+            Text(lines[index], size: type.size, fontDesign: .monospaced, color: type.color, lineHeight: .sp(type.lineHeight),
                  softWrap: wraps && !rules.contains(index), maxLines: rules.contains(index) ? 1 : .max)
         }
     }
+}
+
+private struct TerminalType {
+    var size, lineHeight: CGFloat
+    var color: Color
+    var insets: EdgeInsets
 }
 
 private struct TerminalEnd: Hashable {
@@ -66,23 +77,25 @@ private struct TerminalLines {
     var columns: Int
 
     init(_ screen: TerminalScreen) {
-        lines = screen.lines.map { annotatedLine($0) }
+        lines = screen.lines.map { annotatedLine($0, screen.palette) }
         rules = Set(screen.lines.indices.filter { isRule(screen.lines[$0].text) })
         columns = screen.lines.reduce(0) { max($0, $1.text.unicodeScalars.count) }
     }
 }
 
-private func annotatedLine(_ line: TerminalLine) -> AnnotatedString {
+private func annotatedLine(_ line: TerminalLine, _ palette: TerminalPalette?) -> AnnotatedString {
     if line.runs.isEmpty { return AnnotatedString(" ") }
     let text = AnnotatedString.Builder()
     for run in line.runs {
-        text.withStyle(spanStyle(run.style)) { $0.append(textPresentation(run.text)) }
+        text.withStyle(spanStyle(run.style, palette)) { $0.append(textPresentation(run.text)) }
     }
     return text.toAnnotatedString()
 }
 
-private func spanStyle(_ style: TerminalStyle) -> SpanStyle {
-    let ink = terminalInk(foreground: style.foreground?.hex, background: style.background?.hex, isDim: style.isDim, isInverse: style.isInverse)
+private func spanStyle(_ style: TerminalStyle, _ palette: TerminalPalette?) -> SpanStyle {
+    let ink = terminalInk(foreground: style.foreground?.hex(in: palette), background: style.background?.hex(in: palette), isDim: style.isDim, isInverse: style.isInverse,
+                          screenText: palette?.textColor ?? terminalScreenForeground, screenGround: palette?.groundColor ?? terminalScreenBackground,
+                          keeping: palette == nil ? nil : 1.6)
     var decoration = TextDecoration.none
     if style.isUnderlined { decoration = decoration + .underline }
     if style.isStruck { decoration = decoration + .lineThrough }

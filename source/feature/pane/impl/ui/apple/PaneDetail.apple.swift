@@ -5,7 +5,7 @@ import Foundation
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// The terminal beside the list (Mac, iPad): a title line, the text, and one line below for the trays and the reply. The keys are only
+/// The terminal beside the list (iPad): a title line, the text, and one line below for the trays and the reply. The keys are only
 /// there while their tray is open, as there is a keyboard.
 @Composable
 func PaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
@@ -22,7 +22,7 @@ func PaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
 
 /// A Mac's window is wide enough for a terminal's own lines, so there they start unwrapped. The screen's `wraps` then says that the
 /// reader turned that around.
-private func detailWraps(_ wraps: Bool) -> Bool {
+func detailWraps(_ wraps: Bool) -> Bool {
     #if targetEnvironment(macCatalyst)
     !wraps
     #else

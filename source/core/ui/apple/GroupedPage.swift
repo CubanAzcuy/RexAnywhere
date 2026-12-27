@@ -20,7 +20,7 @@ public func GroupedPage(_ content: @escaping () -> Void) {
     let colors = LocalColorScheme.current
     let onWindow = isOnWindow(LocalAppColumn.current)
     Box(Modifier.empty.fillMaxSize()) {
-        if !onWindow { PageGround(colors.groupedBackground) }
+        if !onWindow { PageGround(pageColor(colors)) }
         Column(Modifier.empty.fillMaxSize().imePadding().verticalScroll(rememberScrollState()), horizontalAlignment: .center) {
             Column(Modifier.empty.widthIn(max: GroupedSize.width).fillMaxWidth().padding(horizontal: 16, vertical: 12),
                    verticalArrangement: .spacedBy(GroupedSize.gap)) {
@@ -28,6 +28,15 @@ public func GroupedPage(_ content: @escaping () -> Void) {
             }
         }
     }
+}
+
+/// In the Mac's dark panel a page has the panel's ground.
+private func pageColor(_ colors: ColorScheme) -> Color {
+    #if targetEnvironment(macCatalyst)
+    colors.isDark ? MacPanel.ground : colors.groupedBackground
+    #else
+    colors.groupedBackground
+    #endif
 }
 
 /// The Mac's list column lies straight on the see-through window, so a page there has no ground of its own.
