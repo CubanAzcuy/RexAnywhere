@@ -1,0 +1,104 @@
+import CoreNavigation
+import CorePresenter
+import DataRexApi
+import DataServersApi
+import SwiftMultiplatformMolecule
+import SwiftMultiplatformNavigation
+import SwiftMultiplatformRuntime
+import XCTest
+
+/// A server in memory: what the screens ask of it is written down, and tests set what it shows.
+final class FakeRex: RexRepository {
+    private let linkState = mutableStateOf(RexLink.none)
+    private let snapshotState = mutableStateOf(RexSnapshot())
+    var screens: [String: String] = [:]
+    var sent: [String] = [], pressed: [String] = [], closed: [String] = [], started: [TerminalProgram] = []
+    var failure: Error?
+
+    var link: RexLink { get { linkState.value } set { linkState.value = newValue } }
+    var snapshot: RexSnapshot { get { snapshotState.value } set { snapshotState.value = newValue } }
+
+    func connect(to address: String) { link = .connected(address) }
+    func disconnect() { link = .none }
+    func screen(of terminal: RexTerminal) async throws -> String { screens[terminal.id] ?? "" }
+    func send(_ text: String, to terminal: RexTerminal) async throws {
+        if let failure { throw failure }
+        sent.append(text)
+    }
+    func press(_ key: TerminalKey, in terminal: RexTerminal) async throws { pressed.append(key.label) }
+    func newSession(label: String, _ program: TerminalProgram) async throws -> String {
+        if let failure { throw failure }
+        started.append(program)
+        return "new"
+    }
+    func newWindow(in sessionId: String, _ program: TerminalProgram) async throws -> String {
+        started.append(program)
+        return "new-in-\(sessionId)"
+    }
+    func rename(window: RexWindow, in sessionId: String, to label: String) async throws {}
+    func close(_ terminal: RexTerminal) async throws { closed.append(terminal.id) }
+    func close(session id: String) async throws { closed.append(id) }
+}
+
+final class FakeServers: ServersRepository {
+    var all: [SavedServer] = []
+    var current: String?
+    func save(_ server: SavedServer) { all = all.filter { $0.address != server.address } + [server] }
+    func remove(_ server: SavedServer) { all.removeAll { $0.address == server.address } }
+    func setCurrent(_ address: String?) { current = address }
+}
+
+let agent = RexTerminal(id: "b1", sessionId: "s1", windowId: "w1", title: "Fix the login", program: "claude", status: ProgramStatus(state: .blocked, waiting: .permission, app: "claude-code"))
+let shell = RexTerminal(id: "b2", sessionId: "s1", windowId: "w2", label: "shell", program: "zsh", directory: "~/code")
+let work = RexSnapshot(sessions: [RexSession(id: "s1", label: "work", windows: [RexWindow(id: "w1", terminals: [agent]), RexWindow(id: "w2", terminals: [shell])])])
+
+/// A presenter without a screen: events go in through the sink, as from the screen. `cover` puts another screen on top and `show` takes it away.
+/// `stop` and a new one with the same stores are what Android does to an activity.
+@MainActor
+final class PresenterTester<P: Presenter> {
+    let navigator = RecordingNavigator()
+    private let lifecycle = Lifecycle(initial: .resumed)
+    private let presenter: MoleculePresenter<Screen<P.State, P.Event>>
+    private var states: [P.State] = []
+    private var reading: Task<Void, Never>?
+
+    init(owner: SimpleViewModelStoreOwner = SimpleViewModelStoreOwner(), saved: SaveableStateRegistry = SaveableStateRegistry(), _ make: @escaping () -> P) {
+        presenter = presentHeadless { [navigator, lifecycle] in
+            var screen: Screen<P.State, P.Event>?
+            CompositionLocalProvider(LocalSaveableStateRegistry.provides(saved), LocalViewModelStoreOwner.provides(owner), LocalLifecycle.provides(lifecycle)) {
+                screen = rememberPresenter(make).present(navigator: navigator)
+            }
+            return screen!
+        }
+        let values = presenter.values
+        reading = Task { @MainActor [weak self] in for await s in values { self?.states.append(s.state) } }
+    }
+
+    func send(_ event: P.Event) { presenter.currentValue.eventSink(event) }
+
+    func cover() { lifecycle.moveTo(.created) }
+    func show() { lifecycle.moveTo(.resumed) }
+
+    func stop() {
+        reading?.cancel()
+        presenter.dispose()
+    }
+
+    /// The next state for which `isIt` holds. If none comes the test fails instead of hanging.
+    @discardableResult
+    func state(file: StaticString = #filePath, line: UInt = #line, where isIt: (P.State) -> Bool) async throws -> P.State {
+        for _ in 0 ..< 600 {
+            while !states.isEmpty {
+                let next = states.removeFirst()
+                if isIt(next) { return next }
+            }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTFail("That state did not come. The last one: \(current)", file: file, line: line)
+        throw CancellationError()
+    }
+
+    var screen: Screen<P.State, P.Event> { presenter.currentValue }
+    var current: P.State { screen.state }
+    func settle() async throws { try await Task.sleep(for: .milliseconds(100)) }
+}

@@ -1,0 +1,96 @@
+import CoreNavigation
+import CorePresenter
+import DataRexApi
+import DataServersApi
+import FeatureNewTerminalApi
+@testable import FeatureNewTerminalImpl
+import FeaturePaneApi
+@testable import FeaturePaneImpl
+import FeatureServersApi
+@testable import FeatureServersImpl
+import FeatureSessionsApi
+@testable import FeatureSessionsImpl
+import SwiftMultiplatformNavigation
+import XCTest
+
+@MainActor
+final class PresenterTests: XCTestCase {
+    private let rex = FakeRex(), servers = FakeServers(), toaster = Toaster()
+
+    func testServers_anAddressIsSavedConnectedAndOpened() async throws {
+        let screen = PresenterTester { [rex, servers] in ServersPresenter(rex: rex, servers: servers) }
+        screen.send(.addressChanged("not an address://"))
+        screen.send(.connectClicked)
+        try await screen.state { !$0.problem.isEmpty }
+        XCTAssertEqual(rex.link, .none)
+        screen.send(.addressChanged("mac-mini:7777"))
+        screen.send(.connectClicked)
+        try await screen.state { $0.servers == [SavedServer(address: "http://mac-mini:7777")] && $0.address.isEmpty }
+        XCTAssertEqual(rex.link, .connected("http://mac-mini:7777"))
+        XCTAssertEqual(servers.current, "http://mac-mini:7777")
+        XCTAssertEqual(screen.navigator.calls, [.goTo([AnyNavKey(Sessions())])])
+    }
+
+    func testSessions_showWhatNeedsYou_andOpenIt() async throws {
+        rex.snapshot = work
+        let screen = PresenterTester { [rex, toaster] in SessionsPresenter(rex: rex, toaster: toaster) }
+        XCTAssertEqual(screen.current.needingYou, [agent])
+        XCTAssertEqual(screen.current.sessions.first?.label, "work")
+        screen.send(.needsYouClicked)
+        screen.send(.newClicked(sessionId: "s1"))
+        XCTAssertEqual(screen.navigator.calls, [.push(AnyNavKey(Pane(terminalId: "b1"))), .push(AnyNavKey(NewTerminal(sessionId: "s1")))])
+        rex.snapshot = work.updating(terminal: "b1") { $0.status = ProgramStatus(state: .working) }
+        try await screen.state { $0.needingYou.isEmpty }
+    }
+
+    func testPane_readsTheScreen_findsTheQuestion_andAnswersWithItsDigit() async throws {
+        rex.snapshot = work
+        rex.link = .connected("x")
+        rex.screens["b1"] = "Do you want to proceed?\n❯ 1. Yes\n  2. No"
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster) }
+        let asked = try await screen.state { $0.prompt != nil }
+        XCTAssertEqual(asked.terminal, agent)
+        screen.send(.optionClicked(try XCTUnwrap(asked.prompt?.options.last)))
+        try await screen.state { $0.isSending }
+        try await screen.state { !$0.isSending }
+        XCTAssertEqual(rex.pressed, ["2"])
+    }
+
+    func testPane_aReplyIsSentOnce_andTheDraftIsEmptied() async throws {
+        rex.snapshot = work
+        rex.link = .connected("x")
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster) }
+        screen.send(.draftChanged("ls -la"))
+        screen.send(.sendClicked)
+        try await screen.state { $0.draft.isEmpty && !$0.isSending }
+        try await screen.settle()
+        XCTAssertEqual(rex.sent, ["ls -la"])
+        screen.send(.keyClicked(TerminalKey("c")))
+        try await screen.settle()
+        XCTAssertEqual(rex.pressed, ["^C"])
+    }
+
+    func testPane_aReplyThatFails_staysInTheField() async throws {
+        rex.snapshot = work
+        rex.link = .connected("x")
+        rex.failure = RexFailure(code: "not_found", message: "block not found", status: 404)
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster) }
+        screen.send(.draftChanged("hello"))
+        screen.send(.sendClicked)
+        try await screen.state { $0.isSending }
+        let after = try await screen.state { !$0.isSending }
+        XCTAssertEqual(after.draft, "hello")
+        XCTAssertEqual(rex.sent, [])
+    }
+
+    func testNewTerminal_startsTheProgram_andOpensItsTerminal() async throws {
+        let screen = PresenterTester { [rex] in NewTerminalPresenter(key: NewTerminal(sessionId: "s1"), rex: rex) }
+        screen.send(.commandChanged("claude"))
+        screen.send(.directoryChanged("~/code"))
+        screen.send(.startClicked)
+        try await screen.state { $0.isStarting }
+        try await screen.state { !$0.isStarting }
+        XCTAssertEqual(rex.started, [TerminalProgram(command: "claude", directory: "~/code")])
+        XCTAssertEqual(screen.navigator.calls, [.back, .push(AnyNavKey(Pane(terminalId: "new-in-s1")))])
+    }
+}
