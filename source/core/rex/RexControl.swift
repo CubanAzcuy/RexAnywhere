@@ -196,6 +196,9 @@ public final class RexControl: @unchecked Sendable {
     public func close() { socket.close() }
 }
 
+/// What to tell the person about a failure: nil for work that was cancelled, as by leaving its screen, which is nothing to tell.
+public func problem(_ error: Error) -> String? { error is CancellationError || Task.isCancelled ? nil : describe(error) }
+
 /// In words for a person.
 public func describe(_ error: Error) -> String {
     switch error {

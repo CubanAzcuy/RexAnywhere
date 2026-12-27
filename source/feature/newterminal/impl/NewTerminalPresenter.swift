@@ -34,7 +34,7 @@ public struct NewTerminalPresenter: Presenter, Instantiable {
                     navigator.push(Pane(terminalId: id))
                 } catch {
                     guard !Task.isCancelled else { return }
-                    state.update { $0.isStarting = false; $0.problem = describe(error) }
+                    state.update { $0.isStarting = false; $0.problem = problem(error) ?? "" }
                 }
             }
         }

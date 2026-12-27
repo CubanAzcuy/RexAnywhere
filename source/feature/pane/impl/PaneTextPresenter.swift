@@ -26,7 +26,7 @@ public struct PaneTextPresenter: Presenter, Instantiable {
         let mode = rememberRetainedSaveable { TextMode.unwrapped }
         let showsLinks = rememberRetained { mutableStateOf(false) }
         let read = rememberRetained { mutableStateOf(ReadText?.none) }
-        let problem = remember { mutableStateOf("") }
+        let failure = remember { mutableStateOf("") }
         let terminal = rex.snapshot.terminal(key.terminalId), wanted = mode.value
 
         if let terminal {
@@ -34,14 +34,14 @@ public struct PaneTextPresenter: Presenter, Instantiable {
             if case .connected = rex.link {
                 StartedEffect(wanted) {
                     guard read.value?.mode != wanted else { return }
-                    problem.value = ""
+                    failure.value = ""
                     do {
                         // Links are looked for in the unwrapped text, where one that was wrapped is whole.
                         let unwrapped = try await rex.text(of: terminal, unwrapped: true)
                         let text = wanted == .unwrapped ? unwrapped : try await rex.text(of: terminal, unwrapped: false)
                         if !Task.isCancelled { read.value = ReadText(mode: wanted, text: text, links: findLinks(in: unwrapped)) }
                     } catch {
-                        if !Task.isCancelled { problem.value = describe(error) }
+                        if let why = problem(error) { failure.value = why }
                     }
                 }
             }
@@ -62,7 +62,7 @@ public struct PaneTextPresenter: Presenter, Instantiable {
             case .backClicked: navigator.back()
             }
         }
-        return Screen(PaneTextState(mode: wanted, text: current?.text, links: current?.links ?? [], showsLinks: showsLinks.value, problem: problem.value), eventSink)
+        return Screen(PaneTextState(mode: wanted, text: current?.text, links: current?.links ?? [], showsLinks: showsLinks.value, problem: failure.value), eventSink)
     }
 }
 

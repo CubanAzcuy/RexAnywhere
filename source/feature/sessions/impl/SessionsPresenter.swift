@@ -40,7 +40,7 @@ public struct SessionsPresenter: Presenter, Instantiable {
     /// The repository's connection outlives the screen, so this needs no effect of the screen's.
     private func close(_ session: RexSession) {
         Task { @MainActor in
-            do { try await rex.close(session: session.id) } catch { toaster.show(describe(error)) }
+            do { try await rex.close(session: session.id) } catch { if let problem = problem(error) { toaster.show(problem) } }
         }
     }
 }

@@ -92,6 +92,23 @@ final class CopyTests: XCTestCase {
         XCTAssertEqual(copied.count, 2)
     }
 
+    func testPane_aCancelledSend_saysNothing_andKeepsWhatFollows() async throws {
+        rex.failure = CancellationError()
+        rex.typingDelay = .milliseconds(20)
+        let screen = pane()
+        screen.send(.typed("a"))
+        screen.send(.keyClicked(TerminalKey("c")))
+        try await screen.settle()
+        XCTAssertEqual(toasts, [])
+        XCTAssertEqual(rex.pressed, ["^C"])
+        screen.send(.draftChanged("hello"))
+        screen.send(.sendClicked)
+        try await screen.settle()
+        XCTAssertEqual(toasts, [])
+        XCTAssertNil(problem(CancellationError()))
+        XCTAssertEqual(problem(RexFailure(code: "not_found", message: "block not found", status: 404)), "block not found")
+    }
+
     func testNavigator_theTextOpensOverTheTerminal_andBackReturns() {
         let terminal = AnyNavKey(Pane(terminalId: "b2")), text = AnyNavKey(PaneText(terminalId: "b2"))
         let stack = NavBackStack(initial: [terminal])

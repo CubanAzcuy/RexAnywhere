@@ -72,8 +72,10 @@ public struct PanePresenter: Presenter, Instantiable {
                     }
                     if case .reply(let reply) = work.what, draft.value == reply { draft.value = "" }
                 } catch {
-                    toaster.show(describe(error))
-                    outbox.value = outbox.value.filter { $0.number == work.number }        // what was to follow it would make no sense
+                    if let problem = problem(error) {
+                        toaster.show(problem)
+                        outbox.value = outbox.value.filter { $0.number == work.number }        // what was to follow it would make no sense
+                    }
                 }
                 // After a scroll at once, also with more of it waiting: the finger is still on its way.
                 if outbox.value.count <= 1 || work.what.isScroll, let read = try? await rex.screen(of: terminal) { shown.value = read }
@@ -176,7 +178,7 @@ public struct PanePresenter: Presenter, Instantiable {
                 try await rex.upload(files, to: terminal) { upload.value = $0 }
             } catch {
                 print("RexAnywhere: upload failed: \(error)")               // a toast is soon gone
-                toaster.show(describe(error))
+                if let problem = problem(error) { toaster.show(problem) }
             }
             upload.value = nil
         }
@@ -184,7 +186,7 @@ public struct PanePresenter: Presenter, Instantiable {
 
     private func close(_ terminal: RexTerminal) {
         Task { @MainActor in
-            do { try await rex.close(terminal) } catch { toaster.show(describe(error)) }
+            do { try await rex.close(terminal) } catch { if let problem = problem(error) { toaster.show(problem) } }
         }
     }
 }
