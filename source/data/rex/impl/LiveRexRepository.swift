@@ -18,6 +18,9 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
     private var work: Task<Void, Never>?
     /// How much of a long screen is read, escape sequences included, and how much of that is kept.
     private let tailBytes = 96 * 1024
+    private let glanceBytes = 2 * 1024
+    private let paletteBytes = 12 * 1024
+    private let lastScreens = SeenScreens()
     private let maxLines = 1500
 
     public init(webSockets: any WebSocketDialer, rexClient: RexClient) {
@@ -143,21 +146,36 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         return control
     }
 
+    /// Asks for little while nothing changes: the size of the whole text and its last lines. Only when one of them differs is the
+    /// tail read again. A terminal that stands still costs a few kilobytes a look instead of a couple of hundred, which a phone
+    /// on a slow line feels.
     public func screen(of terminal: RexTerminal) async throws -> TerminalScreen {
         let control = try connection(), prefix = "com.superlogical.terminal."
         let first = try await control.callBlock(prefix + "format", session: terminal.sessionId, block: terminal.id,
-                                                ["format": "vt", "trim": true, "extra_palette": true, "max_bytes": .number(Double(tailBytes))])
-        // With an id there is more than this answer holds. `max_bytes` counts the text as JSON, so that can be so below `tailBytes` too.
+                                                ["format": "vt", "trim": true, "extra_palette": true, "max_bytes": .number(Double(glanceBytes))])
+        // With an id there is more than this answer holds. `max_bytes` counts the text as JSON, so that can be so for a short text too.
         guard let id = first["id"].int, let total = first["total"].int else { return TerminalScreen(vt: first["content"].string ?? "").last(maxLines) }
+        let end = try await read(control, terminal, blob: id, from: max(0, total - glanceBytes), bytes: glanceBytes)
+        let seen = lastScreens.value(for: terminal.id)
+        if let seen, seen.total == total, seen.end == end { return seen.screen }
+
         let offset = max(0, total - tailBytes)
-        // An escape is six bytes in JSON, so this holds the whole tail whatever is in it.
-        let tail = try await control.callBlock(prefix + "blob_read", session: terminal.sessionId, block: terminal.id,
-                                               ["id": .number(Double(id)), "offset": .number(Double(offset)), "max_bytes": .number(Double(tailBytes * 6))])
-        let text = tail["data"].string ?? ""
+        let text = try await read(control, terminal, blob: id, from: offset, bytes: tailBytes)
         var screen = TerminalScreen(vt: offset > 0 ? fromFirstWholeLine(text) : text).last(maxLines)
-        // The palette stands at the start, which a tail doesn't have.
-        if screen.palette == nil { screen.palette = TerminalScreen(vt: first["content"].string ?? "").palette }
+        // The palette stands at the start, which a tail doesn't have. It is read once for a terminal.
+        if screen.palette == nil {
+            if let palette = seen?.palette { screen.palette = palette }
+            else { screen.palette = TerminalScreen(vt: try await read(control, terminal, blob: id, from: 0, bytes: paletteBytes)).palette }
+        }
+        lastScreens.set(SeenScreen(total: total, end: end, screen: screen, palette: screen.palette), for: terminal.id)
         return screen
+    }
+
+    private func read(_ control: RexControl, _ terminal: RexTerminal, blob id: Int, from offset: Int, bytes: Int) async throws -> String {
+        // An escape is six bytes in JSON, so this holds all of `bytes` whatever is in it.
+        let part = try await control.callBlock("com.superlogical.terminal.blob_read", session: terminal.sessionId, block: terminal.id,
+                                               ["id": .number(Double(id)), "offset": .number(Double(offset)), "max_bytes": .number(Double(bytes * 6))])
+        return part["data"].string ?? ""
     }
 
     public func send(_ text: String, to terminal: RexTerminal) async throws {
@@ -281,4 +299,27 @@ func fromFirstWholeLine(_ tail: String) -> String {
     let scalars = tail.unicodeScalars
     if let end = scalars.firstIndex(of: "\n") { return String(scalars[scalars.index(after: end)...]) }
     return scalars.firstIndex(of: "\u{1B}").map { String(scalars[$0...]) } ?? tail
+}
+
+/// What a terminal showed at the last look, to tell whether it has to be read again.
+struct SeenScreen {
+    var total: Int
+    var end: String
+    var screen: TerminalScreen
+    var palette: TerminalPalette?
+}
+
+final class SeenScreens: @unchecked Sendable {
+    private let lock = NSLock()
+    private var screens: [String: SeenScreen] = [:]
+
+    func value(for terminal: String) -> SeenScreen? {
+        lock.lock(); defer { lock.unlock() }
+        return screens[terminal]
+    }
+
+    func set(_ seen: SeenScreen, for terminal: String) {
+        lock.lock(); defer { lock.unlock() }
+        screens[terminal] = seen
+    }
 }
