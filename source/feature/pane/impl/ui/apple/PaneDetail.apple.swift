@@ -29,15 +29,8 @@ func PaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     }
 }
 
-/// A Mac's window is wide enough for a terminal's own lines, so there they start unwrapped. The screen's `wraps` then says that the
-/// reader turned that around.
-func detailWraps(_ wraps: Bool) -> Bool {
-    #if targetEnvironment(macCatalyst)
-    !wraps
-    #else
-    wraps
-    #endif
-}
+/// Long lines wrap in the panel, on a Mac too: the body never scrolls sideways unless the reader switches Wrap Lines off.
+func detailWraps(_ wraps: Bool) -> Bool { wraps }
 
 @Composable
 private func DetailTitle(_ state: PaneState, wraps: Bool, _ send: EventSink<PaneEvent>) {

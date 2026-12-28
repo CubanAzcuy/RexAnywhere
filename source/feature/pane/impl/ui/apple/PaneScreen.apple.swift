@@ -67,7 +67,7 @@ private func DebugPaneStart(_ send: EventSink<PaneEvent>) {
     LaunchedEffect(true) { _ in
         let environment = ProcessInfo.processInfo.environment
         if let tray = environment["REX_TRAY"].flatMap(PaneTray.init(rawValue:)) { send(.trayClicked(tray)) }
-        if environment["REX_WRAP"] == "off" { send(.wrapToggled) }          // beside the list it starts unwrapped, so there this wraps
+        if environment["REX_WRAP"] == "off" { send(.wrapToggled) }
         if let reply = environment["REX_REPLY"] {
             send(.draftChanged(reply))
             send(.sendClicked)
