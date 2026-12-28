@@ -1,6 +1,7 @@
 import DataAlerts
 import SafeDI
 import SwiftMultiplatformPlatformBridge
+import UserNotifications
 
 /// Apple: local notifications while the app runs, which on an iPhone or iPad is not long after it leaves the screen. Without a push server
 /// there is nothing that could wake it, so no connection is kept.
@@ -25,8 +26,12 @@ public final class PlatformAlertSystem: AlertSystem, Instantiable {
         then { try await PlatformBridge.shared.cancelNotification(id: id) }
     }
 
+    /// Every notification of this app is about a terminal, and `terminals` does not know those an earlier run left behind.
     public func withdrawAll() {
-        for id in terminals.values { withdraw(terminalId: id) }
+        then {
+            UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+            UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        }
     }
 
     public func keepConnection(_ status: String?) {}
