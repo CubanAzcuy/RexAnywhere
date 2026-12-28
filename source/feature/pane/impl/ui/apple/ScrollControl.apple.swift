@@ -30,15 +30,18 @@ func ScrollControl(_ state: PaneState, _ send: EventSink<PaneEvent>, _ modifier:
     }
 }
 
-/// A spinner takes the arrow's place while its scroll is on the way.
+/// A spinner takes the arrow's place while its scroll is on the way. One circle for all three looks: a circle of its own for each
+/// leaves the old one behind on the screen when an arrow is switched on.
 @Composable
 private func ScrollButton(_ systemName: String, _ label: String, isEnabled: Bool, isBusy: Bool, onClick: @escaping () -> Void) {
     let ground = TerminalChrome.key.copy(alpha: isEnabled || isBusy ? 0.75 : 0.45)
-    if isBusy {
-        Box(Modifier.empty.size(44).background(ground, shape: .circle), contentAlignment: .center) { ProgressView() }
-    } else if isEnabled {
-        RoundButton(systemName, label: label, background: ground, tint: TerminalChrome.text, onClick: onClick)
-    } else {
-        RoundFace(systemName, label: label, background: ground, tint: TerminalChrome.text.copy(alpha: 0.35))
+    let tint = TerminalChrome.text.copy(alpha: isEnabled ? 1 : 0.35)
+    Box(Modifier.empty.size(44).clip(.circle).background(ground).clickable(enabled: isEnabled && !isBusy, role: .button, onClick),
+        contentAlignment: .center) {
+        if isBusy {
+            ProgressView()
+        } else {
+            Icon(systemName: systemName, contentDescription: label, pointSize: 18, weight: .semibold, tint: tint)
+        }
     }
 }
