@@ -50,8 +50,17 @@ private func TextBar(_ state: PaneTextState, _ send: EventSink<PaneTextEvent>) {
         horizontalArrangement: .spacedBy(10), verticalAlignment: .center) {
         RoundButton("chevron.left", label: "Back", background: button, tint: .white, size: 36, pointSize: 16) { send(.backClicked) }
         Text("Select Text", modifier: Modifier.empty.weight(1), size: 16, fontWeight: .semiBold, color: TerminalChrome.text, maxLines: 1)
-        OutlineButton("Links", modifier: Modifier.empty) { send(.linksClicked) }
-        OutlineButton("Copy All", modifier: Modifier.empty) { send(.copyAllClicked) }
+        BarButton("Links", ground: button, isEnabled: state.text != nil) { send(.linksClicked) }
+        BarButton("Copy All", ground: button, isEnabled: state.text != nil) { send(.copyAllClicked) }
+    }
+}
+
+/// A word in a capsule as high as the back button's circle.
+@Composable
+private func BarButton(_ title: String, ground: Color, isEnabled: Bool, onClick: @escaping () -> Void) {
+    Box(Modifier.empty.height(36).clip(.capsule).background(ground).clickable(enabled: isEnabled, role: .button, onClick).padding(horizontal: 14),
+        contentAlignment: .center) {
+        Text(title, size: 15, fontWeight: .medium, color: isEnabled ? TerminalChrome.text : TerminalChrome.secondary, maxLines: 1)
     }
 }
 
