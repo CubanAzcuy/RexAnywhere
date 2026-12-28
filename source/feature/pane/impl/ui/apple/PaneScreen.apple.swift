@@ -12,28 +12,29 @@ import SwiftMultiplatformRuntime
 func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
     let state = screen.state, send = screen.eventSink
     NavigationBarHidden(true)
-    LightStatusBar()
+    let barGround = TerminalStatusBar()
     #if DEBUG
     DebugPaneStart(send)
     #endif
-    DarkTheme { PanePage(state, send) }
+    DarkTheme { PanePage(state, barGround: barGround, send) }
 }
 
 @Composable
-private func PanePage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
+private func PanePage(_ state: PaneState, barGround: Color?, _ send: EventSink<PaneEvent>) {
     #if targetEnvironment(macCatalyst)
     // The Mac's panel has no bar of the system's above it to take back.
-    if LocalAppColumn.current == .detail { MacPaneDetail(state, send) } else { PaneFullPage(state, send) }
+    if LocalAppColumn.current == .detail { MacPaneDetail(state, send) } else { PaneFullPage(state, barGround: barGround, send) }
     #else
-    PaneFullPage(state, send)
+    PaneFullPage(state, barGround: barGround, send)
     #endif
 }
 
 @Composable
-private func PaneFullPage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
+private func PaneFullPage(_ state: PaneState, barGround: Color?, _ send: EventSink<PaneEvent>) {
     FillHiddenBar {
         Box(Modifier.empty.fillMaxSize()) {
             PageGround(terminalGround(state.screen))
+            if let barGround { AbovePageGround(barGround) }
             if LocalAppColumn.current == .detail { PaneDetail(state, send) } else { PanePhonePage(state, send) }
         }
     }

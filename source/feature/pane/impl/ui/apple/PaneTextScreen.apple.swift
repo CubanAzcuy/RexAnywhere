@@ -9,17 +9,18 @@ import UIKit
 @Composable
 func PaneTextScreen(_ screen: Screen<PaneTextState, PaneTextEvent>) {
     NavigationBarHidden(true)
-    LightStatusBar()
-    DarkTheme { TextPageHolder(screen) }
+    let barGround = TerminalStatusBar()
+    DarkTheme { TextPageHolder(screen, barGround: barGround) }
 }
 
 @Composable
-private func TextPageHolder(_ screen: Screen<PaneTextState, PaneTextEvent>) {
+private func TextPageHolder(_ screen: Screen<PaneTextState, PaneTextEvent>, barGround: Color?) {
     let state = screen.state, send = screen.eventSink
     let shown = Binding(get: { state.showsLinks }, set: { if !$0 { send(.linksDismissed) } })
     FillHiddenBar {
         Box(Modifier.empty.fillMaxSize()) {
             PageGround(Color(0xFF000000 | terminalScreenBackground))
+            if let barGround { AbovePageGround(barGround) }
             TextPage(state, send)
         }
     }

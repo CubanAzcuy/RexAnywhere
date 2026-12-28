@@ -11,6 +11,14 @@ public func PageGround(_ color: Color) {
     }) {}
 }
 
+/// Paints what is above a page, behind the status bar.
+@Composable
+public func AbovePageGround(_ color: Color) {
+    Box(Modifier.empty.fillMaxWidth().drawBehind { scope in
+        scope.drawRect(color, topLeft: CGPoint(x: 0, y: -200), size: CGSize(width: scope.size.width, height: 200))
+    }) {}
+}
+
 /// A pushed page keeps the room of the navigation bar even when the bar is hidden (the library's `NavigationStack`), which leaves a gap
 /// above a bar of our own. This measures the gap under the status bar (in a Mac window of one column, under the title bar) and takes it back.
 @Composable

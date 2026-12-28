@@ -10,13 +10,17 @@ import SwiftMultiplatformRuntime
 func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
     let state = screen.state, send = screen.eventSink
     let colors = LocalColorScheme.current
+    #if targetEnvironment(macCatalyst)
     let column = LocalAppColumn.current
+    #endif
     NavigationTitle("Rex Servers", displayMode: .inline)
     GroupedPage {
+        #if targetEnvironment(macCatalyst)
         // The narrow list's bar has no room for the title.
         if column == .list {
             Text("Rex Servers", modifier: Modifier.empty.fillMaxWidth().padding(horizontal: 4), size: 14, fontWeight: .semiBold, color: colors.label)
         }
+        #endif
         Text("Connect to a Rex server. Enter its address, such as one on your tailnet.", modifier: Modifier.empty.fillMaxWidth().padding(horizontal: 12),
              size: GroupedSize.text, color: colors.secondaryLabel, textAlign: .center)
         AddressCard(state, send)

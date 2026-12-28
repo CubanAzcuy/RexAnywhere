@@ -25,6 +25,17 @@ public func LightStatusBar() {
     }
 }
 
+/// The status bar above a terminal's dark page: white clock and battery. Beside the list (iPad) there is one bar for both columns, and the list
+/// follows the system, so the bar stays the system's there and this returns the ground to draw behind it above the terminal.
+@Composable
+public func TerminalStatusBar() -> Color? {
+    #if !targetEnvironment(macCatalyst)
+    if LocalAppColumn.current == .detail { return LocalColorScheme.current.groupedBackground }
+    #endif
+    LightStatusBar()
+    return nil
+}
+
 /// The colour that says what a terminal's program is doing.
 @Composable
 public func statusColor(_ terminal: RexTerminal) -> Color {
