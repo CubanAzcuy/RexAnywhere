@@ -36,7 +36,7 @@ final class PhoneTests: XCTestCase {
         let sender = TerminalSender(rex: FakeRex(), toaster: Toaster())
         let asked = Prompt(in: question)!
         XCTAssertNotNil(sender.unanswered(asked, of: "b1"))
-        sender.answered(asked, of: "b1")
+        sender.answered(asked, on: TerminalScreen(vt: question.replacingOccurrences(of: "\n", with: "\r\n")), of: "b1")
         XCTAssertNil(sender.unanswered(asked, of: "b1"))
         sender.saw(TerminalScreen(vt: question.replacingOccurrences(of: "\n", with: "\r\n") + "1"), of: "b1")
         XCTAssertNil(sender.unanswered(asked, of: "b1"))

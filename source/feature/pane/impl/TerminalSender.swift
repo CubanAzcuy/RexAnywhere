@@ -21,7 +21,7 @@ public final class TerminalSender: Instantiable {
     private let answeredPrompts = mutableStateOf([String: Answered]())
     /// Seconds that only go forward.
     var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
-    /// How long after the answer arrived the same question, still on the screen, is taken to be asked anew.
+    /// How long after the answer arrived a screen that has not changed at all is taken to say that it did not.
     static let answerHolds: TimeInterval = 4
     private var working: Set<String> = []
     private var serial = 0
@@ -39,20 +39,31 @@ public final class TerminalSender: Instantiable {
     func upload(to terminalId: String) -> UploadProgress? { uploads.value[terminalId] }
 
     /// What an answer was sent to: its card is put away.
-    func answered(_ prompt: Prompt, of terminalId: String) { answeredPrompts.value[terminalId] = Answered(prompt: prompt, at: now()) }
+    func answered(_ prompt: Prompt, on screen: TerminalScreen, of terminalId: String) {
+        let before = answeredPrompts.value[terminalId]
+        let hasReturned = before?.hasReturned == true && before?.prompt.isSameAsking(as: prompt) == true
+        answeredPrompts.value[terminalId] = Answered(prompt: prompt, screen: screen.last(60).text, at: now(), hasReturned: hasReturned)
+    }
 
     /// The question to show of the one the screen holds: none that is answered already.
     func unanswered(_ prompt: Prompt?, of terminalId: String) -> Prompt? {
-        guard let prompt, answeredPrompts.value[terminalId]?.prompt.isSameAsking(as: prompt) != true else { return nil }
+        guard let prompt else { return nil }
+        if let answered = answeredPrompts.value[terminalId], !answered.isBack, answered.prompt.isSameAsking(as: prompt) { return nil }
         return prompt
     }
 
-    /// A screen was read, changed or not: once it no longer shows the answered question, the same words later are a new asking. So are
-    /// they if they still stand there a while after the answer arrived: asked again between two reads, the screen looks as before.
+    /// A screen was read, changed or not: once it no longer shows the answered question, the same words later are a new asking. A screen
+    /// that still is exactly the one the answer was sent to, a while after it arrived, says that the answer was lost: the card comes back,
+    /// but only once, and then not again before the question has left the screen.
     func saw(_ screen: TerminalScreen, of terminalId: String) {
         guard let answered = answeredPrompts.value[terminalId] else { return }
-        let isStale = waiting(for: terminalId).isEmpty && now() - answered.at >= Self.answerHolds
-        if isStale || Prompt(in: screen.last(60).text)?.isSameAsking(as: answered.prompt) != true { answeredPrompts.value[terminalId] = nil }
+        let text = screen.last(60).text
+        if Prompt(in: text)?.isSameAsking(as: answered.prompt) != true {
+            answeredPrompts.value[terminalId] = nil
+        } else if !answered.hasReturned, text == answered.screen, waiting(for: terminalId).isEmpty, now() - answered.at >= Self.answerHolds {
+            answeredPrompts.value[terminalId]?.isBack = true
+            answeredPrompts.value[terminalId]?.hasReturned = true
+        }
     }
 
     /// The page of a terminal is shown: it reads the screen after what was sent. The answer is called when the page is left; it drops the
@@ -172,8 +183,11 @@ public final class TerminalSender: Instantiable {
     }
 }
 
-/// A question that was answered, and when its answer last arrived.
+/// A question that was answered: the screen the answer was sent to, when it last arrived, and whether the card came back for it.
 private struct Answered: Hashable {
     var prompt: Prompt
+    var screen: String
     var at: TimeInterval
+    var isBack = false
+    var hasReturned: Bool
 }

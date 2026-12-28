@@ -137,7 +137,7 @@ public struct PanePresenter: Presenter, Instantiable {
     /// Something that answers was sent to a terminal that shows a question.
     private func markAnswered(_ screen: TerminalScreen, of terminal: RexTerminal?) {
         guard let terminal, let prompt = Prompt(in: screen.last(60).text) else { return }
-        sender.answered(prompt, of: terminal.id)
+        sender.answered(prompt, on: screen, of: terminal.id)
     }
 
     /// Anything but scrolling is input, on which a program jumps to its end.

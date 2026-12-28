@@ -26,13 +26,41 @@ final class AnswerTests: XCTestCase {
 
     func testTheSameQuestionStillThere_comesBackAfterFourSeconds() throws {
         let prompt = try XCTUnwrap(Prompt(in: question)), screen = TerminalScreen(plain: question)
-        sender.answered(prompt, of: "b2")
+        sender.answered(prompt, on: screen, of: "b2")
         clock += 3.9
         sender.saw(screen, of: "b2")
         XCTAssertNil(sender.unanswered(prompt, of: "b2"))
         clock += 0.2
         sender.saw(screen, of: "b2")
         XCTAssertNotNil(sender.unanswered(prompt, of: "b2"))
+    }
+
+    func testAnAnswerThatDidNotArrive_bringsTheCardBackOnlyOnce() throws {
+        let prompt = try XCTUnwrap(Prompt(in: question)), screen = TerminalScreen(plain: question)
+        sender.answered(prompt, on: screen, of: "b2")
+        clock += 5
+        sender.saw(screen, of: "b2")
+        XCTAssertNotNil(sender.unanswered(prompt, of: "b2"))
+        sender.answered(prompt, on: screen, of: "b2")
+        XCTAssertNil(sender.unanswered(prompt, of: "b2"))
+        clock += 60
+        sender.saw(screen, of: "b2")
+        XCTAssertNil(sender.unanswered(prompt, of: "b2"))
+        // The question has left the screen: the same words later are a new asking, with its one return.
+        sender.saw(TerminalScreen(plain: "done"), of: "b2")
+        XCTAssertNotNil(sender.unanswered(prompt, of: "b2"))
+        sender.answered(prompt, on: screen, of: "b2")
+        clock += 5
+        sender.saw(screen, of: "b2")
+        XCTAssertNotNil(sender.unanswered(prompt, of: "b2"))
+    }
+
+    func testAScreenThatChangedAfterTheAnswer_keepsTheCardAway() throws {
+        let prompt = try XCTUnwrap(Prompt(in: question)), screen = TerminalScreen(plain: question)
+        sender.answered(prompt, on: screen, of: "b2")
+        clock += 60
+        sender.saw(TerminalScreen(plain: question + "\n1"), of: "b2")
+        XCTAssertNil(sender.unanswered(prompt, of: "b2"))
     }
 
     func testAScreenThatDoesNotChange_isStillLookedAt() async throws {
