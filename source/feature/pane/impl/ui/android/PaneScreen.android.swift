@@ -20,22 +20,29 @@ func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
 @Composable
 private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
     let state = screen.state, send = screen.eventSink
+    // On a phone the scroll control would lie over the text, so there it stands in the row of the toggles.
+    let isNarrow = LocalConfiguration.current.screenWidthDp < 600
     Surface(Modifier.empty.fillMaxSize(), color: paneColor, contentColor: Color(0xFFE6E6E6)) {
         Column(Modifier.empty.fillMaxSize()) {
             PaneBar(state, send)
-            Box(Modifier.empty.weight(1).fillMaxWidth()) {
-                TerminalView(state.screen, wraps: state.wraps, Modifier.empty.fillMaxSize(), onHistoryScroll: historyScroll(state, send),
-                             onLongPress: { send(.selectTextClicked) })
-                if state.scrolling == .older { LoadingLine("Loading earlier…", Modifier.empty.align(.topCenter)) }
-                if state.scrolling == .newer { LoadingLine("Loading later…", Modifier.empty.align(.bottomCenter)) }
-                if state.scrollsHistory { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
-            }
-            if let prompt = state.prompt {
-                PromptCard(prompt, isPermission: state.terminal?.status?.waiting == .permission, send)
+            // The terminal and the question share what the bar and the keyboard leave, the question at most most of it.
+            BoxWithConstraints(Modifier.empty.weight(1).fillMaxWidth()) { space in
+                Column(Modifier.empty.fillMaxSize()) {
+                    Box(Modifier.empty.weight(1).fillMaxWidth()) {
+                        TerminalView(state.screen, wraps: state.wraps, Modifier.empty.fillMaxSize(), onHistoryScroll: historyScroll(state, send),
+                                     onLongPress: { send(.selectTextClicked) })
+                        if state.scrolling == .older { LoadingLine("Loading earlier…", Modifier.empty.align(.topCenter)) }
+                        if state.scrolling == .newer { LoadingLine("Loading later…", Modifier.empty.align(.bottomCenter)) }
+                        if state.scrollsHistory && !isNarrow { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
+                    }
+                    if let prompt = state.prompt {
+                        PromptCard(prompt, isPermission: state.terminal?.status?.waiting == .permission, maxHeight: min(330, space.maxH * 0.7), send)
+                    }
+                }
             }
             Column(Modifier.empty.fillMaxWidth().background(barColor).navigationBarsPadding().imePadding()) {
                 if let upload = state.upload { UploadLine(upload) }
-                TrayToggles(state.tray, send)
+                TrayToggles(state, showsScroll: isNarrow && state.scrollsHistory, send)
                 switch state.tray {
                 case .keys: KeyGrid(state.keys, send)
                 case .quick: QuickTray(state.quickGroups, send)
@@ -119,6 +126,22 @@ private func ScrollControl(_ state: PaneState, _ send: EventSink<PaneEvent>, _ m
     }
 }
 
+/// The scroll control in one line, the arrows at the end where they stay; how far back and the way to the end come before them.
+@Composable
+private func ScrollRow(_ state: PaneState, _ send: EventSink<PaneEvent>, _ modifier: Modifier) {
+    Row(modifier.padding(vertical: 2), horizontalArrangement: .spacedBy(8, alignment: .end), verticalAlignment: .center) {
+        if state.scrolledBack > 0 {
+            Text("\(state.scrolledBack) back", modifier: Modifier.empty.weight(1), size: 13, color: Color(0xFFA9AFBC), textAlign: .end, overflow: .ellipsis,
+                 softWrap: false, maxLines: 1)
+        }
+        if state.scrolledBack > 0 || state.isJumpingToLatest {
+            ScrollButton(latestIcon, "Latest", isEnabled: !state.isJumpingToLatest, isBusy: state.isJumpingToLatest) { send(.latestClicked) }
+        }
+        ScrollButton(upIcon, "Earlier", isEnabled: true, isBusy: state.scrolling == .older) { send(.olderClicked) }
+        ScrollButton(downIcon, "Later", isEnabled: state.scrolledBack > 0, isBusy: state.scrolling == .newer && !state.isJumpingToLatest) { send(.newerClicked) }
+    }
+}
+
 /// Round, and see-through enough to read what is under it. A spinner takes the arrow's place while its scroll is on the way.
 @Composable
 private func ScrollButton(_ image: ImageVector, _ label: String, isEnabled: Bool, isBusy: Bool, onClick: @escaping () -> Void) {
@@ -134,9 +157,9 @@ private func ScrollButton(_ image: ImageVector, _ label: String, isEnabled: Bool
 
 /// The program's question, one full-width row for each answer.
 @Composable
-private func PromptCard(_ prompt: Prompt, isPermission: Bool, _ send: EventSink<PaneEvent>) {
+private func PromptCard(_ prompt: Prompt, isPermission: Bool, maxHeight: CGFloat, _ send: EventSink<PaneEvent>) {
     let colors = MaterialThemeValues.colorScheme
-    Surface(Modifier.empty.fillMaxWidth().padding(start: 8, end: 8, bottom: 8).heightIn(max: 330), shape: .rounded(16), color: barColor) {
+    Surface(Modifier.empty.fillMaxWidth().padding(start: 8, end: 8, bottom: 8).heightIn(max: maxHeight), shape: .rounded(16), color: barColor) {
         Column(Modifier.empty.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12), verticalArrangement: .spacedBy(8)) {
             Text(isPermission ? "PERMISSION REQUIRED" : "QUESTION", size: 13, fontWeight: .semibold, color: Color(0xFFFFB454), letterSpacing: .sp(1))
             if !prompt.question.isEmpty { Text(materialPlainSymbols(prompt.question), size: 16, lineHeight: .sp(22)) }
@@ -158,12 +181,14 @@ private func PromptCard(_ prompt: Prompt, isPermission: Bool, _ send: EventSink<
     }
 }
 
-/// The two toggles: all keys, and ready-made replies.
+/// The two toggles: all keys, and ready-made replies. On a phone the scroll control of a program's history is at the row's end.
 @Composable
-private func TrayToggles(_ tray: PaneTray, _ send: EventSink<PaneEvent>) {
+private func TrayToggles(_ state: PaneState, showsScroll: Bool, _ send: EventSink<PaneEvent>) {
+    let tray = state.tray
     Row(Modifier.empty.fillMaxWidth().padding(horizontal: 8), horizontalArrangement: .spacedBy(8), verticalAlignment: .center) {
         TrayToggle("Keys", keyboardIcon, isOpen: tray == .keys) { send(.trayClicked(.keys)) }
         TrayToggle("Quick", boltIcon, isOpen: tray == .quick) { send(.trayClicked(.quick)) }
+        if showsScroll { ScrollRow(state, send, Modifier.empty.weight(1)) }
     }
 }
 
