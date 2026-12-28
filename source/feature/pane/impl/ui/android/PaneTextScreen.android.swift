@@ -56,12 +56,13 @@ private func ModeRow(_ mode: TextMode, _ send: EventSink<PaneTextEvent>) {
     }
 }
 
-/// Opens at the end, as the terminal does. The text is as the server gave it, so that what is copied is exact.
+/// Opens at the end, as the terminal does, with the signs the font lacks drawn as the terminal draws them. Copy All copies the text as the server
+/// gave it; a selection copies what is shown.
 @Composable
 private func SelectableText(_ text: String) {
     let down = rememberScrollState()
     let isPlaced = remember { mutableStateOf(false) }
-    let blocks = remember(text) { textBlocks(text) }
+    let blocks = remember(text) { textBlocks(materialPlainSymbols(text)) }
     LaunchedEffect(down.maxValue) { _ in
         if !isPlaced.value, down.maxValue > 0 {
             down.scrollTo(down.maxValue)
