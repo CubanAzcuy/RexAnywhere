@@ -25,6 +25,22 @@ swift-multiplatform ios                     # iPhone, iPad and Mac, in Xcode
 swift-multiplatform android run
 ```
 
+### A signed Mac app
+
+macOS gives notifications only to a signed app. This builds it and then signs it with a development identity that is already in the
+keychain (`security find-identity -v -p codesigning`); no provisioning profile, no account and nothing registered with Apple:
+
+```sh
+xcodebuild -project platform/ios/RexAnywhere.xcodeproj -scheme RexAnywhere -destination 'platform=macOS,variant=Mac Catalyst' \
+  -derivedDataPath .build/xcode -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
+APP=.build/xcode/Build/Products/Debug-maccatalyst/RexAnywhere.app
+for FILE in "$APP"/Contents/MacOS/*.dylib "$APP"; do codesign --force --sign "Apple Development" "$FILE"; done
+open "$APP"
+```
+
+If the app says notifications are off, turn them on in System Settings → Notifications → RexAnywhere → Allow notifications, then open the
+app again. macOS keeps an earlier "no" for the app, also for a newly signed build of it.
+
 ## Where things are
 
 | Folder | |
