@@ -25,6 +25,7 @@ private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
     Surface(Modifier.empty.fillMaxSize(), color: paneColor, contentColor: Color(0xFFE6E6E6)) {
         Column(Modifier.empty.fillMaxSize()) {
             PaneBar(state, send)
+            if LocalInColumns.current { HorizontalDivider(color: Color(0xFF3A3F4B)) }
             // The terminal and the question share what the bar and the keyboard leave, the question at most most of it.
             BoxWithConstraints(Modifier.empty.weight(1).fillMaxWidth()) { space in
                 Column(Modifier.empty.fillMaxSize()) {

@@ -53,12 +53,15 @@ private func Columns(_ list: NavEntry, _ detail: NavEntry?) {
     Box(Modifier.empty.fillMaxSize().background(Color(0xFF000000 | materialTerminalBackground)).statusBarsPadding()) {
         Row(Modifier.empty.fillMaxSize()) {
             Box(Modifier.empty.width(320).fillMaxHeight()) {
-                CompositionLocalProvider(LocalOpenTerminalId.provides(openTerminalId(detail?.key))) { list.content() }
+                CompositionLocalProvider(LocalOpenTerminalId.provides(openTerminalId(detail?.key)), LocalInColumns.provides(true)) { list.content() }
             }
-            VerticalDivider()
+            // The same edge under either appearance: the list may be light, the terminal is always dark.
+            VerticalDivider(color: Color(0xFF3A3F4B))
             Box(Modifier.empty.weight(1).fillMaxHeight()) {
                 key(detail?.contentKey ?? "") {
-                    if let detail { detail.content() } else { NothingOpen() }
+                    CompositionLocalProvider(LocalInColumns.provides(true)) {
+                        if let detail { detail.content() } else { NothingOpen() }
+                    }
                 }
             }
         }

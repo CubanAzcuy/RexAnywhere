@@ -37,6 +37,8 @@ func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
 private func SessionsBar(_ serverName: String, _ send: EventSink<SessionsEvent>) {
     let open = remember { mutableStateOf(false) }
     let background = MaterialThemeValues.colorScheme.background
+    // Between two columns the room for the status bar is made already; a scaffold's bar does not hear of that.
+    let insets: WindowInsets? = LocalInColumns.current ? .zero : nil
     TopAppBar(title: {
         Row(horizontalArrangement: .spacedBy(12), verticalAlignment: .center) {
             Icon(imageVector: serverIcon, contentDescription: nil, tint: MaterialThemeValues.colorScheme.onSurfaceVariant)
@@ -50,7 +52,7 @@ private func SessionsBar(_ serverName: String, _ send: EventSink<SessionsEvent>)
                 DropdownMenuItem(text: { Text("Servers", size: 16) }, onClick: { open.value = false; send(.serversClicked) })
             }
         }
-    }, colors: TopAppBarDefaults.topAppBarColors(containerColor: background, scrolledContainerColor: background))
+    }, windowInsets: insets, colors: TopAppBarDefaults.topAppBarColors(containerColor: background, scrolledContainerColor: background))
 }
 
 @Composable
