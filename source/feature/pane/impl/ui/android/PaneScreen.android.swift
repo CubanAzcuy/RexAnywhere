@@ -129,23 +129,24 @@ private func ScrollControl(_ state: PaneState, _ send: EventSink<PaneEvent>, _ m
 /// The scroll control in one line, the arrows at the end where they stay; how far back and the way to the end come before them.
 @Composable
 private func ScrollRow(_ state: PaneState, _ send: EventSink<PaneEvent>, _ modifier: Modifier) {
-    Row(modifier.padding(vertical: 2), horizontalArrangement: .spacedBy(8, alignment: .end), verticalAlignment: .center) {
+    Row(modifier.padding(vertical: 2), horizontalArrangement: .spacedBy(6, alignment: .end), verticalAlignment: .center) {
         if state.scrolledBack > 0 {
-            Text("\(state.scrolledBack) back", modifier: Modifier.empty.weight(1), size: 13, color: Color(0xFFA9AFBC), textAlign: .end, overflow: .ellipsis,
-                 softWrap: false, maxLines: 1)
+            Text("\(state.scrolledBack)\nback", modifier: Modifier.empty.weight(1), size: 12, color: Color(0xFFA9AFBC), textAlign: .end,
+                 lineHeight: .sp(15), maxLines: 2)
         }
         if state.scrolledBack > 0 || state.isJumpingToLatest {
-            ScrollButton(latestIcon, "Latest", isEnabled: !state.isJumpingToLatest, isBusy: state.isJumpingToLatest) { send(.latestClicked) }
+            ScrollButton(latestIcon, "Latest", isEnabled: !state.isJumpingToLatest, isBusy: state.isJumpingToLatest, size: 44) { send(.latestClicked) }
         }
-        ScrollButton(upIcon, "Earlier", isEnabled: true, isBusy: state.scrolling == .older) { send(.olderClicked) }
-        ScrollButton(downIcon, "Later", isEnabled: state.scrolledBack > 0, isBusy: state.scrolling == .newer && !state.isJumpingToLatest) { send(.newerClicked) }
+        ScrollButton(upIcon, "Earlier", isEnabled: true, isBusy: state.scrolling == .older, size: 44) { send(.olderClicked) }
+        ScrollButton(downIcon, "Later", isEnabled: state.scrolledBack > 0, isBusy: state.scrolling == .newer && !state.isJumpingToLatest, size: 44) { send(.newerClicked) }
     }
 }
 
 /// Round, and see-through enough to read what is under it. A spinner takes the arrow's place while its scroll is on the way.
 @Composable
-private func ScrollButton(_ image: ImageVector, _ label: String, isEnabled: Bool, isBusy: Bool, onClick: @escaping () -> Void) {
-    Surface(onClick: onClick, modifier: Modifier.empty.size(48), enabled: isEnabled, shape: .circle,
+private func ScrollButton(_ image: ImageVector, _ label: String, isEnabled: Bool, isBusy: Bool, size: CGFloat = 48,
+                          onClick: @escaping () -> Void) {
+    Surface(onClick: onClick, modifier: Modifier.empty.size(size), enabled: isEnabled, shape: .circle,
             color: isEnabled || isBusy ? Color(0xB83A4050) : Color(0x702B2F38),
             contentColor: isEnabled || isBusy ? Color(0xFFF0F1F5) : Color(0x60F0F1F5)) {
         Box(Modifier.empty.fillMaxSize(), contentAlignment: .center) {
