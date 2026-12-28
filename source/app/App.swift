@@ -131,13 +131,19 @@ private func AlertEffects(_ component: AppComponent, _ backStack: NavBackStack) 
             component.alerts.requested.value = nil
         }
     }
-    let permission = rememberPermissionState(.notifications) { _ in component.alerts.retryConnection() }
+    let permission = rememberPermissionState(.notifications) { status in
+        // Only an answer counts. A request that failed says nothing here, and one put away unanswered leaves `denied`: both are asked again.
+        if status != .denied && status != .unavailable { component.servers.setAskedForNotifications() }
+        component.alerts.retryConnection()
+    }
+    if let status = permission.status {
+        SideEffect { component.servers.setNotificationsBlocked([.denied, .shouldShowRationale, .permanentlyDenied].contains(status)) }
+    }
     var isConnected = false
     if case .connected = component.rex.link { isConnected = true }
-    // Asked the first time a server has answered. A no is not asked about again.
+    // Asked the first time a server has answered, until there is an answer. A no is not asked about again.
     if isConnected && permission.status == .denied && component.servers.notifiesWhenWaiting && !component.servers.askedForNotifications {
         LaunchedEffect(true) { _ in
-            component.servers.setAskedForNotifications()
             permission.launchPermissionRequest()
         }
     }

@@ -46,6 +46,9 @@ public final class StoredServers: ServersRepository, Instantiable, @unchecked Se
     public func setNotifiesWhenWaiting(_ notifies: Bool) { write { $0.notifies = notifies } }
     public var askedForNotifications: Bool { saved.value.asked ?? false }
     public func setAskedForNotifications() { write { $0.asked = true } }
+    private let blocked = mutableStateOf(false)
+    public var areNotificationsBlocked: Bool { blocked.value }
+    public func setNotificationsBlocked(_ isBlocked: Bool) { if blocked.value != isBlocked { blocked.value = isBlocked } }
     public var onChange: (() -> Void)?
 
     private func write(_ change: (inout Saved) -> Void) {

@@ -31,19 +31,28 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
                 }
             }
         }
-        Card { NotifyRow(state.notifies, send) }
+        Card { NotifyRow(state.notifies, isBlocked: state.notificationsOff, send) }
     }
 }
 
 /// The setting for the alerts. On Apple they come while the app runs.
 @Composable
-private func NotifyRow(_ isOn: Bool, _ send: EventSink<ServersEvent>) {
+private func NotifyRow(_ isOn: Bool, isBlocked: Bool, _ send: EventSink<ServersEvent>) {
     Row(Modifier.empty.fillMaxWidth().heightIn(min: GroupedSize.row).padding(horizontal: 16, vertical: 8),
         horizontalArrangement: .spacedBy(12), verticalAlignment: .center) {
-        Text("Notify when a terminal waits", modifier: Modifier.empty.weight(1), size: GroupedSize.text + 1, color: LocalColorScheme.current.label)
+        Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(2)) {
+            Text("Notify when a terminal waits", size: GroupedSize.text + 1, color: LocalColorScheme.current.label)
+            if isBlocked { Text(notificationsOffText, size: GroupedSize.text - 2, color: LocalColorScheme.current.orange) }
+        }
         Switch(checked: isOn, onCheckedChange: { send(.notifiesChanged($0)) })
     }
 }
+
+#if targetEnvironment(macCatalyst)
+private let notificationsOffText = "Notifications are off for RexAnywhere in System Settings"
+#else
+private let notificationsOffText = "Notifications are off for RexAnywhere in Settings"
+#endif
 
 @Composable
 private func AddressCard(_ state: ServersState, _ send: EventSink<ServersEvent>) {

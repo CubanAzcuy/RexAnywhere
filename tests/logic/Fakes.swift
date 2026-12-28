@@ -101,6 +101,8 @@ final class FakeServers: ServersRepository {
     func setNotifiesWhenWaiting(_ notifies: Bool) { notifiesWhenWaiting = notifies }
     var askedForNotifications = false
     func setAskedForNotifications() { askedForNotifications = true }
+    var areNotificationsBlocked = false
+    func setNotificationsBlocked(_ blocked: Bool) { areNotificationsBlocked = blocked }
     var onChange: (() -> Void)?
 }
 

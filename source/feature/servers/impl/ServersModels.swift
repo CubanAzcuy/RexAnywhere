@@ -10,6 +10,8 @@ public struct ServersState: UiState, Codable {
     public var problem = ""
     /// The setting "Notify when a terminal waits".
     public var notifies = true
+    /// The setting is on, but the system does not let the app notify.
+    public var notificationsOff = false
 
     public init(address: String = "", servers: [SavedServer] = [], problem: String = "", notifies: Bool = true) {
         self.address = address

@@ -41,9 +41,12 @@ public protocol ServersRepository: AnyObject {
     /// Whether to tell with a notification that a terminal waits. On until the person turns it off.
     var notifiesWhenWaiting: Bool { get }
     func setNotifiesWhenWaiting(_ notifies: Bool)
-    /// The system's question about notifications is put once.
+    /// The system's question about notifications is put until the person has answered it.
     var askedForNotifications: Bool { get }
     func setAskedForNotifications()
+    /// The system does not let the app notify, whatever its own setting says. Not kept: the app looks each time it runs.
+    var areNotificationsBlocked: Bool { get }
+    func setNotificationsBlocked(_ blocked: Bool)
     /// Called after each change. For one listener.
     var onChange: (() -> Void)? { get set }
 }

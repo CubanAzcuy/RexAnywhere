@@ -198,12 +198,15 @@ private func SendButton(isSending: Bool, isEnabled: Bool, size: CGFloat, onClick
 
 /// A program's question above the bottom bar: a heading, the question, and a row for each answer. A long one scrolls.
 @Composable
-public func PromptCard(_ heading: String, question: String, options: [PromptChoice], onSelect: @escaping (Int) -> Void) {
+public func PromptCard(_ heading: String, context: [String] = [], question: String, options: [PromptChoice], onSelect: @escaping (Int) -> Void) {
     let shape = Shape.continuous(16)
     Column(Modifier.empty.fillMaxWidth().padding(horizontal: 10, vertical: 8).clip(shape).background(TerminalChrome.bar, shape: shape)
         .border(1, Color(0xFF3D4452), shape: shape).heightIn(max: 320).verticalScroll(rememberScrollState()).padding(12),
            verticalArrangement: .spacedBy(8)) {
         Text(heading, size: 12, fontWeight: .semiBold, color: TerminalChrome.secondary, letterSpacing: .sp(0.6))
+        if !context.isEmpty {
+            Text(textPresentation(context.joined(separator: "\n")), size: 12, fontDesign: .monospaced, color: TerminalChrome.secondary, lineHeight: .sp(16))
+        }
         if !question.isEmpty { Text(textPresentation(question), size: 16, fontWeight: .semiBold, color: .white) }
         for option in options {
             key(option.number) { PromptOptionRow(option) { onSelect(option.number) } }
@@ -215,10 +218,13 @@ public struct PromptChoice: Hashable {
     public var number: Int
     public var text: String
     public var isPointed: Bool
+    /// What the program wrote under the answer to explain it.
+    public var detail: String
 
-    public init(number: Int, text: String, isPointed: Bool) {
+    public init(number: Int, text: String, detail: String = "", isPointed: Bool) {
         self.number = number
         self.text = text
+        self.detail = detail
         self.isPointed = isPointed
     }
 }
@@ -232,6 +238,9 @@ private func PromptOptionRow(_ option: PromptChoice, onClick: @escaping () -> Vo
         Box(Modifier.empty.size(28).background(TerminalChrome.field, shape: .continuous(6)), contentAlignment: .center) {
             Text("\(option.number)", size: 15, fontWeight: .semiBold, fontDesign: .monospaced, color: TerminalChrome.text)
         }
-        Text(textPresentation(option.text), modifier: Modifier.empty.weight(1), size: 16, color: .white)
+        Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(2)) {
+            Text(textPresentation(option.text), size: 16, color: .white)
+            if !option.detail.isEmpty { Text(textPresentation(option.detail), size: 13, color: TerminalChrome.secondary) }
+        }
     }
 }

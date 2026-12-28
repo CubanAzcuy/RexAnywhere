@@ -102,7 +102,8 @@ private func PaneTopBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
 @Composable
 func QuestionCard(_ prompt: Prompt, _ terminal: RexTerminal?, _ send: EventSink<PaneEvent>) {
     let heading = terminal?.status?.waiting == .permission ? "PERMISSION REQUIRED" : "QUESTION"
-    PromptCard(heading, question: prompt.questionWithContext, options: prompt.options.map { PromptChoice(number: $0.number, text: $0.text, isPointed: $0.isPointed) }) { number in
+    PromptCard(heading, context: prompt.context, question: prompt.question,
+                  options: prompt.options.map { PromptChoice(number: $0.number, text: $0.text, detail: $0.detail, isPointed: $0.isPointed) }) { number in
         if let option = prompt.options.first(where: { $0.number == number }) { send(.optionClicked(option)) }
     }
 }

@@ -136,11 +136,14 @@ private func MacQuickRow(_ title: String, _ replies: [String], onReply: @escapin
 
 /// A program's question with its answers, small, at the panel's lower left.
 @Composable
-public func MacPromptCard(_ heading: String, question: String, options: [PromptChoice], onSelect: @escaping (Int) -> Void) {
+public func MacPromptCard(_ heading: String, context: [String] = [], question: String, options: [PromptChoice], onSelect: @escaping (Int) -> Void) {
     let shape = Shape.continuous(10)
     Column(Modifier.empty.padding(horizontal: 10, vertical: 8).widthIn(max: 520).fillMaxWidth().clip(shape).background(Color(0xFF151C25), shape: shape)
         .border(1, MacPanel.border, shape: shape).heightIn(max: 300).verticalScroll(rememberScrollState()).padding(10), verticalArrangement: .spacedBy(5)) {
         Text(heading, size: 11, fontWeight: .semiBold, color: MacPanel.dim, letterSpacing: .sp(0.5))
+        if !context.isEmpty {
+            Text(textPresentation(context.joined(separator: "\n")), size: 11, color: MacPanel.dim, fontFamily: MacPanel.font, lineHeight: .sp(14))
+        }
         if !question.isEmpty { Text(textPresentation(question), size: 13, fontWeight: .semiBold, color: .white) }
         for option in options {
             key(option.number) { MacPromptOption(option) { onSelect(option.number) } }
@@ -157,7 +160,10 @@ private func MacPromptOption(_ option: PromptChoice, onClick: @escaping () -> Vo
         .border(option.isPointed ? 1.5 : 0, option.isPointed ? TerminalChrome.accent : .transparent, shape: shape).hoverable(source)
         .clickable(role: .button, onClick).padding(horizontal: 8, vertical: 4), horizontalArrangement: .spacedBy(10), verticalAlignment: .center) {
         Text("\(option.number)", size: 12, fontWeight: .semiBold, fontDesign: .monospaced, color: MacPanel.secondary)
-        Text(textPresentation(option.text), modifier: Modifier.empty.weight(1), size: 13, color: .white)
+        Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(1)) {
+            Text(textPresentation(option.text), size: 13, color: .white)
+            if !option.detail.isEmpty { Text(textPresentation(option.detail), size: 11, color: MacPanel.secondary) }
+        }
     }
 }
 #endif
