@@ -102,7 +102,8 @@ public struct PanePresenter: Presenter, Instantiable {
                 }
             case .optionClicked(let option):
                 markAnswered(shown.value, of: terminal)
-                add(.key(TerminalKey(Character(String(option.number)), ctrl: false)), to: terminal, scrolledBack)
+                if option.keys.isEmpty { add(.key(TerminalKey(Character(String(option.number)), ctrl: false)), to: terminal, scrolledBack) }
+                else { add(.typed(option.keys), to: terminal, scrolledBack) }
             case .filesPicked(let files):
                 if let terminal, !files.isEmpty {
                     scrolledBack.value = 0              // their paths are typed in, and a program jumps to its end on input

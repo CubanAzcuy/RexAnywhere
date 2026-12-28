@@ -93,3 +93,52 @@ final class PromptWholeQuestionTests: XCTestCase {
         XCTAssertEqual(prompt.context, [])
     }
 }
+
+/// Questions without numbers: a menu the arrow keys move in, and a typed yes or no.
+final class PromptWithoutNumbersTests: XCTestCase {
+    func testArrowMenuIsAnsweredWithArrowsAndEnter() throws {
+        let screen = """
+        ────────────────────────────────────────
+         Trust this folder?
+
+         /private/tmp/qtest
+
+         Files here can run code without asking. Learn more
+
+         ❯ No, exit
+           Yes, I trust this folder
+
+         enter to confirm · esc to cancel
+        """
+        let prompt = try XCTUnwrap(Prompt(in: screen))
+        XCTAssertEqual(prompt.options.map(\.text), ["No, exit", "Yes, I trust this folder"])
+        XCTAssertEqual(prompt.options.map(\.isPointed), [true, false])
+        XCTAssertEqual(prompt.options.map(\.typed), ["\r", "\u{1B}[B\r"])
+        XCTAssertEqual(prompt.question, "Files here can run code without asking. Learn more")
+        XCTAssertEqual(prompt.context, ["Trust this folder?", "/private/tmp/qtest"])
+    }
+
+    func testPointerOnALaterAnswerGoesUp() throws {
+        let prompt = try XCTUnwrap(Prompt(in: "Pick a theme\n\n  Dark\n  Light\n❯ System\n\n↑/↓ to navigate · enter to select"))
+        XCTAssertEqual(prompt.options.map(\.typed), ["\u{1B}[A\u{1B}[A\r", "\u{1B}[A\r", "\r"])
+    }
+
+    func testAShellPromptIsNoMenu() {
+        XCTAssertNil(Prompt(in: "file1\nfile2\n\nsome output\nmore output\n❯ git status"))
+        XCTAssertNil(Prompt(in: "one\n\ntwo\nthree\n> ls -la\n"))
+    }
+
+    func testYesOrNoOnTheLastLine() throws {
+        let prompt = try XCTUnwrap(Prompt(in: "$ rm -i notes.txt\nOverwrite notes.txt? [y/N] "))
+        XCTAssertEqual(prompt.question, "Overwrite notes.txt?")
+        XCTAssertEqual(prompt.options.map(\.text), ["Yes", "No"])
+        XCTAssertEqual(prompt.options.map(\.typed), ["y\r", "n\r"])
+        XCTAssertEqual(prompt.options.map(\.isPointed), [false, true])
+        XCTAssertEqual(try XCTUnwrap(Prompt(in: "Continue (yes/no)?")).options.map(\.typed), ["yes\r", "no\r"])
+        XCTAssertNil(Prompt(in: "Continue? [y/N]\nn\n$ "))
+    }
+
+    func testNumberedAnswersStillTypeTheirDigit() throws {
+        XCTAssertEqual(try XCTUnwrap(Prompt(in: "Pick one\n❯ 1. Yes\n  2. No")).options.map(\.typed), ["1", "2"])
+    }
+}

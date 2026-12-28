@@ -15,6 +15,10 @@ public struct Prompt: Hashable, Sendable {
         public var isPointed: Bool
         /// What the program wrote under the answer to explain it.
         public var detail: String = ""
+        /// What to type to give this answer; nothing means its digit.
+        public var keys: String = ""
+        /// What the terminal gets when this answer is chosen.
+        public var typed: String { keys.isEmpty ? String(number) : keys }
     }
     /// The whole question, its wrapped lines joined.
     public var question: String
@@ -32,6 +36,85 @@ public struct Prompt: Hashable, Sendable {
     /// The question at the end of `screen`, if what is there is one. A list without a pointer is only a list, so it gives nil.
     public init?(in screen: String) {
         let lines = screen.split(separator: "\n", omittingEmptySubsequences: false).suffix(60).map { Self.withoutFrame($0) }
+        if let numbered = Prompt(numberedIn: lines) { self = numbered }
+        else if let menu = Self.menu(in: lines) { self = menu }
+        else if let yesNo = Self.yesNo(in: lines) { self = yesNo }
+        else { return nil }
+    }
+
+    private init(question: String, context: [String], options: [Option], above: [String]) {
+        self.question = question
+        self.context = context
+        self.options = options
+        self.above = above
+    }
+
+    /// A menu without numbers, which the arrow keys move in and Enter chooses:
+    ///
+    ///      Trust this folder?
+    ///
+    ///      ❯ No, exit
+    ///        Yes, I trust this folder
+    ///
+    ///      enter to confirm · esc to cancel
+    ///
+    /// Only with such a line of hints under it: a shell's own prompt sign with output above it looks the same otherwise.
+    private static func menu(in lines: [String]) -> Prompt? {
+        guard let pointed = lines.lastIndex(where: { isPointedAnswer($0) }) else { return nil }
+        var first = pointed, last = pointed
+        while first > lines.startIndex, isPlainAnswer(lines[first - 1]) { first -= 1 }
+        while last < lines.endIndex - 1, isPlainAnswer(lines[last + 1]) { last += 1 }
+        let below = lines[(last + 1)...].filter { !isBlank($0) }
+        guard (2...8).contains(last - first + 1), below.count <= 3, below.contains(where: { isHint($0) }) else { return nil }
+        guard first > lines.startIndex, isBlank(lines[first - 1]) || isRule(lines[first - 1]) else { return nil }
+        let options = (first...last).map { index in
+            let steps = index - pointed
+            let arrows = String(repeating: steps < 0 ? "\u{1B}[A" : "\u{1B}[B", count: abs(steps))
+            return Option(number: index - first + 1, text: index == pointed ? String(lines[index].trimmed.dropFirst()).trimmed : lines[index].trimmed,
+                          isPointed: index == pointed, keys: arrows + "\r")
+        }
+        let asked = asked(above: Array(lines[..<first]))
+        return Prompt(question: asked.question, context: asked.context, options: options,
+                      above: Array(lines[..<first].map { $0.trimmed }.filter { !$0.isEmpty }.suffix(8)))
+    }
+
+    /// `❯ No, exit`: the pointer, a space, words that aren't a numbered answer.
+    private static func isPointedAnswer(_ line: String) -> Bool {
+        let text = line.trimmed
+        guard let first = text.first, pointers.contains(first), text.dropFirst().first == " " else { return false }
+        let words = String(text.dropFirst()).trimmed
+        return !words.isEmpty && words.count <= 70 && option(words) == nil
+    }
+
+    private static func isPlainAnswer(_ line: String) -> Bool {
+        let text = line.trimmed
+        guard let first = text.first, !pointers.contains(first), !isRule(line), !isHint(line) else { return false }
+        return text.count <= 70
+    }
+
+    /// `enter to confirm · esc to cancel`.
+    private static func isHint(_ line: String) -> Bool {
+        let text = line.lowercased()
+        return text.contains("enter to ") || text.contains("esc to ") || text.contains("to navigate") || text.contains("to select")
+    }
+
+    /// `Overwrite the file? [y/N]` on the last line, where the program waits for a typed answer.
+    private static func yesNo(in lines: [String]) -> Prompt? {
+        guard let last = lines.lastIndex(where: { !isBlank($0) }) else { return nil }
+        var text = lines[last].trimmed
+        while let end = text.last, end == ":" || end == "?" || end == " " { text.removeLast() }
+        let forms: [(String, String, String, Bool)] = [("[y/n]", "y", "n", false), ("(y/n)", "y", "n", false), ("[yes/no]", "yes", "no", false), ("(yes/no)", "yes", "no", false)]
+        guard let form = forms.first(where: { text.lowercased().hasSuffix($0.0) }) else { return nil }
+        let written = String(text.suffix(form.0.count))
+        let question = String(text.dropLast(form.0.count)).trimmed
+        guard !question.isEmpty else { return nil }
+        let options = [Option(number: 1, text: "Yes", isPointed: written.contains("Y"), keys: form.1 + "\r"),
+                       Option(number: 2, text: "No", isPointed: written.contains("N") || !written.contains("Y"), keys: form.2 + "\r")]
+        return Prompt(question: question, context: [], options: options,
+                      above: Array(lines[...last].map { $0.trimmed }.filter { !$0.isEmpty }.suffix(8)))
+    }
+
+    private init?(numberedIn lines: [String]) {
         guard let last = lines.lastIndex(where: { Self.option($0) != nil }) else { return nil }
         // Upwards from the last answer, over lines that continue one, to answer 1.
         var options: [Option] = [], index = last, below = ""
@@ -100,7 +183,7 @@ public struct Prompt: Hashable, Sendable {
         rest = rest.dropFirst(digits.count)
         guard rest.first == "." || rest.first == ")", rest.dropFirst().first == " " else { return nil }
         let text = String(rest.dropFirst()).trimmed
-        return text.isEmpty ? nil : Option(number: number, text: text, isPointed: isPointed)
+        return text.isEmpty ? nil : Option(number: number, text: text, isPointed: isPointed, detail: "", keys: "")
     }
 
     /// Without the border of a box drawn around it.
