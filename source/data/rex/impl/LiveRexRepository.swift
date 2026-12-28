@@ -12,6 +12,9 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
 
     private let linkState = mutableStateOf(RexLink.none)
     private let snapshotState = mutableStateOf(RexSnapshot())
+    /// The first read of a server, while it goes on. It is shown when it is whole: rows that appeared bare and grew, one request after
+    /// the other, moved under a finger that was about to tap one.
+    private var firstRead: RexSnapshot?
     private var control: RexControl?
     /// Where `control` goes, for the data connections.
     private var endpoint: RexEndpoint?
@@ -63,6 +66,7 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         control?.close()
         control = nil
         link = .none
+        firstRead = nil
         snapshot = RexSnapshot()
     }
 
@@ -91,6 +95,7 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
                 link = .connecting(address)
             } catch {
                 guard !Task.isCancelled else { return }
+                firstRead = nil
                 link = .failed(address, reason: describe(error))
                 // A certificate that does not pass will not pass in two seconds either: the person has to look, and connects again.
                 if case WebSocketError.certificate = error { return }
@@ -105,17 +110,30 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
     private func readEverything(_ control: RexControl) async throws {
         // Events start with this call, so nothing that happens from here on is missed; a change seen twice does no harm.
         let listed = try await control.call("session.attach_all", ["event_scope": "all"])
-        snapshot = snapshot.listing(listed["sessions"])
+        // After a lost link what was last seen stays on the screen, and changes where it stands.
+        if snapshot.sessions.isEmpty { firstRead = snapshot.listing(listed["sessions"]) } else { snapshot = snapshot.listing(listed["sessions"]) }
         // All of each again: what a program said while the link was down is not repeated.
-        for session in snapshot.sessions { await readView(of: session.id, control, again: true) }
+        for session in current.sessions { await readView(of: session.id, control, again: true) }
+        // Cancelled: `firstRead` is another connection's by now, or nobody's.
+        guard !Task.isCancelled, let read = firstRead else { return }
+        firstRead = nil
+        snapshot = read
+    }
+
+    /// What is known of the server: what is shown, or what the first read has so far.
+    private var current: RexSnapshot { firstRead ?? snapshot }
+
+    @MainActor
+    private func change(_ next: (RexSnapshot) -> RexSnapshot) {
+        if let read = firstRead { firstRead = next(read) } else { snapshot = next(snapshot) }
     }
 
     @MainActor
     private func readView(of sessionId: String, _ control: RexControl, again: Bool = false) async {
         guard let view = try? await control.call("session.view", ["session_id": .string(sessionId)]) else { return }
-        let known = Set(snapshot.terminals.map(\.id))
-        snapshot = snapshot.viewing(view)
-        for terminal in snapshot.sessions.first(where: { $0.id == sessionId })?.terminals ?? [] where again || !known.contains(terminal.id) || terminal.program.isEmpty {
+        let known = Set(current.terminals.map(\.id))
+        change { $0.viewing(view) }
+        for terminal in current.sessions.first(where: { $0.id == sessionId })?.terminals ?? [] where again || !known.contains(terminal.id) || terminal.program.isEmpty {
             await readDetails(of: terminal, control)
         }
     }
@@ -127,14 +145,14 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         async let title = parts.contains("title") ? try? control.callBlock(prefix + "title", session: terminal.sessionId, block: terminal.id) : nil
         async let process = parts.contains("process") ? try? control.callBlock(prefix + "process", session: terminal.sessionId, block: terminal.id) : nil
         let (newStatus, newTitle, newProcess) = await (status, title, process)
-        snapshot = snapshot.updating(terminal: terminal.id) {
+        change { $0.updating(terminal: terminal.id) {
             if let newStatus { $0.status = ProgramStatus(records: newStatus["records"]) }
             if let newTitle { $0.title = newTitle["title"].string ?? "" }
             if let front = newProcess?["foreground"] ?? newProcess?["child"], !front.isNull {
                 $0.program = front["name"].string ?? ""
                 $0.directory = shortened(front["cwd"].string ?? "", home: newProcess?["home"].string ?? "")
             }
-        }
+        } }
     }
 
     @MainActor
