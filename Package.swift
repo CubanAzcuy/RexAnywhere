@@ -69,7 +69,7 @@ let package = Package(
         module("CoreNavigation", "source/core/navigation", [navigation], di: false),
         module("CorePresenter", "source/core/presenter", ["CoreNavigation", navigation, runtime, safeDI]),
         // The Rex protocol, with nothing of the app in it: a WebSocket of our own, then the control connection over it.
-        module("CoreWebSocket", "source/core/websocket", zlib, di: false, linker: webSocketLibraries),
+        module("CoreWebSocket", "source/core/websocket", zlib + (folders == "android" ? [platformBridge] : []), di: false, linker: webSocketLibraries),       // Java's TLS
         module("CoreRex", "source/core/rex", ["CoreWebSocket"], di: false),
         module("CorePrompts", "source/core/prompts", di: false),
         // For the tests of the logic only the plain files of its folder, without the screens' library.

@@ -48,6 +48,8 @@ public enum WebSocketError: Error, Equatable, Sendable {
     /// It answered, but not with a WebSocket: `status` is the HTTP status, `body` what it said.
     case refused(status: Int, body: String)
     case notAWebSocket(String)
+    /// The server's certificate did not pass: not trusted, out of date, or for another name. Trying again does not help.
+    case certificate(String)
     /// This platform can't open that kind of address yet.
     case unsupported(String)
 }

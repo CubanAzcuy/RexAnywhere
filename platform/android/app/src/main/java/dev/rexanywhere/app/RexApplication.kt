@@ -15,6 +15,7 @@ class RexApplication : Application() {
         super.onCreate()
         PlatformBridge.add(DocumentsPlugin())
         PlatformBridge.add(AlertsPlugin())
+        PlatformBridge.add(TlsPlugin())
         Alerts.watch(this)
     }
 }

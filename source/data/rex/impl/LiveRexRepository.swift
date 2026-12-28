@@ -92,6 +92,8 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
             } catch {
                 guard !Task.isCancelled else { return }
                 link = .failed(address, reason: describe(error))
+                // A certificate that does not pass will not pass in two seconds either: the person has to look, and connects again.
+                if case WebSocketError.certificate = error { return }
             }
             control?.close()
             control = nil

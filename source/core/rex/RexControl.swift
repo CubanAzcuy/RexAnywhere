@@ -210,6 +210,7 @@ public func describe(_ error: Error) -> String {
         return status == 403 ? "The server doesn't let this device in. \(body)" : "That is not a Rex server (it answered \(status))."
     case WebSocketError.notAWebSocket(let why): return "That is not a Rex server: \(why)."
     case WebSocketError.unsupported(let why): return why + "."
+    case WebSocketError.certificate(let why): return "The server's certificate is not trusted: \(why)."
     default: return "\(error)"
     }
 }

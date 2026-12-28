@@ -14,7 +14,7 @@ It is not a terminal emulator yet: the screen is read as text, without colours.
 ## Connect
 
 Type the server's address: `https://rex.my-tailnet.ts.net`, `http://100.64.0.7:7777`, or on the server's own computer `unix:///path/to/server.sock`.
-Started from a Rex terminal on a Mac, the app finds that server by itself. `https` works on Apple's systems only for now.
+Started from a Rex terminal on a Mac, the app finds that server by itself. `https` works on Apple's systems and Android, not yet on Linux.
 
 ## Build
 
