@@ -95,7 +95,7 @@ public struct Prompt: Hashable, Sendable {
     /// `enter to confirm · esc to cancel`.
     private static func isHint(_ line: String) -> Bool {
         let text = line.lowercased()
-        return text.contains("enter to ") || text.contains("esc to ") || text.contains("to navigate") || text.contains("to select")
+        return ["enter to ", "esc to ", "to navigate", "to select"].contains { text.has($0) }
     }
 
     /// `Overwrite the file? [y/N]` on the last line, where the program waits for a typed answer.
@@ -108,8 +108,8 @@ public struct Prompt: Hashable, Sendable {
         let written = String(text.suffix(form.0.count))
         let question = String(text.dropLast(form.0.count)).trimmed
         guard !question.isEmpty else { return nil }
-        let options = [Option(number: 1, text: "Yes", isPointed: written.contains("Y"), keys: form.1 + "\r"),
-                       Option(number: 2, text: "No", isPointed: written.contains("N") || !written.contains("Y"), keys: form.2 + "\r")]
+        let options = [Option(number: 1, text: "Yes", isPointed: written.contains(Character("Y")), keys: form.1 + "\r"),
+                       Option(number: 2, text: "No", isPointed: written.contains(Character("N")) || !written.contains(Character("Y")), keys: form.2 + "\r")]
         return Prompt(question: question, context: [], options: options,
                       above: Array(lines[...last].map { $0.trimmed }.filter { !$0.isEmpty }.suffix(8)))
     }
@@ -197,6 +197,12 @@ public struct Prompt: Hashable, Sendable {
 }
 
 extension String {
+    /// Whether `part` stands somewhere in it (the standard library alone has no such search).
+    func has(_ part: String) -> Bool {
+        let all = Array(self), wanted = Array(part)
+        guard !wanted.isEmpty, all.count >= wanted.count else { return false }
+        return (0...(all.count - wanted.count)).contains { Array(all[$0..<($0 + wanted.count)]) == wanted }
+    }
     var trimmed: String {
         var text = Substring(self)
         while text.first?.isWhitespace == true { text = text.dropFirst() }
