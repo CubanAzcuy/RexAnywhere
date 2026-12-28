@@ -23,9 +23,15 @@ func MacPaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
         .onPreviewKeyEvent { macKeyPressed($0, send, clipboard: clipboard) }.focusable()
         .pointerInput(true) { scope in try await scope.detectTapGestures(onPress: { _, _ in await MainActor.run { _ = focus.requestFocus() } }) }) {
         MacDetailTitle(state, wraps: wraps, send)
-        TerminalView(state.screen, wraps: wraps, modifier: Modifier.empty.weight(1).fillMaxWidth(), textSize: MacPanel.textSize, lineHeight: MacPanel.lineHeight,
-                     insets: EdgeInsets(start: 11, top: 4, end: 8, bottom: 6), family: MacPanel.font, onHistoryScroll: historyScroll(state, send),
+        Box(Modifier.empty.weight(1).fillMaxWidth()) {
+            TerminalView(state.screen, wraps: wraps, modifier: Modifier.empty.fillMaxSize(), textSize: MacPanel.textSize, lineHeight: MacPanel.lineHeight,
+                         insets: EdgeInsets(start: 11, top: 4, end: 8, bottom: 6), family: MacPanel.font, onHistoryScroll: historyScroll(state, send),
                          onLongPress: { send(.selectTextClicked) })
+            if state.scrolling == .older { LoadingLine("Loading earlier…", Modifier.empty.align(.topCenter)) }
+            if state.scrolling == .newer { LoadingLine("Loading later…", Modifier.empty.align(.bottomCenter)) }
+            if state.scrollsHistory { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
+        }
+        if let upload = state.upload { UploadLine(upload) }
         if let prompt = state.prompt { MacQuestion(prompt, state.terminal, send) }
         MacTray(state, send)
     }
@@ -47,6 +53,7 @@ private func MacDetailTitle(_ state: PaneState, wraps: Bool, _ send: EventSink<P
                  maxLines: 1)
             if !beside.isEmpty { Text(beside, size: 12, color: MacPanel.dim, overflow: .ellipsis, softWrap: false, maxLines: 1) }
         }
+        AttachButton(state.terminal != nil && state.upload == nil, size: 24, background: .transparent, pointSize: 14, send)
         MacTextButton("Keys", isOn: state.tray == .keys) { send(.trayClicked(.keys)) }
         MacTextButton("Quick", isOn: state.tray == .quick) { send(.trayClicked(.quick)) }
         Menu(items: [MenuItem("Select Text", systemImage: "selection.pin.in.out") { send(.selectTextClicked) },
