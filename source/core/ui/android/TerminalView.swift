@@ -47,8 +47,8 @@ private func terminalString(_ screen: TerminalScreen) -> AnnotatedString {
     for (index, line) in screen.lines.enumerated() {
         if index > 0 { builder.append("\n") }
         for run in line.runs {
-            if run.style == .plain { builder.append(materialPlainSymbols(run.text)) }
-            else { builder.withStyle(spanStyle(run.style)) { $0.append(materialPlainSymbols(run.text)) } }
+            if run.style == .plain { builder.append(run.text) }
+            else { builder.withStyle(spanStyle(run.style)) { $0.append(run.text) } }
         }
     }
     return builder.toAnnotatedString()

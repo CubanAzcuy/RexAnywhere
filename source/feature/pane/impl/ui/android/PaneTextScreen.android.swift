@@ -56,13 +56,13 @@ private func ModeRow(_ mode: TextMode, _ send: EventSink<PaneTextEvent>) {
     }
 }
 
-/// Opens at the end, as the terminal does, with the signs the font lacks drawn as the terminal draws them. Copy All copies the text as the server
-/// gave it; a selection copies what is shown.
+/// Opens at the end, as the terminal does. The text is the server's own, so that a selection copies what the program wrote; the signs
+/// JetBrains Mono lacks are in the app's copy of the font.
 @Composable
 private func SelectableText(_ text: String) {
     let down = rememberScrollState()
     let isPlaced = remember { mutableStateOf(false) }
-    let blocks = remember(text) { textBlocks(materialPlainSymbols(text)) }
+    let blocks = remember(text) { textBlocks(text) }
     LaunchedEffect(down.maxValue) { _ in
         if !isPlaced.value, down.maxValue > 0 {
             down.scrollTo(down.maxValue)

@@ -1,3 +1,7 @@
 JetBrains Mono (the terminal's font)
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 SIL Open Font License, Version 1.1: https://scripts.sil.org/OFL
+
+Changed for this app (2026-12-28): character-map entries added or changed, so that signs terminal programs print
+(U+23FA 23F5 23F8 23F9 276F 23BF 2733 2734 273B 273D 2747 2722 2217 2714 2716 2718 2610 2611 2612) show a like glyph
+of this font at the width of a letter. No outlines were changed.
