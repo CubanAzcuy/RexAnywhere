@@ -97,7 +97,7 @@ public func App(_ component: AppComponent) {
         Box(Modifier.empty.fillMaxSize()) {
             AppNavigation(backStack, decorators: [rememberSaveableStateHolderNavEntryDecorator(), retained], entry: entryProvider {
                 $0.entry(Servers.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.list] }) { ServersRoute(component.serversPresenter, navigator: navigator(backStack, for: $0, twoColumns)) }
-                $0.entry(Sessions.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.list] }) { SessionsRoute(component.sessionsPresenter, navigator: navigator(backStack, for: $0, twoColumns)) }
+                $0.entry(Sessions.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.sidebar] }) { SessionsRoute(component.sessionsPresenter, navigator: navigator(backStack, for: $0, twoColumns)) }
                 $0.entry(Pane.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }) { PaneRoute(component.panePresenter, key: $0, navigator: navigator(backStack, for: $0, twoColumns)) }
                 $0.entry(NewTerminal.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }) { NewTerminalRoute(component.newTerminalPresenter, key: $0, navigator: navigator(backStack, for: $0, twoColumns)) }
                 $0.entry(PaneText.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }) { PaneTextRoute(component.paneTextPresenter, key: $0, navigator: navigator(backStack, for: $0, twoColumns)) }

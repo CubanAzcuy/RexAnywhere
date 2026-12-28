@@ -119,7 +119,8 @@ private func TerminalRow(_ terminal: RexTerminal, _ send: EventSink<SessionsEven
     // A status in one word shares the place's line.
     let below = beside ? "" : detail.count <= 12 ? [detail, place].filter { !$0.isEmpty }.joined(separator: " · ") : place
     let last = !beside && detail.count <= 12 ? "" : detail
-    Row(Modifier.empty.fillMaxWidth().clickable { send(.terminalClicked(terminal)) }.heightIn(min: 60).padding(start: 12, top: 10, end: 10, bottom: 10),
+    let isOpen = LocalOpenTerminalId.current == terminal.id
+    Row(Modifier.empty.fillMaxWidth().background(isOpen ? colors.secondaryContainer : .clear).clickable { send(.terminalClicked(terminal)) }.heightIn(min: 60).padding(start: 12, top: 10, end: 10, bottom: 10),
         verticalAlignment: .center) {
         ProgramBadge(terminal)
         Column(Modifier.empty.weight(1).padding(start: 12), verticalArrangement: .spacedBy(2)) {
