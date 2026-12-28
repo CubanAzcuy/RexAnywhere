@@ -3,6 +3,7 @@ import CoreUI
 import Foundation
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
+import UIKit
 
 /// iPhone, iPad and Mac: the terminal's text, dark as the terminal, selected as anywhere on the system; on the Mac with the mouse, then Cmd-C.
 @Composable
@@ -91,7 +92,14 @@ private func SelectableText(_ text: String) {
 @Composable
 private func LinkList(_ links: [String], _ send: EventSink<PaneTextEvent>) {
     Column(Modifier.empty.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal: 20, vertical: 16)) {
-        Text("Links and Paths", modifier: Modifier.empty.padding(bottom: 8), size: 17, fontWeight: .semiBold)
+        // The Mac's sheet has no swipe and no click beside it that closes it, so it has a button, which Escape presses too.
+        Row(Modifier.empty.fillMaxWidth().padding(bottom: 8), verticalAlignment: .center) {
+            Text("Links and Paths", modifier: Modifier.empty.weight(1), size: 17, fontWeight: .semiBold)
+            Box(Modifier.empty.keyboardShortcut(UIKeyCommand.inputEscape, modifiers: []) { send(.linksDismissed) }
+                .clickable(role: .button) { send(.linksDismissed) }.padding(horizontal: 8, vertical: 6)) {
+                Text("Done", size: 15, fontWeight: .semiBold, color: LocalColorScheme.current.tint)
+            }
+        }
         if links.isEmpty { Text("There are none in this text.", size: 15) }
         for link in links {
             key(link) {
