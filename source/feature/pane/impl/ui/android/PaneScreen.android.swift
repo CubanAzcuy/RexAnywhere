@@ -163,6 +163,9 @@ private func PromptCard(_ prompt: Prompt, isPermission: Bool, maxHeight: CGFloat
     Surface(Modifier.empty.fillMaxWidth().padding(start: 8, end: 8, bottom: 8).heightIn(max: maxHeight), shape: .rounded(16), color: barColor) {
         Column(Modifier.empty.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12), verticalArrangement: .spacedBy(8)) {
             Text(isPermission ? "PERMISSION REQUIRED" : "QUESTION", size: 13, fontWeight: .semibold, color: Color(0xFFFFB454), letterSpacing: .sp(1))
+            if !prompt.context.isEmpty {
+                Text(materialPlainSymbols(prompt.context.joined(separator: "\n")), size: 13, fontFamily: terminalFont, color: Color(0xFFC4C6D0), lineHeight: .sp(18))
+            }
             if !prompt.question.isEmpty { Text(materialPlainSymbols(prompt.question), size: 16, lineHeight: .sp(22)) }
             for option in prompt.options {
                 key(option.number) {
@@ -173,7 +176,12 @@ private func PromptCard(_ prompt: Prompt, isPermission: Bool, maxHeight: CGFloat
                             Box(Modifier.empty.size(28).background(paneColor, shape: .rounded(6)), contentAlignment: .center) {
                                 Text("\(option.number)", size: 15, fontFamily: terminalFont)
                             }
-                            Text(materialPlainSymbols(option.text), modifier: Modifier.empty.weight(1), size: 16, lineHeight: .sp(21))
+                            Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(2)) {
+                                Text(materialPlainSymbols(option.text), size: 16, lineHeight: .sp(21))
+                                if !option.detail.isEmpty {
+                                    Text(materialPlainSymbols(option.detail), size: 13, color: Color(0xFFC4C6D0), lineHeight: .sp(18))
+                                }
+                            }
                         }
                     }
                 }

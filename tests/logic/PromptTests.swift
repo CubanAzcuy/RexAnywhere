@@ -38,3 +38,58 @@ final class PromptTests: XCTestCase {
         XCTAssertNil(Prompt(in: ""))
     }
 }
+
+/// What Claude Code really draws (seen 2026-12-27): the question behind a bar and wrapped, an explanation under each answer.
+final class PromptWholeQuestionTests: XCTestCase {
+    func testWrappedQuestionIsWholeWithItsHeadingAndExplanations() throws {
+        let screen = """
+        ❯ Ask me about fruit.
+
+        ────────────────────────────────────────────────────────────────────────────────
+          Ask  Fruit   Size   Submit
+
+          │ Which fruit should the long-named example program print when it starts up
+          │ for the very first time on a new machine?
+          ❯ 1. Apple
+               Print Apple on first startup.
+            2. Banana
+               Print Banana on first startup.
+            3. Cherry
+               Print Cherry on first startup.
+            4. Type something else
+
+          ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel
+        """
+        let prompt = try XCTUnwrap(Prompt(in: screen))
+        XCTAssertEqual(prompt.question, "Which fruit should the long-named example program print when it starts up for the very first time on a new machine?")
+        XCTAssertEqual(prompt.context, ["Ask  Fruit   Size   Submit"])
+        XCTAssertEqual(prompt.options.map(\.text), ["Apple", "Banana", "Cherry", "Type something else"])
+        XCTAssertEqual(prompt.options.map(\.detail), ["Print Apple on first startup.", "Print Banana on first startup.", "Print Cherry on first startup.", ""])
+    }
+
+    func testPermissionSaysWhatItIsFor() throws {
+        let screen = """
+        ⏺ I'll remove the build folder.
+
+        ────────────────────────────────────────
+         Bash command
+
+           rm -rf build
+           Remove the build folder
+
+         Do you want to proceed?
+         ❯ 1. Yes
+           2. No, and tell Claude what to do differently (esc)
+        """
+        let prompt = try XCTUnwrap(Prompt(in: screen))
+        XCTAssertEqual(prompt.question, "Do you want to proceed?")
+        XCTAssertEqual(prompt.context, ["Bash command", "rm -rf build", "Remove the build folder"])
+        XCTAssertEqual(prompt.questionWithContext, "Bash command\nrm -rf build\nRemove the build folder\n\nDo you want to proceed?")
+    }
+
+    func testTalkBeforeAQuestionWithoutALineOverItIsNotItsContext() throws {
+        let prompt = try XCTUnwrap(Prompt(in: "some output\n\nDo you want to proceed?\n❯ 1. Yes\n  2. No"))
+        XCTAssertEqual(prompt.question, "Do you want to proceed?")
+        XCTAssertEqual(prompt.context, [])
+    }
+}
