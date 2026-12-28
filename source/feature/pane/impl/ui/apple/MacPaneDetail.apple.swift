@@ -23,16 +23,19 @@ func MacPaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
         .onPreviewKeyEvent { macKeyPressed($0, send, clipboard: clipboard) }.focusable()
         .pointerInput(true) { scope in try await scope.detectTapGestures(onPress: { _, _ in await MainActor.run { _ = focus.requestFocus() } }) }) {
         MacDetailTitle(state, wraps: wraps, send)
-        Box(Modifier.empty.weight(1).fillMaxWidth()) {
-            TerminalView(state.screen, wraps: wraps, modifier: Modifier.empty.fillMaxSize(), textSize: MacPanel.textSize, lineHeight: MacPanel.lineHeight,
-                         insets: EdgeInsets(start: 11, top: 4, end: 8, bottom: 6), family: MacPanel.font, onHistoryScroll: historyScroll(state, send),
-                         onLongPress: { send(.selectTextClicked) })
-            if state.scrolling == .older { LoadingLine("Loading earlier…", Modifier.empty.align(.topCenter)) }
-            if state.scrolling == .newer { LoadingLine("Loading later…", Modifier.empty.align(.bottomCenter)) }
-            if state.scrollsHistory { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
+        // The question gets only what the bars leave, and scrolls in it: a tall one must not push the reply under the keyboard.
+        Column(Modifier.empty.weight(1).fillMaxWidth()) {
+            Box(Modifier.empty.weight(1).fillMaxWidth()) {
+                TerminalView(state.screen, wraps: wraps, modifier: Modifier.empty.fillMaxSize(), textSize: MacPanel.textSize, lineHeight: MacPanel.lineHeight,
+                             insets: EdgeInsets(start: 11, top: 4, end: 8, bottom: 6), family: MacPanel.font, onHistoryScroll: historyScroll(state, send),
+                             onLongPress: { send(.selectTextClicked) })
+                if state.scrolling == .older { LoadingLine("Loading earlier…", Modifier.empty.align(.topCenter)) }
+                if state.scrolling == .newer { LoadingLine("Loading later…", Modifier.empty.align(.bottomCenter)) }
+                if state.scrollsHistory { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
+            }
+            if let upload = state.upload { UploadLine(upload) }
+            if let prompt = state.prompt { MacQuestion(prompt, state.terminal, send) }
         }
-        if let upload = state.upload { UploadLine(upload) }
-        if let prompt = state.prompt { MacQuestion(prompt, state.terminal, send) }
         MacTray(state, send)
     }
 }
