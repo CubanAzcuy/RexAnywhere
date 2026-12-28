@@ -70,6 +70,9 @@ public protocol RexRepository: AnyObject {
     func text(of copy: ProgramCopy, in terminal: RexTerminal) async throws -> String
     /// What the program has asked of the terminal, as far as scrolling goes.
     func modes(of terminal: RexTerminal) async throws -> TerminalModes
+    /// Whether what is typed reaches the program a line at a time, when it is Enter that hands it over. A program that reads single keys,
+    /// or edits the line itself, has turned that off.
+    func readsLines(of terminal: RexTerminal) async throws -> Bool
     /// Turns the mouse wheel over the program by that many notches, negative towards older text. Nothing is typed unless the program
     /// scrolls its own history.
     func scroll(_ lines: Int, in terminal: RexTerminal) async throws

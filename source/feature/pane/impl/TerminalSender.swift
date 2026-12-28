@@ -2,6 +2,7 @@ import CorePresenter
 import CorePrompts
 import CoreRex
 import DataRexApi
+import Foundation
 import SafeDI
 import SwiftMultiplatformRuntime
 
@@ -17,7 +18,11 @@ public final class TerminalSender: Instantiable {
     private let queues = mutableStateOf([String: [Sending]]())
     private let uploads = mutableStateOf([String: UploadProgress]())
     /// The question each terminal was last answered, by terminal id, while the terminal still shows it.
-    private let answeredPrompts = mutableStateOf([String: Prompt]())
+    private let answeredPrompts = mutableStateOf([String: Answered]())
+    /// Seconds that only go forward.
+    var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    /// How long after the answer arrived the same question, still on the screen, is taken to be asked anew.
+    static let answerHolds: TimeInterval = 4
     private var working: Set<String> = []
     private var serial = 0
     /// How the page that shows a terminal reads its screen; only while it is shown.
@@ -34,18 +39,20 @@ public final class TerminalSender: Instantiable {
     func upload(to terminalId: String) -> UploadProgress? { uploads.value[terminalId] }
 
     /// What an answer was sent to: its card is put away.
-    func answered(_ prompt: Prompt, of terminalId: String) { answeredPrompts.value[terminalId] = prompt }
+    func answered(_ prompt: Prompt, of terminalId: String) { answeredPrompts.value[terminalId] = Answered(prompt: prompt, at: now()) }
 
     /// The question to show of the one the screen holds: none that is answered already.
     func unanswered(_ prompt: Prompt?, of terminalId: String) -> Prompt? {
-        guard let prompt, answeredPrompts.value[terminalId]?.isSameAsking(as: prompt) != true else { return nil }
+        guard let prompt, answeredPrompts.value[terminalId]?.prompt.isSameAsking(as: prompt) != true else { return nil }
         return prompt
     }
 
-    /// A screen was read: once it no longer shows the answered question, the same words later are a new asking.
+    /// A screen was read, changed or not: once it no longer shows the answered question, the same words later are a new asking. So are
+    /// they if they still stand there a while after the answer arrived: asked again between two reads, the screen looks as before.
     func saw(_ screen: TerminalScreen, of terminalId: String) {
         guard let answered = answeredPrompts.value[terminalId] else { return }
-        if Prompt(in: screen.last(60).text)?.isSameAsking(as: answered) != true { answeredPrompts.value[terminalId] = nil }
+        let isStale = waiting(for: terminalId).isEmpty && now() - answered.at >= Self.answerHolds
+        if isStale || Prompt(in: screen.last(60).text)?.isSameAsking(as: answered.prompt) != true { answeredPrompts.value[terminalId] = nil }
     }
 
     /// The page of a terminal is shown: it reads the screen after what was sent. The answer is called when the page is left; it drops the
@@ -105,6 +112,7 @@ public final class TerminalSender: Instantiable {
         while let piece = waiting(for: terminal.id).first {
             do {
                 try await deliver(piece.what, to: terminal)
+                answeredPrompts.value[terminal.id]?.at = now()
                 arrivals[piece.number]?()
             } catch {
                 if problem(error) != nil {
@@ -127,11 +135,25 @@ public final class TerminalSender: Instantiable {
         case .typed(let text): try await rex.type(text, in: terminal)
         case .pasted(let text): try await rex.paste(text, to: terminal)
         case .key(let key): try await rex.press(key, in: terminal)
+        case .letter(let letter): try await answer(letter, in: terminal)
         case .scrolled(let lines), .latest(let lines):
             try await rex.scroll(lines, in: terminal)
             // The program takes a moment to draw again.
             try await Task.sleep(nanoseconds: 80_000_000)
         }
+    }
+
+    /// The answer to a yes-or-no question. A program that reads a line gets Enter with it. One that reads single keys would take that Enter
+    /// as its next key, so there the letter goes alone, and Enter only if the question then stands there with the letter after it, as with
+    /// a program that edits the line itself.
+    private func answer(_ letter: String, in terminal: RexTerminal) async throws {
+        if (try? await rex.readsLines(of: terminal)) ?? true { return try await rex.type(letter + "\r", in: terminal) }
+        try await rex.type(letter, in: terminal)
+        try await Task.sleep(nanoseconds: 500_000_000)
+        // A program that has taken its key has often put the terminal back to lines by now.
+        guard (try? await rex.readsLines(of: terminal)) == false, let screen = try? await rex.screen(of: terminal),
+              Prompt.awaitsEnter(after: letter, in: screen.last(60).text) else { return }
+        try await rex.press(TerminalKey(.enter), in: terminal)
     }
 
     private func dropWaitingScrolls(of terminalId: String) -> Int {
@@ -148,4 +170,10 @@ public final class TerminalSender: Instantiable {
         let title = [terminal.title, terminal.label, terminal.program].first { !$0.isEmpty } ?? "Terminal"
         toaster.show(pages[terminal.id] == nil ? "\(title): \(why)" : why)
     }
+}
+
+/// A question that was answered, and when its answer last arrived.
+private struct Answered: Hashable {
+    var prompt: Prompt
+    var at: TimeInterval
 }

@@ -40,8 +40,8 @@ public struct PanePresenter: Presenter, Instantiable {
         if let terminal, case .connected = link {
             StartedEffect(terminal.id) {
                 while !Task.isCancelled {
-                    if let read = try? await rex.screen(of: terminal), !Task.isCancelled, read != shown.value {
-                        shown.value = read
+                    if let read = try? await rex.screen(of: terminal), !Task.isCancelled {
+                        if read != shown.value { shown.value = read }
                         sender.saw(read, of: terminal.id)
                     }
                     if let read = try? await rex.modes(of: terminal), !Task.isCancelled, read != modes.value {
@@ -103,6 +103,7 @@ public struct PanePresenter: Presenter, Instantiable {
             case .optionClicked(let option):
                 markAnswered(shown.value, of: terminal)
                 if option.keys.isEmpty { add(.key(TerminalKey(Character(String(option.number)), ctrl: false)), to: terminal, scrolledBack) }
+                else if let letter = option.answerLetter { add(.letter(letter), to: terminal, scrolledBack) }
                 else { add(.typed(option.keys), to: terminal, scrolledBack) }
             case .filesPicked(let files):
                 if let terminal, !files.isEmpty {
@@ -170,13 +171,15 @@ public struct PanePresenter: Presenter, Instantiable {
 struct Sending: Hashable {
     enum What: Hashable {
         case reply(String), typed(String), pasted(String), key(TerminalKey), scrolled(Int)
+        /// The letter that answers a yes-or-no question.
+        case letter(String)
         /// The jump back to the newest text: a scroll that nothing is added to.
         case latest(Int)
 
         var isScroll: Bool {
             switch self {
             case .scrolled, .latest: true
-            case .reply, .typed, .pasted, .key: false
+            case .reply, .typed, .pasted, .key, .letter: false
             }
         }
 
@@ -185,7 +188,7 @@ struct Sending: Hashable {
         var direction: ScrollDirection? {
             switch self {
             case .scrolled(let lines), .latest(let lines): lines < 0 ? .older : .newer
-            case .reply, .typed, .pasted, .key: nil
+            case .reply, .typed, .pasted, .key, .letter: nil
             }
         }
     }

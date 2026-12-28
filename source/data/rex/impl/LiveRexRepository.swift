@@ -242,6 +242,11 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         return modes
     }
 
+    public func readsLines(of terminal: RexTerminal) async throws -> Bool {
+        let answer = try await connection().callBlock("com.superlogical.terminal.input_mode", session: terminal.sessionId, block: terminal.id)
+        return answer["canonical"].bool != false
+    }
+
     public func scroll(_ lines: Int, in terminal: RexTerminal) async throws {
         // A program that ended a moment ago must not get its wheel typed into the shell, so only a fresh look counts.
         let modes: TerminalModes = if let fresh = lastModes.value(for: terminal.id, noOlderThan: 1) { fresh } else { try await self.modes(of: terminal) }

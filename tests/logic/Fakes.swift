@@ -43,6 +43,10 @@ final class FakeRex: RexRepository {
     var terminalModes: [String: TerminalModes] = [:]
     var scrolled: [Int] = []
     func modes(of terminal: RexTerminal) async throws -> TerminalModes { terminalModes[terminal.id] ?? TerminalModes() }
+    /// Whether the program reads whole lines, and what the screen shows once something is typed.
+    var takesLines = true
+    var screenAfterTyping: String?
+    func readsLines(of terminal: RexTerminal) async throws -> Bool { takesLines }
     func scroll(_ lines: Int, in terminal: RexTerminal) async throws {
         try await Task.sleep(for: typingDelay)
         if let failure { throw failure }
@@ -61,6 +65,7 @@ final class FakeRex: RexRepository {
         if let failure { throw failure }
         typed.append(text)
         inOrder.append(text)
+        if let screenAfterTyping { screens[terminal.id] = screenAfterTyping }
     }
     func paste(_ text: String, to terminal: RexTerminal) async throws { pasted.append(text) }
     func press(_ key: TerminalKey, in terminal: RexTerminal) async throws {

@@ -17,6 +17,8 @@ public struct Prompt: Hashable, Sendable {
         public var detail: String = ""
         /// What to type to give this answer; nothing means its digit.
         public var keys: String = ""
+        /// The letter of a yes-or-no answer typed as one letter and Enter.
+        public var answerLetter: String? { keys.count == 2 && keys.first?.isLetter == true && keys.last == "\r" ? String(keys.prefix(1)) : nil }
         /// What the terminal gets when this answer is chosen.
         public var typed: String { keys.isEmpty ? String(number) : keys }
     }
@@ -96,6 +98,15 @@ public struct Prompt: Hashable, Sendable {
     private static func isHint(_ line: String) -> Bool {
         let text = line.lowercased()
         return ["enter to ", "esc to ", "to navigate", "to select"].contains { text.has($0) }
+    }
+
+    /// Whether `screen` still ends with a yes-or-no question and `letter` typed after it: the program waits for Enter.
+    public static func awaitsEnter(after letter: String, in screen: String) -> Bool {
+        guard let line = screen.split(separator: "\n").map({ withoutFrame($0).trimmed }).last(where: { !$0.isEmpty }),
+              line.hasSuffix(letter) else { return false }
+        var text = String(line.dropLast(letter.count))
+        while let end = text.last, end == ":" || end == "?" || end == " " { text.removeLast() }
+        return ["[y/n]", "(y/n)"].contains { text.lowercased().hasSuffix($0) }
     }
 
     /// `Overwrite the file? [y/N]` on the last line, where the program waits for a typed answer.
