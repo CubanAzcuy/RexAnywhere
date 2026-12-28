@@ -164,7 +164,7 @@ private func PromptCard(_ prompt: Prompt, isPermission: Bool, maxHeight: CGFloat
         Column(Modifier.empty.fillMaxWidth().verticalScroll(rememberScrollState()).padding(12), verticalArrangement: .spacedBy(8)) {
             Text(isPermission ? "PERMISSION REQUIRED" : "QUESTION", size: 13, fontWeight: .semibold, color: Color(0xFFFFB454), letterSpacing: .sp(1))
             if !prompt.context.isEmpty {
-                Text(materialPlainSymbols(prompt.context.joined(separator: "\n")), size: 13, fontFamily: terminalFont, color: Color(0xFFC4C6D0), lineHeight: .sp(18))
+                Text(materialPlainSymbols(prompt.context.joined(separator: "\n")), size: 13, color: Color(0xFFC4C6D0), fontFamily: terminalFont, lineHeight: .sp(18))
             }
             if !prompt.question.isEmpty { Text(materialPlainSymbols(prompt.question), size: 16, lineHeight: .sp(22)) }
             for option in prompt.options {
