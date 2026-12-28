@@ -31,6 +31,17 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
                 }
             }
         }
+        Card { NotifyRow(state.notifies, send) }
+    }
+}
+
+/// The setting for the alerts. On Apple they come while the app runs.
+@Composable
+private func NotifyRow(_ isOn: Bool, _ send: EventSink<ServersEvent>) {
+    Row(Modifier.empty.fillMaxWidth().heightIn(min: GroupedSize.row).padding(horizontal: 16, vertical: 8),
+        horizontalArrangement: .spacedBy(12), verticalAlignment: .center) {
+        Text("Notify when a terminal waits", modifier: Modifier.empty.weight(1), size: GroupedSize.text + 1, color: LocalColorScheme.current.label)
+        Switch(checked: isOn, onCheckedChange: { send(.notifiesChanged($0)) })
     }
 }
 
