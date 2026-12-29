@@ -347,10 +347,11 @@ struct Scrollback: Hashable {
     /// The first ask for more, before it is known how far a notch goes.
     static let firstNotches = 5
 
-    /// How far back one scroll goes: well under a screen, so that the two screens have rows in common.
+    /// How far back one scroll goes: well under a screen, so that the two screens have rows in common. Also over rows that are known
+    /// already, after a jump to the end: a program may move further for many notches at once than for as many in turn.
     private var step: Int {
         guard sent > 0 else { return Self.firstNotches }
-        let rows = Double(max(history.shown, 4)) * 0.6 + Double(history.top)
+        let rows = Double(max(history.shown, 4)) * 0.6
         return min(30, max(1, Int(rows / max(linesPerNotch, 0.5))))
     }
 
