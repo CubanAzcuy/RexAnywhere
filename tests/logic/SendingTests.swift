@@ -29,9 +29,9 @@ final class SendingTests: XCTestCase {
         let screen = pane()
         try await screen.state { $0.scrollsHistory }
         screen.send(.typed("a"))
-        screen.send(.scrolled(-2))
+        sender.add(.scrolled(-2), to: agent)
         screen.send(.keyClicked(TerminalKey("c")))
-        screen.send(.scrolled(-3))
+        sender.add(.scrolled(-3), to: agent)
         screen.send(.draftChanged("run"))
         screen.send(.sendClicked)
         screen.stop()

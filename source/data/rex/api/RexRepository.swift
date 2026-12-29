@@ -62,6 +62,8 @@ public protocol RexRepository: AnyObject {
 
     /// The end of what the terminal shows, with its styles: at most the last 1500 lines.
     func screen(of terminal: RexTerminal) async throws -> TerminalScreen
+    /// What stands before byte `start` of the server's text, with a little of what comes after it, to fit it to what is already there.
+    func earlier(of terminal: RexTerminal, before start: Int) async throws -> TerminalScreen
     /// The end of what the terminal shows as plain text, limited as `screen(of:)`. `unwrapped` joins the lines the terminal wrapped.
     func text(of terminal: RexTerminal, unwrapped: Bool) async throws -> String
     /// What programs in any terminal copy from now on, until the reader stops.

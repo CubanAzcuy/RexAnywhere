@@ -1,6 +1,8 @@
 import CorePresenter
+import CoreUI
 
-/// What the terminal's view calls when it is pulled past an end; nil while the history is the app's own.
-func historyScroll(_ state: PaneState, _ send: EventSink<PaneEvent>) -> ((Int) -> Void)? {
-    state.scrollsHistory ? { send(.scrolled($0)) } : nil
+/// The terminal's history as its view takes it.
+func terminalHistory(_ state: PaneState) -> TerminalHistory {
+    TerminalHistory(rows: state.rows, header: state.header, base: state.rowBase, generation: state.generation, isProgram: state.scrollsHistory,
+                    hasEarlier: state.hasEarlier, isLoadingEarlier: state.isLoadingEarlier, command: state.command)
 }

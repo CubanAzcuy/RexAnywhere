@@ -32,8 +32,11 @@ public struct PanePresenter: Presenter, Instantiable {
         let tray = rememberRetainedSaveable { PaneTray.none }
         let shown = rememberRetained { mutableStateOf(TerminalScreen.empty) }
         let modes = rememberRetained { mutableStateOf(TerminalModes()) }
+        // The wheel notches the program was sent towards older text since it last showed its end.
         let scrolledBack = rememberRetained { mutableStateOf(0) }
-        let history = rememberRetained { mutableStateOf(ScreenCache()) }
+        let scrollback = rememberRetained { mutableStateOf(Scrollback()) }
+        let command = rememberRetained { mutableStateOf(TerminalCommand?.none) }
+        let reading = Reading(shown, scrollback, scrolledBack, modes, command)
         let terminal = rex.snapshot.terminal(key.terminalId), link = rex.link
         let outbox = sender.waiting(for: key.terminalId), upload = sender.upload(to: key.terminalId)
 
@@ -41,17 +44,19 @@ public struct PanePresenter: Presenter, Instantiable {
         if let terminal, case .connected = link {
             StartedEffect(terminal.id) {
                 while !Task.isCancelled {
+                    if let read = try? await rex.modes(of: terminal), !Task.isCancelled, read != modes.value {
+                        let was = modes.value
+                        modes.value = read
+                        // Another kind of screen, another history.
+                        if was.scrollsItsHistory != read.scrollsItsHistory || was.isAlternateScreen != read.isAlternateScreen {
+                            scrolledBack.value = 0
+                            scrollback.value = Scrollback()
+                        }
+                    }
                     let back = scrolledBack.value
                     // A screen read while the place changed belongs to neither place.
                     if let read = try? await rex.screen(of: terminal), !Task.isCancelled, back == scrolledBack.value {
-                        took(read, of: terminal, behind: sender.waiting(for: terminal.id), Reading(shown, history, scrolledBack, modes))
-                    }
-                    if let read = try? await rex.modes(of: terminal), !Task.isCancelled, read != modes.value {
-                        modes.value = read
-                        if !read.isAlternateScreen {            // what was scrolled has ended
-                            scrolledBack.value = 0
-                            history.value = ScreenCache()
-                        }
+                        took(read, of: terminal, behind: sender.waiting(for: terminal.id), reading)
                     }
                     try? await Task.sleep(nanoseconds: 700_000_000)
                 }
@@ -67,9 +72,14 @@ public struct PanePresenter: Presenter, Instantiable {
             LifecycleStartEffect(terminal.id) {
                 // What was just sent is still first in the line while this reads.
                 let leave = sender.show(terminal.id) { if let read = try? await rex.screen(of: terminal) {
-                    took(read, of: terminal, behind: Array(sender.waiting(for: terminal.id).dropFirst()), Reading(shown, history, scrolledBack, modes))
+                    took(read, of: terminal, behind: Array(sender.waiting(for: terminal.id).dropFirst()), reading)
                 } }
-                return { scrolledBack.value = max(0, scrolledBack.value + leave()) }
+                return {
+                    let dropped = leave()
+                    guard dropped != 0 else { return }
+                    scrolledBack.value = max(0, scrolledBack.value + dropped)
+                    scrollback.value = scrollback.value.ending()
+                }
             }
         }
 
@@ -78,42 +88,39 @@ public struct PanePresenter: Presenter, Instantiable {
             case .draftChanged(let new): draft.value = new
             case .sendClicked:
                 if !draft.value.isEmpty { markAnswered(shown.value, of: terminal) }
-                addReply(draft.value, to: terminal, draft, scrolledBack)
+                addReply(draft.value, to: terminal, draft, reading)
             case .quickReplyClicked(let reply):
                 markAnswered(shown.value, of: terminal)
-                addReply(reply, to: terminal, draft, scrolledBack)
+                addReply(reply, to: terminal, draft, reading)
                 tray.value = PaneTray.none
             case .typed(let text):
                 if text.contains(where: { $0.isNewline || ("1"..."9").contains($0) }) { markAnswered(shown.value, of: terminal) }
-                add(.typed(text), to: terminal, scrolledBack)
-            case .pasted(let text): add(.pasted(text), to: terminal, scrolledBack)
+                add(.typed(text), to: terminal, reading)
+            case .pasted(let text): add(.pasted(text), to: terminal, reading)
             case .wrapToggled: wraps.value.toggle()
             case .trayClicked(let clicked): tray.value = tray.value == clicked ? PaneTray.none : clicked
             case .keyClicked(let key):
                 if [TerminalKey(.enter), TerminalKey(.escape), TerminalKey("c")].contains(key) { markAnswered(shown.value, of: terminal) }
-                if modes.value.scrollsItsHistory, key == TerminalKey(.pageUp) { addScroll(-notchesPerPage, to: terminal, scrolledBack, shown, history) }
-                else if modes.value.scrollsItsHistory, key == TerminalKey(.pageDown) { addScroll(notchesPerPage, to: terminal, scrolledBack, shown, history) }
-                else { add(.key(key), to: terminal, scrolledBack) }
-            case .scrolled(let lines):
-                if modes.value.scrollsItsHistory { addScroll(lines, to: terminal, scrolledBack, shown, history) }
-            case .olderClicked:
-                if modes.value.scrollsItsHistory { addScroll(-notchesPerPage, to: terminal, scrolledBack, shown, history) }
-            case .newerClicked:
-                if modes.value.scrollsItsHistory, scrolledBack.value > 0 { addScroll(notchesPerPage, to: terminal, scrolledBack, shown, history) }
+                if modes.value.scrollsItsHistory, key == TerminalKey(.pageUp) { ask(.pageUp, command) }
+                else if modes.value.scrollsItsHistory, key == TerminalKey(.pageDown) { ask(.pageDown, command) }
+                else { add(.key(key), to: terminal, reading) }
+            case .topReached:
+                if let terminal { fetchEarlier(of: terminal, reading) }
+            case .endReached: jumpToLatest(of: terminal, reading)
+            case .olderClicked: ask(.pageUp, command)
+            case .newerClicked: ask(.pageDown, command)
             case .latestClicked:
-                if modes.value.scrollsItsHistory, scrolledBack.value > 0 {
-                    add(.latest(min(scrolledBack.value + notchesBeyondLatest, TerminalModes.mostNotches)), to: terminal, scrolledBack)
-                    scrolledBack.value = 0
-                    if let seen = history.value.screen(at: 0) { shown.value = seen }
-                }
+                ask(.end, command)
+                jumpToLatest(of: terminal, reading)
             case .optionClicked(let option):
                 markAnswered(shown.value, of: terminal)
-                if option.keys.isEmpty { add(.key(TerminalKey(Character(String(option.number)), ctrl: false)), to: terminal, scrolledBack) }
-                else if let letter = option.answerLetter { add(.letter(letter), to: terminal, scrolledBack) }
-                else { add(.typed(option.keys), to: terminal, scrolledBack) }
+                if option.keys.isEmpty { add(.key(TerminalKey(Character(String(option.number)), ctrl: false)), to: terminal, reading) }
+                else if let letter = option.answerLetter { add(.letter(letter), to: terminal, reading) }
+                else { add(.typed(option.keys), to: terminal, reading) }
             case .filesPicked(let files):
                 if let terminal, !files.isEmpty {
-                    scrolledBack.value = 0              // their paths are typed in, and a program jumps to its end on input
+                    jumpToLatest(of: terminal, reading)              // their paths are typed in, at the program's end
+                    ask(.end, command)
                     sender.upload(files, to: terminal)
                 }
                 else if !files.isEmpty { toaster.show("The files weren't sent: the terminal isn't there.") }
@@ -132,14 +139,30 @@ public struct PanePresenter: Presenter, Instantiable {
             }
         }
         let sessionLabel = rex.snapshot.sessions.first { $0.id == terminal?.sessionId }?.label ?? ""
-        // A place seen before is shown at once from what is kept, so nothing is loading for the reader.
-        let isShowingSeen = history.value.screen(at: scrolledBack.value) == shown.value
-        // A prompt is only looked for at the end, so the whole screen need not be joined each time.
-        return Screen(PaneState(terminal: terminal, link: link, screen: shown.value, prompt: sender.unanswered(Prompt(in: shown.value.last(60).text), of: key.terminalId), draft: draft.value,
-                                isSending: outbox.contains { !$0.what.isScroll }, wraps: wraps.value, tray: tray.value, sessionLabel: sessionLabel,
-                                upload: upload, scrollsHistory: modes.value.scrollsItsHistory,
-                                scrolling: isShowingSeen ? nil : outbox.reversed().compactMap(\.what.direction).first, scrolledBack: scrolledBack.value,
-                                isJumpingToLatest: outbox.contains { $0.what.isJump }), eventSink)
+        let history = scrollback.value.history
+        var state = PaneState()
+        state.terminal = terminal
+        state.link = link
+        state.screen = shown.value
+        state.rows = history.rows
+        state.header = TerminalScreen(lines: history.header, palette: history.palette)
+        state.rowBase = history.base
+        state.generation = history.generation
+        state.hasEarlier = modes.value.scrollsItsHistory ? !scrollback.value.reachedStart && !history.isEmpty : history.start > 0 && !history.isFull
+        state.isLoadingEarlier = scrollback.value.isLoading
+        state.command = command.value
+        // A prompt is only looked for at the end, so the whole screen need not be joined each time. Scrolled back, the end isn't on it.
+        state.prompt = scrolledBack.value > 0 ? nil : sender.unanswered(Prompt(in: shown.value.last(60).text), of: key.terminalId)
+        state.draft = draft.value
+        state.isSending = outbox.contains { !$0.what.isScroll }
+        state.wraps = wraps.value
+        state.tray = tray.value
+        state.sessionLabel = sessionLabel
+        state.upload = upload
+        state.scrollsHistory = modes.value.scrollsItsHistory
+        state.linesBack = history.linesBack
+        state.isJumpingToLatest = outbox.contains { $0.what.isJump }
+        return Screen(state, eventSink)
     }
 
     /// Something that answers was sent to a terminal that shows a question.
@@ -148,39 +171,72 @@ public struct PanePresenter: Presenter, Instantiable {
         sender.answered(prompt, on: screen, of: terminal.id)
     }
 
-    /// Anything but scrolling is input, on which a program jumps to its end.
-    private func add(_ what: Sending.What, to terminal: RexTerminal?, _ scrolledBack: MutableState<Int>) {
+    /// Anything but scrolling is input: the program is brought to its end first, and the list goes there.
+    private func add(_ what: Sending.What, to terminal: RexTerminal?, _ reading: Reading) {
         guard let terminal else { return }
-        if !what.isScroll { scrolledBack.value = 0 }
+        jumpToLatest(of: terminal, reading)
+        ask(.end, reading.command)
         sender.add(what, to: terminal)
     }
 
     /// The field is emptied once the reply has arrived, unless something else is in it by then.
-    private func addReply(_ reply: String, to terminal: RexTerminal?, _ draft: MutableState<String>, _ scrolledBack: MutableState<Int>) {
+    private func addReply(_ reply: String, to terminal: RexTerminal?, _ draft: MutableState<String>, _ reading: Reading) {
         guard let terminal else { return }
-        scrolledBack.value = 0
+        jumpToLatest(of: terminal, reading)
+        ask(.end, reading.command)
         sender.add(.reply(reply), to: terminal) { if draft.value == reply { draft.value = "" } }
     }
 
-    /// A screen that was read. With no scroll still to go it is the screen of the place `scrolledBack` says, and is kept for it. With
-    /// scrolls to go it is a place on the way: shown only if the place the reader asked for was not seen before.
+    private func ask(_ kind: TerminalCommand.Kind, _ command: MutableState<TerminalCommand?>) {
+        command.value = TerminalCommand(number: (command.value?.number ?? 0) + 1, kind: kind)
+    }
+
+    /// The program that was scrolled back is sent to its newest text.
+    private func jumpToLatest(of terminal: RexTerminal?, _ reading: Reading) {
+        guard let terminal, reading.modes.value.scrollsItsHistory, reading.scrolledBack.value > 0 else { return }
+        sender.add(.latest(min(reading.scrolledBack.value + notchesBeyondLatest, TerminalModes.mostNotches)), to: terminal)
+        reading.scrolledBack.value = 0
+        reading.scrollback.value = reading.scrollback.value.ending()
+    }
+
+    /// The reader wants what is above the list: a program that keeps its history is scrolled, a shell's is read from the server.
+    private func fetchEarlier(of terminal: RexTerminal, _ reading: Reading) {
+        if reading.modes.value.scrollsItsHistory {
+            let next = reading.scrollback.value.asking()
+            reading.scrollback.value = next
+            scroll(next.notches, terminal, reading)
+        } else {
+            let now = reading.scrollback.value
+            guard !now.isLoading, !now.history.isFull, now.history.start > 0 else { return }
+            reading.scrollback.value.isLoading = true
+            Task { @MainActor in
+                do {
+                    let chunk = try await rex.earlier(of: terminal, before: now.history.start)
+                    reading.scrollback.value = reading.scrollback.value.prepending(chunk)
+                } catch {
+                    reading.scrollback.value.isLoading = false
+                    if let problem = problem(error) { toaster.show(problem) }
+                }
+            }
+        }
+    }
+
+    private func scroll(_ notches: Int, _ terminal: RexTerminal, _ reading: Reading) {
+        guard notches > 0 else { return }
+        reading.scrolledBack.value += notches
+        sender.add(.scrolled(-notches), to: terminal)
+    }
+
+    /// A screen that was read. With scrolls still to go it is a place on the way, and says nothing yet.
     private func took(_ read: TerminalScreen, of terminal: RexTerminal, behind waiting: [Sending], _ reading: Reading) {
         if !waiting.contains(where: \.what.isScroll) {
             if read != reading.shown.value { reading.shown.value = read }
-            if reading.modes.value.scrollsItsHistory { reading.history.value = reading.history.value.keeping(read, at: reading.scrolledBack.value) }
-        } else if reading.history.value.screen(at: reading.scrolledBack.value) == nil, read != reading.shown.value {
-            reading.shown.value = read
+            let isProgram = reading.modes.value.scrollsItsHistory, before = reading.scrollback.value
+            let next = isProgram ? before.readingProgram(read, isAtEnd: reading.scrolledBack.value == 0) : before.readingShell(read)
+            if next != before { reading.scrollback.value = next }
+            if isProgram { scroll(next.notches, terminal, reading) }
         }
-        sender.saw(read, of: terminal.id)
-    }
-
-    /// The place is shown at once if it was seen before; what the program then draws replaces it.
-    private func addScroll(_ lines: Int, to terminal: RexTerminal?, _ scrolledBack: MutableState<Int>, _ shown: MutableState<TerminalScreen>,
-                           _ history: MutableState<ScreenCache>) {
-        guard lines != 0, terminal != nil else { return }
-        scrolledBack.value = max(0, scrolledBack.value - lines)
-        if let seen = history.value.screen(at: scrolledBack.value) { shown.value = seen }
-        add(.scrolled(lines), to: terminal, scrolledBack)
+        if reading.scrolledBack.value == 0 { sender.saw(read, of: terminal.id) }
     }
 
     private func close(_ terminal: RexTerminal) {
@@ -190,36 +246,21 @@ public struct PanePresenter: Presenter, Instantiable {
     }
 }
 
-/// What a read of the screen changes.
+/// What a read of the screen, and the reader's asking for more, change.
 struct Reading {
     var shown: MutableState<TerminalScreen>
-    var history: MutableState<ScreenCache>
+    var scrollback: MutableState<Scrollback>
     var scrolledBack: MutableState<Int>
     var modes: MutableState<TerminalModes>
+    var command: MutableState<TerminalCommand?>
 
-    init(_ shown: MutableState<TerminalScreen>, _ history: MutableState<ScreenCache>, _ scrolledBack: MutableState<Int>, _ modes: MutableState<TerminalModes>) {
+    init(_ shown: MutableState<TerminalScreen>, _ scrollback: MutableState<Scrollback>, _ scrolledBack: MutableState<Int>, _ modes: MutableState<TerminalModes>,
+         _ command: MutableState<TerminalCommand?>) {
         self.shown = shown
-        self.history = history
+        self.scrollback = scrollback
         self.scrolledBack = scrolledBack
         self.modes = modes
-    }
-}
-
-/// The screens of a program that scrolls its own history, by how far back they were read. Earlier text does not change, so a place seen
-/// once is shown again without waiting for the server. Places are counted from the end, though: when a place reads differently than it
-/// was kept, new text has moved them all, and only the new screen is kept.
-struct ScreenCache: Hashable {
-    static let most = 300
-    private(set) var screens: [Int: TerminalScreen] = [:]
-
-    func screen(at back: Int) -> TerminalScreen? { screens[back] }
-
-    func keeping(_ screen: TerminalScreen, at back: Int) -> ScreenCache {
-        if screens[back] == screen { return self }
-        var new = self
-        if screens[back] != nil || screens.count >= Self.most { new.screens = [:] }
-        new.screens[back] = screen
-        return new
+        self.command = command
     }
 }
 
@@ -241,12 +282,6 @@ struct Sending: Hashable {
 
         var isJump: Bool { if case .latest = self { true } else { false } }
 
-        var direction: ScrollDirection? {
-            switch self {
-            case .scrolled(let lines), .latest(let lines): lines < 0 ? .older : .newer
-            case .reply, .typed, .pasted, .key, .letter: nil
-            }
-        }
     }
     var what: What
     var number: Int

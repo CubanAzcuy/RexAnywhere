@@ -1,17 +1,15 @@
 import Foundation
 import SwiftMultiplatform
 
-/// Hears what a drag or the wheel leaves over at an end of the terminal's text and tells the program, which has the history. A fling's rest
-/// is not passed on, so nothing goes on scrolling once the finger lifts.
+/// Hears a drag or the wheel pull on past the top of the terminal's list, which asks for what is above it. A fling's rest does not count.
 final class HistoryPull: NestedScrollConnection {
     var notches = Notches()
-    /// Nil while the history is the app's own.
-    var send: ((Int) -> Void)?
+    var pulled: (() -> Void)?
 
     func onPostScroll(consumed: CGPoint, available: CGPoint, source: NestedScrollSource) -> CGPoint {
-        guard let send, source == .userInput, available.y != 0 else { return .zero }
-        let lines = notches.pull(Double(available.y))
-        if lines != 0 { send(lines) }
+        guard let pulled, source == .userInput, available.y > 0 else { return .zero }
+        // A line's worth of travel, so that a touch that only rests at the top asks for nothing.
+        if notches.pull(Double(available.y)) != 0 { pulled() }
         return CGPoint(x: 0, y: available.y)
     }
 }

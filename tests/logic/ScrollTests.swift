@@ -70,151 +70,105 @@ final class ScrollPresenterTests: XCTestCase {
         return PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster, copier: Copier(), sender: TerminalSender(rex: rex, toaster: toaster)) }
     }
 
-    func testAFullScreenProgram_isScrolled_inOrderWithKeys() async throws {
+    /// A screen of a program: lines `first` to `first + 19` of a long text, above a line that does not move.
+    private func page(_ first: Int) -> String { ((first ..< first + 20).map { "line \($0)" } + ["> "]).joined(separator: "\n") }
+
+    private func history() async throws -> PresenterTester<PanePresenter> {
         rex.terminalModes["b1"] = agentModes
-        rex.typingDelay = .milliseconds(30)
+        rex.screens["b1"] = page(100)
         let screen = pane()
-        try await screen.state { $0.scrollsHistory }
-        screen.send(.scrolled(-1))
-        screen.send(.scrolled(-2))
-        screen.send(.scrolled(-3))              // waits with the one before: one write
-        screen.send(.keyClicked(TerminalKey("c")))
-        screen.send(.scrolled(4))
-        try await Task.sleep(for: .milliseconds(800))
-        XCTAssertEqual(rex.inOrder, ["scroll -1", "scroll -5", "^C", "scroll 4"])
-        XCTAssertFalse(screen.current.isSending)
+        try await screen.state { $0.scrollsHistory && $0.rows.lines.count == 21 }
+        return screen
     }
 
-    func testScrolling_doesNotLookLikeSending() async throws {
-        rex.terminalModes["b1"] = agentModes
-        rex.typingDelay = .milliseconds(100)
-        let screen = pane()
-        try await screen.state { $0.scrollsHistory }
-        screen.send(.scrolled(-1))
-        try await screen.settle()
-        XCTAssertFalse(screen.current.isSending)
-    }
+    private func rows(_ state: PaneState) -> [String] { state.rows.lines.map(\.text) }
 
-    func testPageKeys_turnTheWheelByAScreenful() async throws {
-        rex.terminalModes["b1"] = agentModes
-        let screen = pane()
-        try await screen.state { $0.scrollsHistory }
+    func testScrollingTheList_sendsNothing() async throws {
+        let screen = try await history()
+        screen.send(.olderClicked)
+        screen.send(.newerClicked)
         screen.send(.keyClicked(TerminalKey(.pageUp)))
-        try await Task.sleep(for: .milliseconds(300))
-        screen.send(.keyClicked(TerminalKey(.pageDown)))
-        try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(rex.scrolled, [-15, 15])
+        screen.send(.latestClicked)
+        try await screen.settle()
+        XCTAssertEqual(rex.scrolled, [])
         XCTAssertEqual(rex.pressed, [])
+        XCTAssertEqual(screen.current.command, TerminalCommand(number: 4, kind: .end))
+    }
+
+    func testReachingTheTop_sendsOnePage_andPutsItAbove() async throws {
+        let screen = try await history()
+        rex.typingDelay = .milliseconds(50)
+        rex.screensAfterScroll = [page(95)]
+        screen.send(.topReached)
+        screen.send(.topReached)                    // one is on its way
+        try await screen.state { $0.isLoadingEarlier }
+        let after = try await screen.state { !$0.isLoadingEarlier && $0.rows.lines.count == 26 }
+        XCTAssertEqual(rex.scrolled, [-Scrollback.firstNotches])
+        XCTAssertEqual(rows(after), (95 ..< 120).map { "line \($0)" } + ["> "])
+        XCTAssertEqual(after.rowBase, -5)
+        XCTAssertEqual(after.generation, 0)
+        XCTAssertEqual(after.linesBack, 5)
+    }
+
+    func testAScrollThatChangesNothing_isTheStartOfTheHistory() async throws {
+        let screen = try await history()
+        screen.send(.topReached)
+        try await screen.state { !$0.hasEarlier && !$0.isLoadingEarlier }
+        screen.send(.topReached)
+        try await screen.settle()
+        XCTAssertEqual(rex.scrolled, [-Scrollback.firstNotches])
+    }
+
+    func testBackAtTheEnd_theProgramIsSentThere_once() async throws {
+        let screen = try await history()
+        rex.screensAfterScroll = [page(95), page(100)]
+        screen.send(.topReached)
+        try await screen.state { $0.linesBack == 5 }
+        screen.send(.endReached)
+        let after = try await screen.state { $0.linesBack == 0 && !$0.isJumpingToLatest }
+        XCTAssertEqual(rows(after).count, 26)
+        screen.send(.endReached)
+        try await screen.settle()
+        XCTAssertEqual(rex.scrolled, [-Scrollback.firstNotches, Scrollback.firstNotches + 50])
+    }
+
+    func testInput_bringsTheProgramToItsEndFirst() async throws {
+        let screen = try await history()
+        rex.screensAfterScroll = [page(95), page(100)]
+        screen.send(.topReached)
+        try await screen.state { $0.linesBack == 5 }
+        screen.send(.typed("x"))
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertEqual(rex.inOrder, ["scroll -5", "scroll 55", "x"])
+        XCTAssertEqual(screen.current.command?.kind, .end)
     }
 
     func testAShell_keepsItsPageKeys_andIsNotScrolled() async throws {
         let screen = pane()
         try await screen.settle()
         XCTAssertFalse(screen.current.scrollsHistory)
-        screen.send(.scrolled(-3))
+        screen.send(.topReached)
         screen.send(.keyClicked(TerminalKey(.pageUp)))
         try await screen.settle()
         XCTAssertEqual(rex.scrolled, [])
+        XCTAssertEqual(rex.fetched, [])
         XCTAssertEqual(rex.pressed, ["PgUp"])
     }
-}
 
-@MainActor
-final class ScrollControlTests: XCTestCase {
-    private let rex = FakeRex(), toaster = Toaster()
-
-    private func pane() async throws -> PresenterTester<PanePresenter> {
+    func testAShell_fetchesWhatIsAbove_andPutsItThere() async throws {
+        rex.screens["b2"] = (50 ..< 100).map { "line \($0)" }.joined(separator: "\n")
+        rex.starts["b2"] = 400
+        rex.chunks[400] = TerminalScreen(plain: (1 ..< 60).map { "line \($0)" }.joined(separator: "\n"))
         rex.snapshot = work
         rex.link = .connected("x")
-        rex.terminalModes["b1"] = agentModes
-        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster, copier: Copier(), sender: TerminalSender(rex: rex, toaster: toaster)) }
-        try await screen.state { $0.scrollsHistory }
-        return screen
-    }
-
-    func testAScroll_isShownUntilTheScreenIsReadAgain() async throws {
-        rex.typingDelay = .milliseconds(150)
-        let screen = try await pane()
-        XCTAssertNil(screen.current.scrolling)
-        rex.screens["b1"] = "older text"
-        screen.send(.scrolled(-1))
-        try await screen.state { $0.scrolling == .older }
-        try await screen.state { $0.scrolling == nil }
-        XCTAssertEqual(screen.current.screen, TerminalScreen(plain: "older text"))
-        screen.send(.newerClicked)
-        try await screen.state { $0.scrolling == .newer }
-        try await screen.state { $0.scrolling == nil }
-    }
-
-    func testAPlaceSeenBefore_isShownAtOnce_withoutLoading() async throws {
-        let screen = try await pane()
-        let end = screen.current.screen
-        rex.screens["b1"] = "older text"
-        screen.send(.olderClicked)
-        try await screen.state { $0.screen == TerminalScreen(plain: "older text") && $0.scrolling == nil }
-        rex.screens["b1"] = end.text
-        screen.send(.newerClicked)
-        try await screen.state { $0.screen == end && $0.scrolling == nil }
-        screen.send(.olderClicked)                  // the server still answers with the end
-        let back = try await screen.state { $0.scrolledBack == 15 }
-        XCTAssertEqual(back.screen, TerminalScreen(plain: "older text"))
-        XCTAssertNil(back.scrolling)
-    }
-
-    func testHowFarBack_isCounted_andInputEndsIt() async throws {
-        let screen = try await pane()
-        screen.send(.olderClicked)
-        screen.send(.olderClicked)
-        try await screen.state { $0.scrolledBack == 30 }
-        screen.send(.newerClicked)
-        try await screen.state { $0.scrolledBack == 15 }
-        screen.send(.scrolled(40))
-        try await screen.state { $0.scrolledBack == 0 }
-        screen.send(.newerClicked)                  // nothing to go to
-        screen.send(.scrolled(-3))
-        try await screen.state { $0.scrolledBack == 3 }
-        screen.send(.draftChanged("go on"))
-        screen.send(.sendClicked)
-        try await screen.state { $0.scrolledBack == 0 }
-        screen.send(.olderClicked)
-        try await screen.state { $0.scrolledBack == 15 }
-        screen.send(.keyClicked(TerminalKey("c")))
-        try await screen.state { $0.scrolledBack == 0 }
-    }
-
-    func testLatest_isOneLongScroll() async throws {
-        let screen = try await pane()
-        screen.send(.olderClicked)
-        try await screen.settle()
-        screen.send(.olderClicked)
-        try await Task.sleep(for: .milliseconds(300))
-        rex.typingDelay = .milliseconds(150)
-        screen.send(.latestClicked)
-        try await screen.state { $0.isJumpingToLatest && $0.scrolledBack == 0 && $0.scrolling == .newer }
-        try await screen.state { !$0.isJumpingToLatest && $0.scrolling == nil }
-        XCTAssertEqual(rex.scrolled, [-15, -15, 80])
-    }
-}
-
-final class ScreenCacheTests: XCTestCase {
-    func testAPlaceSeenBefore_isKept() {
-        let cache = ScreenCache().keeping(TerminalScreen(plain: "end"), at: 0).keeping(TerminalScreen(plain: "earlier"), at: 15)
-        XCTAssertEqual(cache.screen(at: 15), TerminalScreen(plain: "earlier"))
-        XCTAssertEqual(cache.screen(at: 0), TerminalScreen(plain: "end"))
-        XCTAssertNil(cache.screen(at: 30))
-        XCTAssertEqual(cache.keeping(TerminalScreen(plain: "earlier"), at: 15), cache)
-    }
-
-    func testAPlaceThatReadsDifferently_emptiesTheRest() {
-        let cache = ScreenCache().keeping(TerminalScreen(plain: "end"), at: 0).keeping(TerminalScreen(plain: "earlier"), at: 15)
-        let moved = cache.keeping(TerminalScreen(plain: "new end"), at: 0)
-        XCTAssertEqual(moved.screen(at: 0), TerminalScreen(plain: "new end"))
-        XCTAssertNil(moved.screen(at: 15))
-    }
-
-    func testItDoesNotGrowWithoutEnd() {
-        var cache = ScreenCache()
-        for back in 0...ScreenCache.most { cache = cache.keeping(TerminalScreen(plain: "\(back)"), at: back) }
-        XCTAssertEqual(cache.screens.count, 1)
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster, copier: Copier(), sender: TerminalSender(rex: rex, toaster: toaster)) }
+        try await screen.state { $0.hasEarlier && $0.rows.lines.count == 50 }
+        screen.send(.topReached)
+        let after = try await screen.state { $0.rows.lines.count == 99 }
+        XCTAssertEqual(rows(after), (1 ..< 100).map { "line \($0)" })
+        XCTAssertEqual(after.rowBase, -49)
+        XCTAssertFalse(after.hasEarlier)
+        XCTAssertEqual(rex.fetched, [400])
+        XCTAssertEqual(rex.scrolled, [])
     }
 }

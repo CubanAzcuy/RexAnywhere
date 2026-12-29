@@ -30,10 +30,8 @@ private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
             BoxWithConstraints(Modifier.empty.weight(1).fillMaxWidth()) { space in
                 Column(Modifier.empty.fillMaxSize()) {
                     Box(Modifier.empty.weight(1).fillMaxWidth()) {
-                        TerminalView(state.screen, wraps: state.wraps, Modifier.empty.fillMaxSize(), onHistoryScroll: historyScroll(state, send),
+                        TerminalView(terminalHistory(state), wraps: state.wraps, Modifier.empty.fillMaxSize(), onTopReached: { send(.topReached) }, onEndReached: { send(.endReached) }, hasEndButton: !state.scrollsHistory,
                                      onLongPress: { send(.selectTextClicked) })
-                        if state.scrolling == .older { LoadingLine("Loading earlier…", Modifier.empty.align(.topCenter)) }
-                        if state.scrolling == .newer { LoadingLine("Loading later…", Modifier.empty.align(.bottomCenter)) }
                         if state.scrollsHistory && !isNarrow { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
                     }
                     if let prompt = state.prompt {
@@ -98,32 +96,19 @@ private func barTitle(_ title: String, _ place: String) -> AnnotatedString {
     return builder.toAnnotatedString()
 }
 
-/// Over the terminal at the end that is being pulled, so that nothing moves.
-@Composable
-private func LoadingLine(_ text: String, _ modifier: Modifier) {
-    Surface(modifier.padding(8), shape: .rounded(percent: 50), color: Color(0xF0254776), contentColor: Color(0xFFD6E3FF)) {
-        Row(Modifier.empty.padding(horizontal: 14, vertical: 8), horizontalArrangement: .spacedBy(10), verticalAlignment: .center) {
-            CircularProgressIndicator(modifier: Modifier.empty.size(16), color: Color(0xFFD6E3FF))
-            Text(text, size: 14, fontWeight: .medium)
-        }
-    }
-}
-
 /// For a program that scrolls its own history: a screenful up and down, and while it is back from the end, how far and the way there.
 /// The two arrows stay where they are; the rest comes above them.
 @Composable
 private func ScrollControl(_ state: PaneState, _ send: EventSink<PaneEvent>, _ modifier: Modifier) {
     Column(modifier.padding(end: 8, bottom: 8), verticalArrangement: .spacedBy(8), horizontalAlignment: .end) {
-        if state.scrolledBack > 0 {
+        if state.linesBack > 0 {
             Surface(shape: .rounded(8), color: Color(0xE62B2F38), contentColor: Color(0xFFF0F1F5)) {
-                Text("\(state.scrolledBack) lines back", modifier: Modifier.empty.padding(horizontal: 8, vertical: 4), size: 13)
+                Text("\(state.linesBack) lines back", modifier: Modifier.empty.padding(horizontal: 8, vertical: 4), size: 13)
             }
         }
-        if state.scrolledBack > 0 || state.isJumpingToLatest {
-            ScrollButton(latestIcon, "Latest", isEnabled: !state.isJumpingToLatest, isBusy: state.isJumpingToLatest) { send(.latestClicked) }
-        }
-        ScrollButton(upIcon, "Earlier", isEnabled: true, isBusy: state.scrolling == .older) { send(.olderClicked) }
-        ScrollButton(downIcon, "Later", isEnabled: state.scrolledBack > 0, isBusy: state.scrolling == .newer && !state.isJumpingToLatest) { send(.newerClicked) }
+        ScrollButton(latestIcon, "Latest", isEnabled: !state.isJumpingToLatest, isBusy: state.isJumpingToLatest) { send(.latestClicked) }
+        ScrollButton(upIcon, "Earlier", isEnabled: true, isBusy: state.isLoadingEarlier) { send(.olderClicked) }
+        ScrollButton(downIcon, "Later", isEnabled: true, isBusy: false) { send(.newerClicked) }
     }
 }
 
@@ -131,15 +116,13 @@ private func ScrollControl(_ state: PaneState, _ send: EventSink<PaneEvent>, _ m
 @Composable
 private func ScrollRow(_ state: PaneState, _ send: EventSink<PaneEvent>, _ modifier: Modifier) {
     Row(modifier.padding(vertical: 2), horizontalArrangement: .spacedBy(6, alignment: .end), verticalAlignment: .center) {
-        if state.scrolledBack > 0 {
-            Text("\(state.scrolledBack)\nback", modifier: Modifier.empty.weight(1), size: 12, color: Color(0xFFA9AFBC), textAlign: .end,
+        if state.linesBack > 0 {
+            Text("\(state.linesBack)\nback", modifier: Modifier.empty.weight(1), size: 12, color: Color(0xFFA9AFBC), textAlign: .end,
                  lineHeight: .sp(15), maxLines: 2)
         }
-        if state.scrolledBack > 0 || state.isJumpingToLatest {
-            ScrollButton(latestIcon, "Latest", isEnabled: !state.isJumpingToLatest, isBusy: state.isJumpingToLatest, size: 44) { send(.latestClicked) }
-        }
-        ScrollButton(upIcon, "Earlier", isEnabled: true, isBusy: state.scrolling == .older, size: 44) { send(.olderClicked) }
-        ScrollButton(downIcon, "Later", isEnabled: state.scrolledBack > 0, isBusy: state.scrolling == .newer && !state.isJumpingToLatest, size: 44) { send(.newerClicked) }
+        ScrollButton(latestIcon, "Latest", isEnabled: !state.isJumpingToLatest, isBusy: state.isJumpingToLatest, size: 44) { send(.latestClicked) }
+        ScrollButton(upIcon, "Earlier", isEnabled: true, isBusy: state.isLoadingEarlier, size: 44) { send(.olderClicked) }
+        ScrollButton(downIcon, "Later", isEnabled: true, isBusy: false, size: 44) { send(.newerClicked) }
     }
 }
 

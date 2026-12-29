@@ -16,21 +16,25 @@ public struct QuickGroup: Hashable, Sendable {
     }
 }
 
-/// Which way the program's history is on its way to being scrolled.
-public enum ScrollDirection: Hashable, Sendable { case older, newer }
-
 /// What the jump to the latest text turns the wheel by beyond what was counted, in case the estimate is short. The program stops at its end.
 let notchesBeyondLatest = 50
-
-/// What PgUp and PgDn turn the wheel by, in a program that scrolls its own history: about a screenful.
-let notchesPerPage = 15
 
 public struct PaneState: UiState {
     /// Nil while it isn't known: just made, or closed.
     public var terminal: RexTerminal?
     public var link = RexLink.none
-    /// The end of what the terminal shows.
+    /// The end of what the terminal shows, as it was last read.
     public var screen = TerminalScreen.empty
+    /// What the list shows: all of the history that was seen, oldest first.
+    public var rows = TerminalScreen.empty
+    /// A full-screen program's rows that do not scroll, above the list.
+    public var header = TerminalScreen.empty
+    /// The number of the first of `rows`, which stays with a row while others are put above it, and how often the list was started again.
+    public var rowBase = 0, generation = 0
+    /// There may be more above the list, and more is on its way.
+    public var hasEarlier = false, isLoadingEarlier = false
+    /// What the list was last asked to do.
+    public var command: TerminalCommand?
     /// The question the program asks, when it shows one.
     public var prompt: Prompt?
     /// What is typed and not sent yet.
@@ -47,31 +51,12 @@ public struct PaneState: UiState {
     public var upload: UploadProgress?
     /// The program keeps the history itself (it is on the alternate screen), so scrolling past what shows is told to it.
     public var scrollsHistory = false
-    /// Set from the moment the history is scrolled until the screen that follows is shown.
-    public var scrolling: ScrollDirection?
-    /// How many notches this app has turned the program's history back since the terminal was opened. An estimate of the lines.
-    public var scrolledBack = 0
+    /// How many lines of the list are below what the program shows, which is where it was scrolled back to.
+    public var linesBack = 0
     /// The jump to the latest text is on its way.
     public var isJumpingToLatest = false
 
-    public init(terminal: RexTerminal? = nil, link: RexLink = .none, screen: TerminalScreen = .empty, prompt: Prompt? = nil, draft: String = "", isSending: Bool = false,
-                wraps: Bool = true, tray: PaneTray = .none, sessionLabel: String = "", upload: UploadProgress? = nil, scrollsHistory: Bool = false,
-                scrolling: ScrollDirection? = nil, scrolledBack: Int = 0, isJumpingToLatest: Bool = false) {
-        self.terminal = terminal
-        self.link = link
-        self.screen = screen
-        self.prompt = prompt
-        self.draft = draft
-        self.isSending = isSending
-        self.wraps = wraps
-        self.tray = tray
-        self.sessionLabel = sessionLabel
-        self.upload = upload
-        self.scrollsHistory = scrollsHistory
-        self.scrolling = scrolling
-        self.scrolledBack = scrolledBack
-        self.isJumpingToLatest = isJumpingToLatest
-    }
+    public init() {}
 
     public static let usualQuickGroups = [QuickGroup("Confirm", ["yes", "no"]), QuickGroup("Common", ["continue", "commit and push", "retry", "skip"])]
 
@@ -92,9 +77,9 @@ public enum PaneEvent: UiEvent {
     case keyClicked(TerminalKey)
     case optionClicked(Prompt.Option)
     case wrapToggled
-    /// Wheel notches for a program that scrolls its own history, negative towards older text.
-    case scrolled(Int)
-    /// A screenful towards older text, towards newer text, and all the way back to the newest.
+    /// The reader is near the top of the list, or pulls past it; and the reader is back at its end after having been away.
+    case topReached, endReached
+    /// A page up the list, a page down, and to its end.
     case olderClicked, newerClicked, latestClicked
     /// Opens that tray, or closes it if it is open.
     case trayClicked(PaneTray)

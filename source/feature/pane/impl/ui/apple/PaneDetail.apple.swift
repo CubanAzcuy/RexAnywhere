@@ -15,10 +15,8 @@ func PaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
         // The question gets only what the bars leave, and scrolls in it: a tall one must not push the reply under the keyboard.
         Column(Modifier.empty.weight(1).fillMaxWidth()) {
             Box(Modifier.empty.weight(1).fillMaxWidth()) {
-                TerminalView(state.screen, wraps: wraps, modifier: Modifier.empty.fillMaxSize(), textSize: 13, onHistoryScroll: historyScroll(state, send), hasEndButton: !state.scrollsHistory,
+                TerminalView(terminalHistory(state), wraps: wraps, modifier: Modifier.empty.fillMaxSize(), textSize: 13, onTopReached: { send(.topReached) }, onEndReached: { send(.endReached) }, hasEndButton: !state.scrollsHistory,
                              onLongPress: { send(.selectTextClicked) })
-                if state.scrolling == .older { LoadingLine("Loading earlier…", Modifier.empty.align(.topCenter)) }
-                if state.scrolling == .newer { LoadingLine("Loading later…", Modifier.empty.align(.bottomCenter)) }
                 if state.scrollsHistory { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
             }
             if let prompt = state.prompt {

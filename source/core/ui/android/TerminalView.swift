@@ -6,35 +6,116 @@ import SwiftMultiplatformRuntime
 /// than a letter, so rules wrap and boxes don't close.
 public let terminalFont = FontFamily(Font("JetBrainsMono-Regular"), Font("JetBrainsMono-Bold", weight: .bold), Font("JetBrainsMono-Italic", style: .italic))
 
-/// The end of a terminal's screen as styled monospaced text on the terminal's dark. It stays at the end unless the reader has scrolled up,
-/// and then a button leads back. Wrapping, lines that only pad or rule the server's wider terminal are fitted to the phone first.
+/// The terminal's history as styled monospaced text on the terminal's dark: one list of rows, which are only made while they show. It stays
+/// at the end unless the reader has scrolled up, and then a button leads back. Near the top it asks for more, which is put above without
+/// moving what is read. Wrapping, lines that only pad or rule the server's wider terminal are fitted to the phone first.
 @Composable
-public func TerminalView(_ screen: TerminalScreen, wraps: Bool, _ modifier: Modifier, onHistoryScroll: ((Int) -> Void)? = nil,
-                         onLongPress: (() -> Void)? = nil) {
-    let down = rememberScrollState(), sideways = rememberScrollState()
-    let follows = remember { mutableStateOf(true) }
-    let width = remember { mutableStateOf(CGFloat(0)) }
+public func TerminalView(_ history: TerminalHistory, wraps: Bool, _ modifier: Modifier, onTopReached: @escaping () -> Void = {},
+                         onEndReached: @escaping () -> Void = {}, hasEndButton: Bool = true, onLongPress: (() -> Void)? = nil) {
+    let screen = history.rows, count = screen.lines.count
+    let list = rememberLazyListState()
+    let sideways = rememberScrollState()
+    let place = remember { TerminalPlace(history) }
+    let follows = remember { mutableStateOf(true) }, width = remember { mutableStateOf(CGFloat(0)) }
+    // Rows were put above, or dropped there: the list is moved by as many, so that what is read stays where it is.
+    if history.generation != place.generation {
+        place.generation = history.generation
+        follows.value = true
+        place.wasAway = false
+    } else if history.base != place.base, !follows.value {
+        let above = place.owesPage ? max(0, list.layoutInfo.visibleItemsInfo.count - 1) : 0
+        list.requestScrollToItem(max(0, list.firstVisibleItemIndex + place.base - history.base - above), scrollOffset: list.firstVisibleItemScrollOffset)
+        place.owesPage = false
+    }
+    place.base = history.base
+    let scrolling = list.isScrollInProgress, atEnd = !list.canScrollForward, scrolls = list.canScrollBackward || list.canScrollForward
+    // Only the reader's own scrolling says whether to stay at the end; new text must not.
+    SideEffect {
+        if scrolls, scrolling || place.wasScrolling {
+            follows.value = atEnd
+            if !atEnd { place.wasAway = true }
+            else if place.wasAway {
+                place.wasAway = false
+                onEndReached()
+            }
+        }
+        place.wasScrolling = scrolling
+    }
+    // Text that came, or a smaller room as when the keyboard opens, moves the end away: go after it.
+    LaunchedEffect(TerminalEnd(lines: screen.lines, height: list.layoutInfo.viewportSize.height, wraps: wraps)) { _ in
+        if follows.value, count > 0 { list.scrollToItem(count - 1, scrollOffset: 100_000) }
+    }
+    // Within about a screen of the top.
+    let isNearTop = !follows.value && history.hasEarlier && list.firstVisibleItemIndex < max(1, list.layoutInfo.visibleItemsInfo.count)
+    LaunchedEffect(TerminalTop(isNear: isNearTop, rows: count, base: history.base)) { _ in
+        if isNearTop { onTopReached() }
+    }
+    LaunchedEffect(history.command?.number) { _ in
+        guard let command = history.command, command.number != place.command else { return }
+        place.command = command.number
+        let page = list.layoutInfo.viewportSize.height * 0.85
+        switch command.kind {
+        case .pageUp:
+            follows.value = false
+            if list.canScrollBackward {
+                place.wasAway = true
+                await list.animateScrollBy(-page)
+            } else {
+                place.owesPage = true
+                onTopReached()
+            }
+        case .pageDown:
+            await list.animateScrollBy(page)
+            if !list.canScrollForward { follows.value = true }
+        case .end:
+            follows.value = true
+            place.wasAway = false
+            list.scrollToItem(max(0, count - 1), scrollOffset: 100_000)
+        }
+    }
     let fontScale = LocalDensity.current.fontScale
     let size: CGFloat = wraps ? 13 : 12
-    let pull = remember { HistoryPull() }
-    pull.notches.lineHeight = size * 1.32 * fontScale
-    pull.send = onHistoryScroll
     // The font is 0.6 of its size wide.
     let columns = wraps ? Int((width.value - 24) / (size * fontScale * 0.6)) : 0
-    let text = remember(screen, columns) { terminalString(columns > 0 ? materialFit(screen.last(400), columns: columns) : screen.last(400)) }
-    // Text that came, or a smaller room as when the keyboard opens, moves the end away: go after it.
-    LaunchedEffect(down.maxValue) { _ in
-        if follows.value { down.scrollTo(down.maxValue) }
-    }
-    LaunchedEffect(down.value) { _ in follows.value = down.maxValue - down.value < 48 }
+    let longest = remember(screen.lines, wraps) { wraps ? 0 : screen.lines.reduce(0) { max($0, $1.text.unicodeScalars.count) } }
+    let wide = max(width.value, CGFloat(longest) * size * 0.6 * fontScale + 32)
+    // Room above the first row for the line that says more is coming.
+    let room: CGFloat = history.isProgram || history.hasEarlier ? size * 1.32 * fontScale + 14 : 0
+    let pull = remember { HistoryPull() }
+    pull.notches.lineHeight = size * 1.32 * fontScale
+    pull.pulled = history.hasEarlier ? {
+        follows.value = false
+        if !list.canScrollBackward { place.owesPage = true }
+        onTopReached()
+    } : nil
     Box(modifier.combinedClickable(indication: nil, onLongClick: onLongPress, onClick: {}).background(Color(0xFF000000 | materialTerminalBackground)).onSizeChanged { width.value = $0.width }.nestedScroll(pull)) {
-        Box(wraps ? Modifier.empty.fillMaxSize().verticalScroll(down).padding(horizontal: 12, vertical: 8)
-                  : Modifier.empty.fillMaxSize().verticalScroll(down).horizontalScroll(sideways).padding(horizontal: 12, vertical: 8)) {
-            Text(text, size: size, color: Color(0xFF000000 | materialTerminalText), fontFamily: terminalFont, lineHeight: .sp(size * 1.32), softWrap: wraps)
+        Column(Modifier.empty.fillMaxSize()) {
+            for (index, line) in history.header.lines.enumerated() {
+                key(index) { TerminalRow(line, size: size, columns: columns, wraps: false, Modifier.empty.padding(horizontal: 12)) }
+            }
+            Box(Modifier.empty.weight(1).fillMaxWidth()) {
+                if wraps {
+                    TerminalList(screen, base: history.base, list: list, size: size, columns: columns, wraps: true, room: room, Modifier.empty.fillMaxSize())
+                } else {
+                    Box(Modifier.empty.fillMaxSize().horizontalScroll(sideways)) {
+                        TerminalList(screen, base: history.base, list: list, size: size, columns: 0, wraps: false, room: room, Modifier.empty.width(wide).fillMaxHeight())
+                    }
+                }
+                if history.isLoadingEarlier && !list.canScrollBackward {
+                    Row(Modifier.empty.align(.topCenter).padding(top: 12), horizontalArrangement: .spacedBy(8), verticalAlignment: .center) {
+                        CircularProgressIndicator(modifier: Modifier.empty.size(14), color: Color(0xFFA9AFBC))
+                        Text("Loading earlier…", size: 12, color: Color(0xFFA9AFBC))
+                    }
+                }
+            }
         }
-        if !follows.value {
-            SmallFloatingActionButton(onClick: { follows.value = true; down.scrollTo(down.maxValue) },
-                                      modifier: Modifier.empty.align(.bottomEnd).padding(12), shape: .circle,
+        if hasEndButton, !follows.value, !atEnd {
+            SmallFloatingActionButton(onClick: {
+                follows.value = true
+                place.wasAway = false
+                list.scrollToItem(max(0, count - 1), scrollOffset: 100_000)
+                onEndReached()
+            }, modifier: Modifier.empty.align(.bottomEnd).padding(12), shape: .circle,
                                       containerColor: Color(0xFF33353A), contentColor: Color(0xFFE6E6E6)) {
                 Icon(imageVector: downIcon, contentDescription: "To the end")
             }
@@ -42,14 +123,57 @@ public func TerminalView(_ screen: TerminalScreen, wraps: Bool, _ modifier: Modi
     }
 }
 
-private func terminalString(_ screen: TerminalScreen) -> AnnotatedString {
-    let builder = AnnotatedString.Builder()
-    for (index, line) in screen.lines.enumerated() {
-        if index > 0 { builder.append("\n") }
-        for run in line.runs {
-            if run.style == .plain { builder.append(run.text) }
-            else { builder.withStyle(spanStyle(run.style)) { $0.append(run.text) } }
+@Composable
+private func TerminalList(_ screen: TerminalScreen, base: Int, list: LazyListState, size: CGFloat, columns: Int, wraps: Bool, room: CGFloat, _ modifier: Modifier) {
+    LazyColumn(modifier, state: list, contentPadding: EdgeInsets(start: 12, top: 8 + room, end: 12, bottom: 8)) { scope in
+        scope.items(count: screen.lines.count, key: { AnyHashable(base + $0) }) { index in
+            TerminalRow(screen.lines[index], size: size, columns: columns, wraps: wraps, .empty)
         }
+    }
+}
+
+/// One line, fitted and styled when it first shows and again only when it changes.
+@Composable
+private func TerminalRow(_ line: TerminalLine, size: CGFloat, columns: Int, wraps: Bool, _ modifier: Modifier) {
+    let text = remember(line, columns) { terminalString(line, columns: columns) }
+    Text(text, modifier: modifier, size: size, color: Color(0xFF000000 | materialTerminalText), fontFamily: terminalFont, lineHeight: .sp(size * 1.32), softWrap: wraps)
+}
+
+/// What the view keeps between one drawing and the next, which draws nothing by itself.
+private final class TerminalPlace {
+    var base, generation: Int
+    var command: Int?
+    var wasScrolling = false
+    /// The reader has left the end by scrolling.
+    var wasAway = false
+    /// A page up was asked for with nothing above yet.
+    var owesPage = false
+
+    init(_ history: TerminalHistory) {
+        base = history.base
+        generation = history.generation
+        command = history.command?.number
+    }
+}
+
+private struct TerminalEnd: Hashable {
+    var lines: [TerminalLine]
+    var height: CGFloat
+    var wraps: Bool
+}
+
+private struct TerminalTop: Hashable {
+    var isNear: Bool
+    var rows, base: Int
+}
+
+private func terminalString(_ line: TerminalLine, columns: Int) -> AnnotatedString {
+    let fitted = columns > 0 ? materialFit(TerminalScreen(lines: [line]), columns: columns).lines.first ?? line : line
+    if fitted.runs.isEmpty { return AnnotatedString(" ") }
+    let builder = AnnotatedString.Builder()
+    for run in fitted.runs {
+        if run.style == .plain { builder.append(run.text) }
+        else { builder.withStyle(spanStyle(run.style)) { $0.append(run.text) } }
     }
     return builder.toAnnotatedString()
 }

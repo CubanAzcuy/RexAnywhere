@@ -95,12 +95,15 @@ public struct TerminalScreen: Hashable, Sendable, Codable {
     public var lines: [TerminalLine]
     /// Nil where the server didn't say.
     public var palette: TerminalPalette?
+    /// How many bytes of the server's text come before the first line; 0 when this is all of it.
+    public var start = 0
 
     public static let empty = TerminalScreen()
 
-    public init(lines: [TerminalLine] = [], palette: TerminalPalette? = nil) {
+    public init(lines: [TerminalLine] = [], palette: TerminalPalette? = nil, start: Int = 0) {
         self.lines = lines
         self.palette = palette
+        self.start = start
     }
 
     /// From text with escape sequences, as Rex's `format` gives it with `vt`. Styles (SGR) and the palette (OSC 4, 10, 11) are kept and
@@ -124,6 +127,21 @@ public struct TerminalScreen: Hashable, Sendable, Codable {
 
     /// The last `count` lines.
     public func last(_ count: Int) -> TerminalScreen { TerminalScreen(lines: Array(lines.suffix(max(0, count))), palette: palette) }
+}
+
+/// What the page asks the terminal's list to do; the number tells one asking from the next.
+public struct TerminalCommand: Hashable, Sendable {
+    public enum Kind: Hashable, Sendable {
+        /// A page towards older text, towards newer text, and to the newest.
+        case pageUp, pageDown, end
+    }
+    public var number: Int
+    public var kind: Kind
+
+    public init(number: Int, kind: Kind) {
+        self.number = number
+        self.kind = kind
+    }
 }
 
 /// Reads scalar by scalar, as "\r\n" is a single `Character` in Swift.

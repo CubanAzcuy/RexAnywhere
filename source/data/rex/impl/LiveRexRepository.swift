@@ -23,6 +23,9 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
     private let tailBytes = 96 * 1024
     private let glanceBytes = 2 * 1024
     private let paletteBytes = 12 * 1024
+    /// What one fetch of earlier lines reads, and how far into the lines already held it reaches.
+    private let chunkBytes = 48 * 1024
+    private let overlapBytes = 16 * 1024
     private let lastScreens = SeenScreens()
     /// The modes of each terminal at the last look, and when that was.
     private let lastModes = SeenModes()
@@ -208,13 +211,36 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
 
         let offset = max(0, total - tailBytes)
         let text = try await read(control, terminal, blob: id, from: offset, bytes: tailBytes)
-        var screen = TerminalScreen(vt: offset > 0 ? fromFirstWholeLine(text) : text).last(maxLines)
+        let whole = offset > 0 ? fromFirstWholeLine(text) : text, kept = lastRawLines(whole, maxLines)
+        var screen = TerminalScreen(vt: kept)
+        screen.start = offset + text.utf8.count - kept.utf8.count
         // The palette stands at the start, which a tail doesn't have. It is read once for a terminal.
         if screen.palette == nil {
             if let palette = seen?.palette { screen.palette = palette }
             else { screen.palette = TerminalScreen(vt: try await read(control, terminal, blob: id, from: 0, bytes: paletteBytes)).palette }
         }
         lastScreens.set(SeenScreen(total: total, end: end, screen: screen, palette: screen.palette), for: terminal.id)
+        return screen
+    }
+
+    public func earlier(of terminal: RexTerminal, before start: Int) async throws -> TerminalScreen {
+        let control = try connection()
+        // The same text as `screen(of:)` reads, so that the places in it are the same.
+        let first = try await control.callBlock("com.superlogical.terminal.format", session: terminal.sessionId, block: terminal.id,
+                                                ["format": "vt", "trim": true, "extra_palette": true, "max_bytes": .number(Double(glanceBytes))])
+        guard let id = first["id"].int, let total = first["total"].int else { return TerminalScreen(vt: first["content"].string ?? "") }
+        let from = max(0, start - chunkBytes), end = min(total, start + overlapBytes)
+        var bytes: [UInt8] = []
+        while from + bytes.count < end {
+            let part = try await read(control, terminal, blob: id, from: from + bytes.count, bytes: end - from - bytes.count)
+            if part.isEmpty { break }
+            bytes += part.utf8
+        }
+        let text = String(decoding: bytes.prefix(max(0, end - from)), as: UTF8.self)
+        let whole = from > 0 ? fromFirstWholeLine(text) : text
+        var screen = TerminalScreen(vt: whole)
+        screen.start = from > 0 ? from + text.utf8.count - whole.utf8.count : 0
+        screen.palette = lastScreens.value(for: terminal.id)?.palette
         return screen
     }
 
@@ -397,6 +423,23 @@ func lastLines(_ text: String, _ count: Int) -> String {
     var lines = text.replacingOccurrences(of: "\r", with: "").split(separator: "\n", omittingEmptySubsequences: false)
     while lines.last?.allSatisfy(\.isWhitespace) == true { lines.removeLast() }
     return lines.suffix(count).joined(separator: "\n")
+}
+
+/// The last `count` lines of a text with escape sequences, as they stand in it.
+func lastRawLines(_ text: String, _ count: Int) -> String {
+    let scalars = text.unicodeScalars
+    var index = scalars.endIndex, seen = 0
+    // A line break at the very end closes the last line.
+    if scalars.last == "\n" { seen = -1 }
+    while index > scalars.startIndex {
+        let before = scalars.index(before: index)
+        if scalars[before] == "\n" {
+            seen += 1
+            if seen == count { return String(scalars[index...]) }
+        }
+        index = before
+    }
+    return text
 }
 
 /// A tail starts anywhere, also inside an escape sequence: from its first whole line, or else from its first sequence.

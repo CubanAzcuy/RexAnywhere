@@ -21,7 +21,20 @@ final class FakeRex: RexRepository {
 
     func connect(to address: String) { link = .connected(address) }
     func disconnect() { link = .none }
-    func screen(of terminal: RexTerminal) async throws -> TerminalScreen { TerminalScreen(plain: screens[terminal.id] ?? "") }
+    /// Where the shown text begins in the whole of it, and what a fetch of what is above brings, by the place it is asked before.
+    var starts: [String: Int] = [:]
+    var chunks: [Int: TerminalScreen] = [:]
+    var fetched: [Int] = []
+    func screen(of terminal: RexTerminal) async throws -> TerminalScreen {
+        var screen = TerminalScreen(plain: screens[terminal.id] ?? "")
+        screen.start = starts[terminal.id] ?? 0
+        return screen
+    }
+    func earlier(of terminal: RexTerminal, before start: Int) async throws -> TerminalScreen {
+        fetched.append(start)
+        if let failure { throw failure }
+        return chunks[start] ?? .empty
+    }
     var unwrappedTexts: [String: String] = [:]
     /// One for each read of the text: whether it was unwrapped.
     var textReads: [Bool] = []
@@ -42,6 +55,8 @@ final class FakeRex: RexRepository {
     func text(of copy: ProgramCopy, in terminal: RexTerminal) async throws -> String { copy.text ?? "read \(copy.id ?? 0)" }
     var terminalModes: [String: TerminalModes] = [:]
     var scrolled: [Int] = []
+    /// What the program shows after each scroll.
+    var screensAfterScroll: [String] = []
     func modes(of terminal: RexTerminal) async throws -> TerminalModes { terminalModes[terminal.id] ?? TerminalModes() }
     /// Whether the program reads whole lines, and what the screen shows once something is typed.
     var takesLines = true
@@ -52,6 +67,7 @@ final class FakeRex: RexRepository {
         if let failure { throw failure }
         scrolled.append(lines)
         inOrder.append("scroll \(lines)")
+        if !screensAfterScroll.isEmpty { screens[terminal.id] = screensAfterScroll.removeFirst() }
     }
     func send(_ text: String, to terminal: RexTerminal) async throws {
         try await Task.sleep(for: typingDelay)
