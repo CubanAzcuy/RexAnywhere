@@ -29,6 +29,7 @@ public struct SessionsPresenter: Presenter, Instantiable {
             case .needsYouClicked: if let first = rex.snapshot.needingYou.first { navigator.push(Pane(terminalId: first.id)) }
             case .newClicked(let sessionId): navigator.push(NewTerminal(sessionId: sessionId))
             case .closeSessionClicked(let session): close(session)
+            case .closeTerminalClicked(let terminal): close(terminal)
             case .serversClicked: navigator.push(Servers())
             }
         }
@@ -41,6 +42,12 @@ public struct SessionsPresenter: Presenter, Instantiable {
     private func close(_ session: RexSession) {
         Task { @MainActor in
             do { try await rex.close(session: session.id) } catch { if let problem = problem(error) { toaster.show(problem) } }
+        }
+    }
+
+    private func close(_ terminal: RexTerminal) {
+        Task { @MainActor in
+            do { try await rex.close(terminal) } catch { if let problem = problem(error) { toaster.show(problem) } }
         }
     }
 }

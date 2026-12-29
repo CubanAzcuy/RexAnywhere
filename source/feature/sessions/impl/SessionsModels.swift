@@ -24,5 +24,7 @@ public enum SessionsEvent: UiEvent {
     /// A new tab in that session; nil for a new session.
     case newClicked(sessionId: String?)
     case closeSessionClicked(RexSession)
+    /// Closes the terminal and ends the program in it.
+    case closeTerminalClicked(RexTerminal)
     case serversClicked
 }

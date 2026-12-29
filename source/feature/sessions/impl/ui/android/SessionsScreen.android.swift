@@ -76,7 +76,7 @@ private func NeedsYouButton(_ count: Int, _ send: EventSink<SessionsEvent>) {
     }
 }
 
-/// The session's heading, with a new tab at its right and closing on a long press, and its terminals on a card.
+/// The session's heading, with a new tab and a menu that closes the session at its right, and its terminals on a card.
 @Composable
 private func SessionGroup(_ session: RexSession, _ send: EventSink<SessionsEvent>) {
     let open = remember { mutableStateOf(false) }
@@ -89,10 +89,16 @@ private func SessionGroup(_ session: RexSession, _ send: EventSink<SessionsEvent
                 IconButton(onClick: { send(.newClicked(sessionId: session.id)) }) {
                     Icon(imageVector: addCircleIcon, contentDescription: "New tab in \(session.label)", tint: colors.onSurfaceVariant)
                 }
-            }
-            DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
-                DropdownMenuItem(text: { Text("Close Session", size: 16, color: MaterialThemeValues.colorScheme.error) },
-                                 onClick: { open.value = false; send(.closeSessionClicked(session)) })
+                Box {
+                    IconButton(onClick: { open.value = true }) {
+                        Icon(imageVector: moreIcon, contentDescription: "More for \(session.label)", tint: colors.onSurfaceVariant)
+                    }
+                    DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
+                        DropdownMenuItem(text: { Text("Close Session", size: 16, color: MaterialThemeValues.colorScheme.error) },
+                                         onClick: { open.value = false; send(.closeSessionClicked(session)) },
+                                         leadingIcon: { Icon(imageVector: closeIcon, contentDescription: nil, tint: MaterialThemeValues.colorScheme.error) })
+                    }
+                }
             }
         }
         if !terminals.isEmpty {
@@ -109,9 +115,22 @@ private func SessionGroup(_ session: RexSession, _ send: EventSink<SessionsEvent
 }
 
 /// A short title has its place beside it on one line. A long one has two lines to itself, and the place goes below, where the end of the
-/// path, which tells projects apart, stays when it is cut.
+/// path, which tells projects apart, stays when it is cut. A long press offers to close the terminal.
 @Composable
 private func TerminalRow(_ terminal: RexTerminal, _ send: EventSink<SessionsEvent>) {
+    let open = remember { mutableStateOf(false) }
+    Box {
+        TerminalRowLine(terminal, send, onLongClick: { open.value = true })
+        DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
+            DropdownMenuItem(text: { Text("Close Terminal", size: 16, color: MaterialThemeValues.colorScheme.error) },
+                             onClick: { open.value = false; send(.closeTerminalClicked(terminal)) },
+                             leadingIcon: { Icon(imageVector: closeIcon, contentDescription: nil, tint: MaterialThemeValues.colorScheme.error) })
+        }
+    }
+}
+
+@Composable
+private func TerminalRowLine(_ terminal: RexTerminal, _ send: EventSink<SessionsEvent>, onLongClick: @escaping () -> Void) {
     let colors = MaterialThemeValues.colorScheme
     let detail = terminalDetail(terminal)
     let word = statusWord(terminal)
@@ -122,7 +141,7 @@ private func TerminalRow(_ terminal: RexTerminal, _ send: EventSink<SessionsEven
     let below = beside ? "" : detail.count <= 12 ? [detail, place].filter { !$0.isEmpty }.joined(separator: " · ") : place
     let last = !beside && detail.count <= 12 ? "" : detail
     let isOpen = LocalOpenTerminalId.current == terminal.id
-    Row(Modifier.empty.fillMaxWidth().background(isOpen ? colors.secondaryContainer : .clear).clickable { send(.terminalClicked(terminal)) }.heightIn(min: 60).padding(start: 12, top: 10, end: 10, bottom: 10),
+    Row(Modifier.empty.fillMaxWidth().background(isOpen ? colors.secondaryContainer : .clear).combinedClickable(onLongClick: onLongClick) { send(.terminalClicked(terminal)) }.heightIn(min: 60).padding(start: 12, top: 10, end: 10, bottom: 10),
         verticalAlignment: .center) {
         ProgramBadge(terminal)
         Column(Modifier.empty.weight(1).padding(start: 12), verticalArrangement: .spacedBy(2)) {
