@@ -76,9 +76,12 @@ public struct PanePresenter: Presenter, Instantiable {
                 } }
                 return {
                     let dropped = leave()
-                    guard dropped != 0 else { return }
-                    scrolledBack.value = max(0, scrolledBack.value + dropped)
-                    scrollback.value = scrollback.value.ending()
+                    if dropped != 0 {
+                        scrolledBack.value = max(0, scrolledBack.value + dropped)
+                        scrollback.value = scrollback.value.ending()
+                    }
+                    // With no page to read it, a program left scrolled back would stay there.
+                    jumpToLatest(of: terminal, reading)
                 }
             }
         }

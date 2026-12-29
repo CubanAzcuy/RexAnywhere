@@ -10,6 +10,9 @@ struct HistoryLines: Hashable {
 
     /// A program's rows that never scroll, above and below the part that does.
     var header: [TerminalLine] = [], footer: [TerminalLine] = []
+    /// The footer as it was when the program showed its newest text: what stands at the end of the list. Scrolled back, a program may
+    /// write over its footer, or over a row that was text, such as a way back to the end.
+    var endFooter: [TerminalLine] = []
     /// What scrolls, oldest first. The list on the page is these and then the footer.
     var lines: [TerminalLine] = []
     /// Where in `lines` what the program shows begins, and how many rows of it that is.
@@ -26,10 +29,10 @@ struct HistoryLines: Hashable {
     var isFull = false
     var palette: TerminalPalette?
 
-    var rows: TerminalScreen { TerminalScreen(lines: lines + footer, palette: palette) }
+    var rows: TerminalScreen { TerminalScreen(lines: lines + endFooter, palette: palette) }
     /// How many lines there are below what the program shows.
     var linesBack: Int { max(0, lines.count - top - shown) }
-    var isEmpty: Bool { lines.isEmpty && header.isEmpty && footer.isEmpty }
+    var isEmpty: Bool { lines.isEmpty && header.isEmpty && footer.isEmpty && endFooter.isEmpty }
 
     /// A list of just this screen.
     func restarted(_ screen: TerminalScreen) -> HistoryLines {
@@ -140,6 +143,7 @@ struct HistoryLines: Hashable {
             new.lines += old[from ..< from + (footer.count - count)]
         }
         new.footer = Array(old.suffix(count))
+        new.endFooter = new.footer
         new.shown = max(0, new.lines.count - new.top)
         return new
     }
@@ -156,6 +160,7 @@ struct HistoryLines: Hashable {
         }
         new.header = Array(screen.prefix(above))
         new.footer = foot
+        if isAtEnd { new.endFooter = foot }
         let added = max(0, -index), place = max(0, index)
         var lines = added > 0 ? Array(region.prefix(added)) + self.lines : self.lines
         let end = place + region.count

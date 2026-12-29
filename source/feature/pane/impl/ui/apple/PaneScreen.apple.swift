@@ -15,6 +15,7 @@ func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
     let barGround = TerminalStatusBar()
     #if DEBUG
     DebugPaneStart(send)
+    DebugHistoryDump(state)
     #endif
     DarkTheme { PanePage(state, barGround: barGround, send) }
 }
@@ -59,7 +60,8 @@ private func PanePhonePage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
 
 #if DEBUG
 /// For screenshots and checks without touching: `REX_TRAY=keys|quick` opens a tray, `REX_WRAP=off` stops wrapping, `REX_REPLY=text` sends it
-/// as a typed reply and `REX_KEY=c` presses Ctrl with that letter. Only for a terminal that is yours to write to.
+/// as a typed reply and `REX_KEY=c` presses Ctrl with that letter. `REX_PAGES=up,up,down,latest` presses the scroll buttons, two seconds
+/// apart. Only for a terminal that is yours to write to.
 @Composable
 private func DebugPaneStart(_ send: EventSink<PaneEvent>) {
     LaunchedEffect(true) { _ in
@@ -71,6 +73,19 @@ private func DebugPaneStart(_ send: EventSink<PaneEvent>) {
             send(.sendClicked)
         }
         if let letter = environment["REX_KEY"]?.first { send(.keyClicked(TerminalKey(letter))) }
+        for page in (environment["REX_PAGES"] ?? "").split(separator: ",") {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            send(page == "up" ? .olderClicked : page == "down" ? .newerClicked : .latestClicked)
+        }
+    }
+}
+
+/// `REX_DUMP=file` writes the rows of the list there at each change, to check them.
+@Composable
+private func DebugHistoryDump(_ state: PaneState) {
+    LaunchedEffect(state.rows) { _ in
+        guard let path = ProcessInfo.processInfo.environment["REX_DUMP"] else { return }
+        try? state.rows.text.write(toFile: path, atomically: true, encoding: .utf8)
     }
 }
 #endif

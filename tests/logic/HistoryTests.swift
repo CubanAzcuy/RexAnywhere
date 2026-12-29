@@ -61,7 +61,7 @@ final class HistoryStitchTests: XCTestCase {
         later.lines[later.lines.count - 4] = TerminalLine([TerminalRun("jump to bottom")])
         var history = started(program.screen())
         history = try XCTUnwrap(history.taking(later, isAtEnd: false))
-        XCTAssertEqual(rows(history), (178 ... 200).map { "text \($0)" } + ["jump to bottom", "────", "> ", "────"])
+        XCTAssertEqual(rows(history), (178 ... 200).map { "text \($0)" } + ["────", "> ", "────"])
     }
 
     func testAtTheEnd_newTextIsAppended_andASpinnerIsReplaced() throws {

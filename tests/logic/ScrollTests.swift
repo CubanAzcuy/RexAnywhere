@@ -143,6 +143,16 @@ final class ScrollPresenterTests: XCTestCase {
         XCTAssertEqual(screen.current.command?.kind, .end)
     }
 
+    func testLeavingWhileScrolledBack_sendsTheProgramToItsEnd() async throws {
+        let screen = try await history()
+        rex.screensAfterScroll = [page(95)]
+        screen.send(.topReached)
+        try await screen.state { $0.linesBack == 5 }
+        screen.stop()
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(rex.scrolled, [-Scrollback.firstNotches, Scrollback.firstNotches + 50])
+    }
+
     func testAShell_keepsItsPageKeys_andIsNotScrolled() async throws {
         let screen = pane()
         try await screen.settle()

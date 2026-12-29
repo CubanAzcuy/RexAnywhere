@@ -58,7 +58,6 @@ public func TerminalView(_ history: TerminalHistory, wraps: Bool, _ modifier: Mo
         case .pageUp:
             follows.value = false
             if list.canScrollBackward {
-                place.wasAway = true
                 await list.animateScrollBy(-page)
             } else {
                 place.owesPage = true
