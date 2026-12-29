@@ -27,7 +27,7 @@ func MacPaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
         Column(Modifier.empty.weight(1).fillMaxWidth()) {
             Box(Modifier.empty.weight(1).fillMaxWidth()) {
                 TerminalView(state.screen, wraps: wraps, modifier: Modifier.empty.fillMaxSize(), textSize: MacPanel.textSize, lineHeight: MacPanel.lineHeight,
-                             insets: EdgeInsets(start: 11, top: 4, end: 8, bottom: 6), family: MacPanel.font, onHistoryScroll: historyScroll(state, send),
+                             insets: EdgeInsets(start: 11, top: 4, end: 8, bottom: 6), family: MacPanel.font, onHistoryScroll: historyScroll(state, send), hasEndButton: !state.scrollsHistory,
                              onLongPress: { send(.selectTextClicked) })
                 if state.scrolling == .older { LoadingLine("Loading earlier…", Modifier.empty.align(.topCenter)) }
                 if state.scrolling == .newer { LoadingLine("Loading later…", Modifier.empty.align(.bottomCenter)) }

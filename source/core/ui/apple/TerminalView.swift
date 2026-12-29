@@ -7,11 +7,12 @@ import SwiftMultiplatformRuntime
 public func terminalGround(_ screen: TerminalScreen) -> Color { Color(0xFF000000 | (screen.palette?.groundColor ?? terminalScreenBackground)) }
 
 /// The terminal's text in its colours, on the dark ground. It stays at the end until the reader goes up, and then offers to go back there.
-/// `wraps` false keeps every line whole and scrolls sideways, in smaller type.
+/// `wraps` false keeps every line whole and scrolls sideways, in smaller type. `hasEndButton` false is for where the page has its own
+/// buttons in that corner.
 @Composable
 public func TerminalView(_ screen: TerminalScreen, wraps: Bool, modifier: Modifier = .empty, textSize: CGFloat? = nil, lineHeight: CGFloat? = nil,
                          insets: EdgeInsets = EdgeInsets(start: 10, top: 8, end: 10, bottom: 8), family: FontFamily? = nil,
-                         onHistoryScroll: ((Int) -> Void)? = nil, onLongPress: (() -> Void)? = nil) {
+                         onHistoryScroll: ((Int) -> Void)? = nil, hasEndButton: Bool = true, onLongPress: (() -> Void)? = nil) {
     let size = textSize ?? (wraps ? 13 : 12)
     let text = remember(screen) { TerminalLines(screen.last(400)) }
     let list = rememberLazyListState()
@@ -41,7 +42,7 @@ public func TerminalView(_ screen: TerminalScreen, wraps: Bool, modifier: Modifi
                 TerminalList(text.lines, rules: text.rules, list: list, type: look, wraps: false, modifier: Modifier.empty.width(wide).fillMaxHeight())
             }
         }
-        if !follows.value, !atEnd {
+        if hasEndButton, !follows.value, !atEnd {
             RoundButton("arrow.down", label: "To the end", background: Color(0xFF2A2F3A), tint: .white, size: 44,
                         modifier: Modifier.empty.align(.bottomEnd).padding(12)) {
                 follows.value = true

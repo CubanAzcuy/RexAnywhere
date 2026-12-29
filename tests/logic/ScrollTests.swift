@@ -146,6 +146,21 @@ final class ScrollControlTests: XCTestCase {
         try await screen.state { $0.scrolling == nil }
     }
 
+    func testAPlaceSeenBefore_isShownAtOnce_withoutLoading() async throws {
+        let screen = try await pane()
+        let end = screen.current.screen
+        rex.screens["b1"] = "older text"
+        screen.send(.olderClicked)
+        try await screen.state { $0.screen == TerminalScreen(plain: "older text") && $0.scrolling == nil }
+        rex.screens["b1"] = end.text
+        screen.send(.newerClicked)
+        try await screen.state { $0.screen == end && $0.scrolling == nil }
+        screen.send(.olderClicked)                  // the server still answers with the end
+        let back = try await screen.state { $0.scrolledBack == 15 }
+        XCTAssertEqual(back.screen, TerminalScreen(plain: "older text"))
+        XCTAssertNil(back.scrolling)
+    }
+
     func testHowFarBack_isCounted_andInputEndsIt() async throws {
         let screen = try await pane()
         screen.send(.olderClicked)
@@ -178,5 +193,28 @@ final class ScrollControlTests: XCTestCase {
         try await screen.state { $0.isJumpingToLatest && $0.scrolledBack == 0 && $0.scrolling == .newer }
         try await screen.state { !$0.isJumpingToLatest && $0.scrolling == nil }
         XCTAssertEqual(rex.scrolled, [-15, -15, 80])
+    }
+}
+
+final class ScreenCacheTests: XCTestCase {
+    func testAPlaceSeenBefore_isKept() {
+        let cache = ScreenCache().keeping(TerminalScreen(plain: "end"), at: 0).keeping(TerminalScreen(plain: "earlier"), at: 15)
+        XCTAssertEqual(cache.screen(at: 15), TerminalScreen(plain: "earlier"))
+        XCTAssertEqual(cache.screen(at: 0), TerminalScreen(plain: "end"))
+        XCTAssertNil(cache.screen(at: 30))
+        XCTAssertEqual(cache.keeping(TerminalScreen(plain: "earlier"), at: 15), cache)
+    }
+
+    func testAPlaceThatReadsDifferently_emptiesTheRest() {
+        let cache = ScreenCache().keeping(TerminalScreen(plain: "end"), at: 0).keeping(TerminalScreen(plain: "earlier"), at: 15)
+        let moved = cache.keeping(TerminalScreen(plain: "new end"), at: 0)
+        XCTAssertEqual(moved.screen(at: 0), TerminalScreen(plain: "new end"))
+        XCTAssertNil(moved.screen(at: 15))
+    }
+
+    func testItDoesNotGrowWithoutEnd() {
+        var cache = ScreenCache()
+        for back in 0...ScreenCache.most { cache = cache.keeping(TerminalScreen(plain: "\(back)"), at: back) }
+        XCTAssertEqual(cache.screens.count, 1)
     }
 }
