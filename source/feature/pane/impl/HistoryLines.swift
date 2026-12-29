@@ -13,6 +13,11 @@ struct HistoryLines: Hashable {
     /// The footer as it was when the program showed its newest text: what stands at the end of the list. Scrolled back, a program may
     /// write over its footer, or over a row that was text, such as a way back to the end.
     var endFooter: [TerminalLine] = []
+    /// A program's screen as it was last read, to find the next one in.
+    var screen: [TerminalLine] = []
+    /// Rows a program keeps at the top while it is scrolled back, such as the question that is being answered: they stand over rows of
+    /// the text, and so are not written over what is known.
+    var sticky: [TerminalLine] = []
     /// What scrolls, oldest first. The list on the page is these and then the footer.
     var lines: [TerminalLine] = []
     /// Where in `lines` what the program shows begins, and how many rows of it that is.
@@ -38,6 +43,7 @@ struct HistoryLines: Hashable {
     func restarted(_ screen: TerminalScreen) -> HistoryLines {
         var new = HistoryLines()
         new.lines = screen.lines
+        new.screen = screen.lines
         new.shown = screen.lines.count
         new.start = screen.start
         new.palette = screen.palette
@@ -96,11 +102,11 @@ struct HistoryLines: Hashable {
     /// it in the list is gone.
     func taking(_ screen: TerminalScreen, isAtEnd: Bool) -> HistoryLines? {
         guard !isEmpty else { return restarted(screen) }
-        let before = header + lines[min(top, lines.count) ..< min(top + shown, lines.count)] + footer
-        let height = max(before.count, screen.lines.count)
-        let old = Self.padded(before, height), new = Self.padded(screen.lines, height)
+        let height = max(self.screen.count, screen.lines.count)
+        let old = Self.padded(self.screen, height), new = Self.padded(screen.lines, height)
         var history = self
         history.palette = screen.palette
+        history.screen = screen.lines
         if let move = Move(from: old.map(\.text), to: new.map(\.text)) {
             if move.by == 0 {
                 let above = min(header.count, height), below = min(footer.count, height - above)
@@ -115,6 +121,10 @@ struct HistoryLines: Hashable {
                 below = move.below
             }
             guard above + below < height else { return nil }
+            // What stayed at the very top while the rest moved.
+            var stays = 0
+            while stays < move.above, old[stays] == new[stays] { stays += 1 }
+            if !isAtEnd, stays > 0, !new[0].runs.isEmpty { history.sticky = Array(new.prefix(stays)) }
             if move.by > 0 {
                 // The first time back: what was taken for scrolling text and is in fact the footer leaves the list.
                 if !knowsFrame {
@@ -163,6 +173,10 @@ struct HistoryLines: Hashable {
         if isAtEnd { new.endFooter = foot }
         let added = max(0, -index), place = max(0, index)
         var lines = added > 0 ? Array(region.prefix(added)) + self.lines : self.lines
+        // Rows kept at the top of a program that is scrolled back hide text; what is known of it stays.
+        var hiding = 0
+        while !isAtEnd, hiding < min(sticky.count, region.count), region[hiding] == sticky[hiding] { hiding += 1 }
+        for row in 0 ..< hiding where row >= added && place + row < lines.count { region[row] = lines[place + row] }
         let end = place + region.count
         if isAtEnd || end > lines.count {
             lines = Array(lines.prefix(place)) + region

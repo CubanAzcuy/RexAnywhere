@@ -64,6 +64,21 @@ final class HistoryStitchTests: XCTestCase {
         XCTAssertEqual(rows(history), (178 ... 200).map { "text \($0)" } + ["────", "> ", "────"])
     }
 
+    func testARowKeptAtTheTopWhileScrolledBack_doesNotReplaceText() throws {
+        let program = Program()
+        var history = started(program.screen())
+        for back in [8, 16, 24, 32] { history = try XCTUnwrap(history.taking(asked(program.screen(back: back)), isAtEnd: false)) }
+        history = try XCTUnwrap(history.taking(program.screen(), isAtEnd: true))
+        // The last screen's own first row is the only one that is hidden, at the top of the list.
+        XCTAssertEqual(Array(rows(history).dropFirst()), Array(program.rows(from: 200 - 32 - 17 + 1).dropFirst()))
+    }
+
+    private func asked(_ screen: TerminalScreen) -> TerminalScreen {
+        var screen = screen
+        screen.lines[0] = TerminalLine([TerminalRun("> the question")])
+        return screen
+    }
+
     func testAtTheEnd_newTextIsAppended_andASpinnerIsReplaced() throws {
         var program = Program()
         program.text = (1 ... 30).map { "text \($0)" } + ["working |"]
