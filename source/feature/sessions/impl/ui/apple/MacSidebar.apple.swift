@@ -15,7 +15,7 @@ func MacSidebar(_ state: SessionsState, _ send: EventSink<SessionsEvent>) {
     Column(Modifier.empty.fillMaxSize()) {
         MacSidebarTop(colors, send)
         LazyColumn(Modifier.empty.weight(1).fillMaxWidth(), contentPadding: EdgeInsets(start: 3, top: 0, end: 9, bottom: 8)) { scope in
-            if !problem.isEmpty {
+            if !problem.isEmpty, state.sessions.isEmpty {
                 scope.item(key: "problem") {
                     Text(problem, modifier: Modifier.empty.fillMaxWidth().padding(horizontal: 8, vertical: 6), size: 12, color: colors.titleOn)
                 }
@@ -32,7 +32,7 @@ func MacSidebar(_ state: SessionsState, _ send: EventSink<SessionsEvent>) {
                 }
             }
         }
-        MacSidebarBottom(state.needingYou.count, colors, send)
+        MacSidebarBottom(state.needingYou.count, note: state.sessions.isEmpty ? "" : problem, colors, send)
     }
 }
 
@@ -102,11 +102,13 @@ private func MacRowTitle(_ title: String, place: String, color: Color, dim: Colo
 }
 
 @Composable
-private func MacSidebarBottom(_ needing: Int, _ colors: MacColors, _ send: EventSink<SessionsEvent>) {
+private func MacSidebarBottom(_ needing: Int, note: String, _ colors: MacColors, _ send: EventSink<SessionsEvent>) {
     Row(Modifier.empty.fillMaxWidth().padding(start: 5, end: 9, bottom: 13), horizontalArrangement: .spacedBy(6), verticalAlignment: .center) {
         MacIconButton("server.rack", label: "Servers", tint: colors.symbol) { send(.serversClicked) }
         MacIconButton("plus.rectangle.on.rectangle", label: "New Session", tint: colors.symbol) { send(.newClicked(sessionId: nil)) }
-        Spacer(Modifier.empty.weight(1))
+        // A lost connection is said here, where it moves no row.
+        if note.isEmpty { Spacer(Modifier.empty.weight(1)) }
+        else { Text(note, modifier: Modifier.empty.weight(1).help(note), size: 11, color: colors.titleOn, overflow: .ellipsis, softWrap: false, maxLines: 1) }
         if needing > 0 {
             Box(Modifier.empty.height(22).clip(.capsule).background(colors.hovered, shape: .capsule).clickable(role: .button) { send(.needsYouClicked) }
                 .padding(horizontal: 8), contentAlignment: .center) {

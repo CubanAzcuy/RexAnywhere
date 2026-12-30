@@ -34,7 +34,7 @@ private func SidebarColumn(_ state: SessionsState, _ send: EventSink<SessionsEve
                  overflow: .ellipsis, softWrap: false, maxLines: 1)
         }
         LazyColumn(Modifier.empty.weight(1).fillMaxWidth(), contentPadding: EdgeInsets(start: 8, top: 0, end: 8, bottom: 8)) { scope in
-            if !problem.isEmpty {
+            if !problem.isEmpty, state.sessions.isEmpty {
                 scope.item(key: "problem") { SidebarProblem(problem) }
             }
             for session in state.sessions {
@@ -51,7 +51,7 @@ private func SidebarColumn(_ state: SessionsState, _ send: EventSink<SessionsEve
                 }
             }
         }
-        SidebarBar(needing: state.needingYou.count, send)
+        SidebarBar(needing: state.needingYou.count, note: state.sessions.isEmpty ? "" : problem, send)
     }
 }
 
@@ -118,12 +118,14 @@ private func SidebarRow(_ terminal: RexTerminal, isOpen: Bool, onClick: @escapin
 
 /// What is always at hand: a new session, the servers, and how many wait for you.
 @Composable
-private func SidebarBar(needing: Int, _ send: EventSink<SessionsEvent>) {
+private func SidebarBar(needing: Int, note: String, _ send: EventSink<SessionsEvent>) {
     let colors = LocalColorScheme.current
     Row(Modifier.empty.fillMaxWidth().padding(start: 10, top: 6, end: 10, bottom: 8), horizontalArrangement: .spacedBy(4), verticalAlignment: .center) {
         SidebarButton("plus.rectangle.on.rectangle", label: "New Session") { send(.newClicked(sessionId: nil)) }
         SidebarButton("server.rack", label: "Servers") { send(.serversClicked) }
-        Spacer(Modifier.empty.weight(1))
+        // A lost connection is said here, where it moves no row.
+        if note.isEmpty { Spacer(Modifier.empty.weight(1)) }
+        else { Text(note, modifier: Modifier.empty.weight(1), size: 12, color: colors.orange, overflow: .ellipsis, softWrap: false, maxLines: 1) }
         if needing > 0 {
             Row(Modifier.empty.height(28).clip(.capsule).background(colors.tertiaryFill, shape: .capsule).clickable(role: .button) { send(.needsYouClicked) }
                 .padding(horizontal: 10), horizontalArrangement: .spacedBy(6), verticalAlignment: .center) {

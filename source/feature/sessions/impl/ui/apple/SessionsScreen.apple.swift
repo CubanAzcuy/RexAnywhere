@@ -9,12 +9,27 @@ import SwiftMultiplatformRuntime
 /// button counts them and goes to the first.
 @Composable
 func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
+    CloseSessionQuestion(screen.state.closing, screen.eventSink)
     #if targetEnvironment(macCatalyst)
     // A narrow window: the hidden bar's room is taken back, under the window's title bar.
     if LocalAppColumn.current == .list { SessionsSidebar(screen) } else { FillHiddenBar { SessionsPage(screen) } }
     #else
     if LocalAppColumn.current == .list { SessionsSidebar(screen) } else { SessionsPage(screen) }
     #endif
+}
+
+/// Asks before a session and everything in it is ended. The last session asked about is kept, so that the words stay while the alert fades.
+@Composable
+private func CloseSessionQuestion(_ closing: RexSession?, _ send: EventSink<SessionsEvent>) {
+    let asked = remember { mutableStateOf(RexSession?.none) }
+    if let closing, asked.value != closing { asked.value = closing }
+    let session = closing ?? asked.value
+    let count = session?.terminals.count ?? 0
+    // The buttons say what happens: closing the alert by itself must not say "no" before "Close" has said yes.
+    Alert("Close session \(session?.label ?? "")?", isPresented: Binding(get: { closing != nil }, set: { _ in }),
+          message: count == 1 ? "Its terminal and the program in it end." : "Its \(count) terminals and the programs in them end.",
+          actions: [AlertAction("Close", role: .destructive) { send(.closeSessionConfirmed) },
+                    .cancel { send(.closeSessionDismissed) }])
 }
 
 @Composable
@@ -25,7 +40,7 @@ private func SessionsPage(_ screen: Screen<SessionsState, SessionsEvent>) {
     Box(Modifier.empty.fillMaxSize()) {
         PageGround(colors.groupedBackground)
         Column(Modifier.empty.fillMaxSize().statusBarsPadding()) {
-            SessionsHeader(state.serverName.isEmpty ? "Rex" : state.serverName, send)
+            SessionsHeader(state.serverName.isEmpty ? "Rex" : state.serverName, note: state.sessions.isEmpty ? "" : linkText(state.link), send)
             SessionList(state, send)
         }
         if !state.needingYou.isEmpty {
@@ -35,11 +50,15 @@ private func SessionsPage(_ screen: Screen<SessionsState, SessionsEvent>) {
 }
 
 @Composable
-private func SessionsHeader(_ serverName: String, _ send: EventSink<SessionsEvent>) {
+private func SessionsHeader(_ serverName: String, note: String, _ send: EventSink<SessionsEvent>) {
     let colors = LocalColorScheme.current
     Row(Modifier.empty.fillMaxWidth().padding(start: 20, top: 4, end: 12, bottom: 4), horizontalArrangement: .spacedBy(10), verticalAlignment: .center) {
         Icon(systemName: "server.rack", contentDescription: nil, pointSize: 19, weight: .semibold, tint: colors.label)
-        Text(serverName, modifier: Modifier.empty.weight(1), size: 20, fontWeight: .semiBold, color: colors.label, overflow: .ellipsis, softWrap: false, maxLines: 1)
+        // A lost connection is said here, under the name: a line of its own in the list would push the rows down under the finger.
+        Column(Modifier.empty.weight(1)) {
+            Text(serverName, size: 20, fontWeight: .semiBold, color: colors.label, overflow: .ellipsis, softWrap: false, maxLines: 1)
+            if !note.isEmpty { Text(note, size: 12, color: colors.orange, overflow: .ellipsis, softWrap: false, maxLines: 1) }
+        }
         Menu(items: [MenuItem("New Session", systemImage: "plus") { send(.newClicked(sessionId: nil)) },
                      MenuItem("Servers", systemImage: "server.rack") { send(.serversClicked) }]) {
             RoundFace("ellipsis", label: "More", background: colors.secondaryGroupedBackground, tint: colors.label)
@@ -52,7 +71,7 @@ private func SessionList(_ state: SessionsState, _ send: EventSink<SessionsEvent
     let problem = linkText(state.link)
     LazyColumn(Modifier.empty.fillMaxSize(), contentPadding: EdgeInsets(top: 4, bottom: 100),
                horizontalAlignment: .center) { scope in
-        if !problem.isEmpty {
+        if !problem.isEmpty, state.sessions.isEmpty {
             scope.item(key: "problem") { ProblemBanner(problem) }
         }
         scope.items(state.sessions, key: { $0.id }) { session in

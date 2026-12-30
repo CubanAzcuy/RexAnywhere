@@ -1,5 +1,6 @@
 import CorePresenter
 import CoreUI
+import DataRexApi
 import DataServersApi
 import Foundation
 import SwiftMultiplatform
@@ -30,7 +31,7 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
                 for (index, server) in state.servers.enumerated() {
                     key(server.id) {
                         if index > 0 { Hairline(inset: GroupedSize.rowIcon + 28) }
-                        ServerRow(server, send)
+                        ServerRow(server, problem: linkProblem(of: server, state.link), send)
                     }
                 }
             }
@@ -73,8 +74,13 @@ private func AddressCard(_ state: ServersState, _ send: EventSink<ServersEvent>)
     }
 }
 
+/// Why the server in use can't be reached; empty for the others and while all is well.
+private func linkProblem(of server: SavedServer, _ link: RexLink) -> String {
+    if case .failed(let address, let reason) = link, address == server.address { reason } else { "" }
+}
+
 @Composable
-private func ServerRow(_ server: SavedServer, _ send: EventSink<ServersEvent>) {
+private func ServerRow(_ server: SavedServer, problem: String, _ send: EventSink<ServersEvent>) {
     let colors = LocalColorScheme.current
     let items = [MenuItem("Remove", systemImage: "trash", role: .destructive) { send(.removeClicked(server)) }]
     SwipeActions(trailing: [SwipeAction("Remove", systemImage: "trash", role: .destructive) { send(.removeClicked(server)) }]) {
@@ -84,7 +90,10 @@ private func ServerRow(_ server: SavedServer, _ send: EventSink<ServersEvent>) {
                 Box(Modifier.empty.size(GroupedSize.rowIcon).background(colors.tint, shape: .continuous(GroupedSize.rowIcon / 4)), contentAlignment: .center) {
                     Icon(systemName: "server.rack", contentDescription: nil, pointSize: GroupedSize.rowIcon / 2, weight: .semibold, tint: .white)
                 }
-                Text(server.title, modifier: Modifier.empty.weight(1), size: GroupedSize.text + 1, color: colors.label, overflow: .ellipsis, softWrap: false, maxLines: 1)
+                Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(2)) {
+                    Text(server.title, size: GroupedSize.text + 1, color: colors.label, overflow: .ellipsis, softWrap: false, maxLines: 1)
+                    if !problem.isEmpty { Text(problem, size: GroupedSize.text - 2, color: colors.orange) }
+                }
                 Icon(systemName: "chevron.right", contentDescription: nil, pointSize: 13, weight: .semibold, tint: colors.tertiaryLabel)
             }
         }
