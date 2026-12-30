@@ -30,7 +30,7 @@ private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
             BoxWithConstraints(Modifier.empty.weight(1).fillMaxWidth()) { space in
                 Column(Modifier.empty.fillMaxSize()) {
                     Box(Modifier.empty.weight(1).fillMaxWidth()) {
-                        TerminalView(terminalHistory(state), wraps: state.wraps, Modifier.empty.fillMaxSize(), onTopReached: { send(.topReached) }, onEndReached: { send(.endReached) }, hasEndButton: !state.scrollsHistory,
+                        TerminalView(terminalHistory(state), wraps: state.wraps, Modifier.empty.fillMaxSize(), onTopReached: { send(.topReached) }, onEndReached: { send(.endReached) }, onFollowingChanged: { send(.followingChanged($0)) }, hasEndButton: !state.scrollsHistory,
                                      onLongPress: { send(.selectTextClicked) })
                         if state.scrollsHistory && !isNarrow { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
                     }

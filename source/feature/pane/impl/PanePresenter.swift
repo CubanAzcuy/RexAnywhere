@@ -110,6 +110,9 @@ public struct PanePresenter: Presenter, Instantiable {
             case .topReached:
                 if let terminal { fetchEarlier(of: terminal, reading) }
             case .endReached: jumpToLatest(of: terminal, reading)
+            case .followingChanged(let follows):
+                let next = scrollback.value.readerAway(!follows)
+                if next != scrollback.value { scrollback.value = next }
             case .olderClicked: ask(.pageUp, command)
             case .newerClicked: ask(.pageDown, command)
             case .latestClicked:

@@ -7,6 +7,8 @@ import DataRexApi
 /// The rows of a terminal that were seen, oldest first.
 struct HistoryLines: Hashable {
     static let most = 5000
+    /// What is kept while the reader is away from the end of the list.
+    static let mostHeld = 4 * most
 
     /// A program's rows that never scroll, above and below the part that does.
     var header: [TerminalLine] = [], footer: [TerminalLine] = []
@@ -32,6 +34,8 @@ struct HistoryLines: Hashable {
     var start = 0
     /// A shell: there is nothing to fetch above, or no more is kept.
     var isFull = false
+    /// The reader is away from the end of the list: no row is taken from above them, so the list may pass `most`.
+    var isHeld = false
     var palette: TerminalPalette?
 
     var rows: TerminalScreen { TerminalScreen(lines: lines + endFooter, palette: palette) }
@@ -47,8 +51,16 @@ struct HistoryLines: Hashable {
         new.shown = screen.lines.count
         new.start = screen.start
         new.palette = screen.palette
+        new.isHeld = isHeld
         new.generation = isEmpty ? generation : generation + 1
         return new
+    }
+
+    /// The reader left the end of the list, or is back at it. Back there, what passed the cap meanwhile goes, the oldest first.
+    func held(_ isHeld: Bool) -> HistoryLines {
+        var new = self
+        new.isHeld = isHeld
+        return isHeld ? new : new.droppingOldest(lines.count - Self.most)
     }
 
     // MARK: - A shell
@@ -190,18 +202,25 @@ struct HistoryLines: Hashable {
         return new.trimmed()
     }
 
-    /// Past the cap the oldest go; if the program or the reader is up there, the newest do.
+    /// Past the cap the oldest go; if the program is up there, the newest do. While the reader is away from the end nothing goes, up to
+    /// `mostHeld`, past which the oldest do.
     private func trimmed() -> HistoryLines {
+        if isHeld { return droppingOldest(lines.count - Self.mostHeld) }
         let over = lines.count - Self.most
         guard over > 0 else { return self }
+        guard top < over else { return droppingOldest(over) }
         var new = self
-        if top >= over {
-            new.lines.removeFirst(over)
-            new.base += over
-            new.top -= over
-        } else {
-            new.lines.removeLast(over)
-        }
+        new.lines.removeLast(over)
+        new.isFull = true
+        return new
+    }
+
+    private func droppingOldest(_ count: Int) -> HistoryLines {
+        guard count > 0 else { return self }
+        var new = self
+        new.lines.removeFirst(count)
+        new.base += count
+        new.top = max(0, top - count)
         new.isFull = true
         return new
     }
@@ -424,6 +443,13 @@ struct Scrollback: Hashable {
                 }
             }
         }
+        return new
+    }
+
+    /// The reader left the end of the list, or is back at it.
+    func readerAway(_ isAway: Bool) -> Scrollback {
+        var new = self
+        new.history = history.held(isAway)
         return new
     }
 

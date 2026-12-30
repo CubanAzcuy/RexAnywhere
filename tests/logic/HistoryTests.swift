@@ -163,6 +163,29 @@ final class ShellHistoryTests: XCTestCase {
         XCTAssertEqual(history.takingTail(plain(["$ "])).generation, 0)
     }
 
+    func testAtTheCap_theOldestGo_whileTheReaderIsAtTheEnd() {
+        let history = started(text(1 ... 5000)).takingTail(text(4000 ... 5200, start: 900))
+        XCTAssertEqual(history.lines.count, HistoryLines.most)
+        XCTAssertEqual(history.lines.first?.text, "line 201")
+        XCTAssertEqual(history.base, 200)
+    }
+
+    func testAtTheCap_noRowGoes_whileTheReaderIsAway_andTheOldestGo_onceTheyAreBack() {
+        let held = started(text(1 ... 5000)).held(true).takingTail(text(4000 ... 5200, start: 900))
+        XCTAssertEqual(rows(held), (1 ... 5200).map { "line \($0)" })
+        XCTAssertEqual(held.base, 0)
+        let back = held.held(false)
+        XCTAssertEqual(rows(back), (201 ... 5200).map { "line \($0)" })
+        XCTAssertEqual(back.base, 200)
+    }
+
+    func testAReaderWhoStaysAway_hasALimitToo() {
+        let history = started(text(1 ... 5000)).held(true).takingTail(text(4000 ... 20100, start: 900))
+        XCTAssertEqual(history.lines.count, HistoryLines.mostHeld)
+        XCTAssertEqual(history.lines.first?.text, "line 101")
+        XCTAssertEqual(history.base, 100)
+    }
+
     func testAClearedTerminal_startsAgain() {
         let history = started(text(1 ... 200, start: 900)).takingTail(plain(["$ "]))
         XCTAssertEqual(rows(history), ["$ "])

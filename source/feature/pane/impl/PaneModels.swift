@@ -81,6 +81,8 @@ public enum PaneEvent: UiEvent {
     case wrapToggled
     /// The reader is near the top of the list, or pulls past it; and the reader is back at its end after having been away.
     case topReached, endReached
+    /// Whether the list stays at its end as text comes. While it does not, no row is taken from above the reader.
+    case followingChanged(Bool)
     /// A page up the list, a page down, and to its end.
     case olderClicked, newerClicked, latestClicked
     /// Opens that tray, or closes it if it is open.

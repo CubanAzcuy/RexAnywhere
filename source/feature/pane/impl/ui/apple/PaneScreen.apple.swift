@@ -48,7 +48,7 @@ private func PanePhonePage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
         // The question gets only what the bars leave, and scrolls in it: a tall one must not push the reply under the keyboard.
         Column(Modifier.empty.weight(1).fillMaxWidth()) {
             Box(Modifier.empty.weight(1).fillMaxWidth()) {
-                TerminalView(terminalHistory(state), wraps: state.wraps, modifier: Modifier.empty.fillMaxSize(), onTopReached: { send(.topReached) }, onEndReached: { send(.endReached) }, hasEndButton: !state.scrollsHistory,
+                TerminalView(terminalHistory(state), wraps: state.wraps, modifier: Modifier.empty.fillMaxSize(), onTopReached: { send(.topReached) }, onEndReached: { send(.endReached) }, onFollowingChanged: { send(.followingChanged($0)) }, hasEndButton: !state.scrollsHistory,
                              onLongPress: { send(.selectTextClicked) })
                 if state.scrollsHistory { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
             }

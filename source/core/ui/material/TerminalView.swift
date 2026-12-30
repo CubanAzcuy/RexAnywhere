@@ -7,7 +7,7 @@ import SwiftMultiplatformRuntime
 /// moving what is read. Wrapping, lines that only pad or rule the server's wider terminal are fitted to the phone first.
 @Composable
 public func TerminalView(_ history: TerminalHistory, wraps: Bool, _ modifier: Modifier, onTopReached: @escaping () -> Void = {},
-                         onEndReached: @escaping () -> Void = {}, hasEndButton: Bool = true, onLongPress: (() -> Void)? = nil) {
+                         onEndReached: @escaping () -> Void = {}, onFollowingChanged: @escaping (Bool) -> Void = { _ in }, hasEndButton: Bool = true, onLongPress: (() -> Void)? = nil) {
     let screen = history.rows, count = screen.lines.count
     let list = rememberLazyListState()
     let sideways = rememberScrollState()
@@ -41,6 +41,7 @@ public func TerminalView(_ history: TerminalHistory, wraps: Bool, _ modifier: Mo
     LaunchedEffect(TerminalEnd(lines: screen.lines, height: list.layoutInfo.viewportSize.height, wraps: wraps)) { _ in
         if follows.value, count > 0 { list.scrollToItem(count - 1, scrollOffset: 100_000) }
     }
+    LaunchedEffect(follows.value) { _ in onFollowingChanged(follows.value) }
     // Within about a screen of the top.
     let isNearTop = !follows.value && history.hasEarlier && list.firstVisibleItemIndex < max(1, list.layoutInfo.visibleItemsInfo.count)
     LaunchedEffect(TerminalTop(isNear: isNearTop, rows: count, base: history.base)) { _ in
