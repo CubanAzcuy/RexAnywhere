@@ -48,6 +48,16 @@ final class MaterialTerminalTests: XCTestCase {
         XCTAssertEqual(materialPlainSymbols("plain"), "plain")
     }
 
+    func testArrowsStandEachInACellOfTheirOwn() {
+        XCTAssertEqual(materialCellPieces("a →← b"), ["a ", "→", "←", " b"])
+        XCTAssertEqual(materialCellPieces("plain"), ["plain"])
+        for advance in [4.0, 7.8, 13.0] {
+            let fit = materialCellFit(advance: advance, cell: 7.8)
+            XCTAssertEqual(advance * fit.scaleX + fit.spacing, 7.8, accuracy: 0.0001, "the columns stay")
+            XCTAssertLessThan(advance * fit.scaleX, 7.8 * 0.85, "air at the sides")
+        }
+    }
+
     func testKeyRowStartsWithWhatAgentsAskFor() {
         let row = materialKeyRow(PaneState.usualKeys)
         XCTAssertEqual(row.prefix(9).map(materialKeyLabel), ["Esc", "Tab", "Ctrl-C", "Ctrl-D", "←", "↓", "↑", "→", "Enter"])

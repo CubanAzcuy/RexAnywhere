@@ -91,6 +91,36 @@ private func materialFit(_ line: TerminalLine, columns: Int) -> TerminalLine {
     return TerminalLine(runs)
 }
 
+/// Signs that are drawn each in a cell of its own: horizontal arrows and their kind, which touch where two stand side by side, or where
+/// the phone's own font draws them wider than a letter.
+public func materialIsCellSign(_ character: Character) -> Bool {
+    character.unicodeScalars.first.map { (0x2190...0x21FF).contains($0.value) } ?? false
+}
+
+/// `text` cut so that each cell sign stands alone.
+public func materialCellPieces(_ text: String) -> [String] {
+    var pieces: [String] = [], plain = ""
+    for character in text {
+        if materialIsCellSign(character) {
+            if !plain.isEmpty { pieces.append(plain) }
+            pieces.append(String(character))
+            plain = ""
+        } else {
+            plain.append(character)
+        }
+    }
+    if !plain.isEmpty { pieces.append(plain) }
+    return pieces
+}
+
+/// How a sign `advance` wide goes into a `cell` (both in the same unit): narrowed to fit, with air left at its sides, and the room after it
+/// that makes it exactly one cell.
+public func materialCellFit(advance: Double, cell: Double) -> (scaleX: Double, spacing: Double) {
+    guard advance > 0, cell > 0 else { return (1, 0) }
+    let scale = min(1, cell / advance) * 0.82
+    return (scale, cell - advance * scale)
+}
+
 /// Signs that Android would draw as coloured emoji, or wider than a letter, as text: some are asked for as text, and those the terminal's
 /// font has no glyph for are swapped for their like, which keeps the columns. `❯` is in the font, but as a short heavy stroke that reads
 /// as a bracket.
