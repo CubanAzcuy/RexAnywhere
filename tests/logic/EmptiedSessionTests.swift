@@ -10,6 +10,6 @@ final class EmptiedSessionTests: XCTestCase {
         XCTAssertFalse(RexSnapshot.holdsNothing(view([["blocks": []], ["state": "minimized", "blocks": [["block_id": "c"]]]]), but: "b"))
         XCTAssertFalse(RexSnapshot.holdsNothing(view([["blocks": [["block_id": "t", "creator_name": "com.superlogical.tunnel"]]]]), but: "b"))
         XCTAssertFalse(RexSnapshot.holdsNothing([:], but: "b"))
-        XCTAssertFalse(RexSnapshot.holdsNothing(["session_id": "s"], but: "b"))
+        XCTAssertTrue(RexSnapshot.holdsNothing(["session_id": "s", "revision": 3], but: "b"), "as the server answers: no windows field")
     }
 }

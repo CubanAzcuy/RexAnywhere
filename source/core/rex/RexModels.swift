@@ -125,9 +125,9 @@ public struct RexSnapshot: Hashable, Sendable {
     }
 
     /// Whether the result of `session.view` shows a session with no block of any kind, `closed` aside, which may still be listed. False for
-    /// an answer that says nothing about windows.
+    /// an answer that is no session's.
     public static func holdsNothing(_ view: JSONValue, but closed: String) -> Bool {
-        guard view["session_id"].string != nil, !view["windows"].isNull else { return false }
+        guard view["session_id"].string != nil else { return false }     // the server leaves out `windows` when there are none
         let blocks = view["windows"].array.flatMap { $0["layers"].array.flatMap { $0["blocks"].array } }
         return blocks.allSatisfy { $0["block_id"].string == closed }
     }
