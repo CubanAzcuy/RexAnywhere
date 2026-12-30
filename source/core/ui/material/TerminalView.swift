@@ -131,7 +131,7 @@ private func TerminalList(_ screen: TerminalScreen, base: Int, list: LazyListSta
 @Composable
 private func TerminalRow(_ line: TerminalLine, size: CGFloat, columns: Int, wraps: Bool, _ modifier: Modifier) {
     let measurer = rememberTextMeasurer(), density = LocalDensity.current
-    let text = remember(line, columns) { terminalString(line, columns: columns, cells: CellSigns(measurer, size: size, density: density.density, fontScale: density.fontScale)) }
+    let text = remember(line, columns) { terminalString(line, columns: columns, cells: CellSigns(measurer, size: size, fontScale: density.fontScale)) }
     Text(text, modifier: modifier, size: size, color: Color(0xFF000000 | materialTerminalText), fontFamily: terminalFont, lineHeight: .sp(size * 1.32), softWrap: wraps)
 }
 
@@ -181,20 +181,18 @@ private func terminalString(_ line: TerminalLine, columns: Int, cells: CellSigns
 /// Fits a sign into one cell, whatever font the phone draws it with: its width is measured there.
 private struct CellSigns {
     var measurer: TextMeasurer
-    var size, density, fontScale: CGFloat
+    var size, fontScale: CGFloat
 
-    init(_ measurer: TextMeasurer, size: CGFloat, density: CGFloat, fontScale: CGFloat) {
+    init(_ measurer: TextMeasurer, size: CGFloat, fontScale: CGFloat) {
         self.measurer = measurer
         self.size = size
-        self.density = density
         self.fontScale = fontScale
     }
 
     func style(_ sign: String, over base: SpanStyle) -> SpanStyle {
-        // Ten of them, so that the rounding to whole pixels hardly counts.
+        // Ten of them, so that rounding hardly counts. The measurer answers in points, not pixels.
         let wide = measurer.measure(String(repeating: sign, count: 10), style: TextStyle(fontSize: .sp(size), fontFamily: terminalFont), softWrap: false).size.width
-        let pixelsPerSp = Double(density * fontScale)
-        let fit = materialCellFit(advance: Double(wide) / 10 / pixelsPerSp, cell: Double(size) * 0.6)
+        let fit = materialCellFit(advance: Double(wide) / 10 / Double(fontScale), cell: Double(size) * 0.6)
         var style = base
         style.textGeometricTransform = TextGeometricTransform(scaleX: CGFloat(fit.scaleX))
         style.letterSpacing = .sp(CGFloat(fit.spacing))
