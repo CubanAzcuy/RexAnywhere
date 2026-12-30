@@ -22,6 +22,8 @@ Rex listens only on a socket of its own computer. To reach it from a phone, one 
 
 - The **same network**: a reverse proxy or a forwarder on that computer (below).
 - A **VPN** such as Tailscale, with the same proxy or forwarder bound to the VPN's address, so that the phone reaches it from anywhere.
+- On a Mac with the Pangolin Switch menu app: **Forward Port 7777 to Rex** puts Rex on `127.0.0.1:7777` of that computer, for what runs
+  or tunnels on it (an Android emulator types `http://10.0.2.2:7777`). Another device still needs a tunnel or a proxy to get there.
 - With Caddy as the **reverse proxy**:
 
   ```
