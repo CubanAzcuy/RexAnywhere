@@ -12,6 +12,8 @@ public struct ServersState: UiState, Codable {
     public var notifies = true
     /// The setting is on, but the system does not let the app notify.
     public var notificationsOff = false
+    /// The link to the server in use: why it failed is told beside the server with that address.
+    public var link = RexLink.none
 
     public init(address: String = "", servers: [SavedServer] = [], problem: String = "", notifies: Bool = true) {
         self.address = address

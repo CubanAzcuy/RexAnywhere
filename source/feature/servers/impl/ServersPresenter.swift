@@ -41,6 +41,7 @@ public struct ServersPresenter: Presenter, Instantiable {
         }
         return Screen(state.value.copy {
             $0.servers = servers.all
+            $0.link = rex.link
             $0.notifies = servers.notifiesWhenWaiting
             $0.notificationsOff = servers.notifiesWhenWaiting && servers.areNotificationsBlocked
         }, eventSink)

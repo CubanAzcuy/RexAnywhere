@@ -83,6 +83,24 @@ final class PresenterTests: XCTestCase {
         XCTAssertEqual(rex.sent, [])
     }
 
+    func testSessions_asksBeforeClosingASession() async throws {
+        rex.snapshot = work
+        let screen = PresenterTester { [rex, servers, toaster] in SessionsPresenter(rex: rex, servers: servers, toaster: toaster) }
+        let session = try XCTUnwrap(work.sessions.first)
+        screen.send(.closeSessionClicked(session))
+        try await screen.state { $0.closing == session }
+        screen.send(.closeSessionDismissed)
+        try await screen.state { $0.closing == nil }
+        try await screen.settle()
+        XCTAssertEqual(rex.closed, [])
+        screen.send(.closeSessionClicked(session))
+        try await screen.state { $0.closing != nil }
+        screen.send(.closeSessionConfirmed)
+        try await screen.state { $0.closing == nil }
+        try await screen.settle()
+        XCTAssertEqual(rex.closed, ["s1"])
+    }
+
     func testSessions_nameTheServer() async throws {
         servers.current = "http://mac-mini:7777"
         let unsaved = PresenterTester { [rex, servers, toaster] in SessionsPresenter(rex: rex, servers: servers, toaster: toaster) }

@@ -1,7 +1,7 @@
 @_exported import CoreRex
 
 /// How the link to the server is.
-public enum RexLink: Hashable, Sendable {
+public enum RexLink: Hashable, Sendable, Codable {
     case none
     /// `address` as the person typed it.
     case connecting(String)

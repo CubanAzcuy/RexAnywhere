@@ -8,12 +8,15 @@ public struct SessionsState: UiState {
     public var needingYou: [RexTerminal] = []
     /// What the person calls the server, else its address; empty without one.
     public var serverName = ""
+    /// The session a person asked to close, while the question whether to is up.
+    public var closing: RexSession?
 
-    public init(link: RexLink = .none, sessions: [RexSession] = [], needingYou: [RexTerminal] = [], serverName: String = "") {
+    public init(link: RexLink = .none, sessions: [RexSession] = [], needingYou: [RexTerminal] = [], serverName: String = "", closing: RexSession? = nil) {
         self.link = link
         self.sessions = sessions
         self.needingYou = needingYou
         self.serverName = serverName
+        self.closing = closing
     }
 }
 
@@ -23,7 +26,10 @@ public enum SessionsEvent: UiEvent {
     case needsYouClicked
     /// A new tab in that session; nil for a new session.
     case newClicked(sessionId: String?)
+    /// Asks first: `closing` is set until one of the next two.
     case closeSessionClicked(RexSession)
+    case closeSessionConfirmed
+    case closeSessionDismissed
     /// Closes the terminal and ends the program in it.
     case closeTerminalClicked(RexTerminal)
     case serversClicked

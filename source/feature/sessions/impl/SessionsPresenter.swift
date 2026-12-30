@@ -23,19 +23,26 @@ public struct SessionsPresenter: Presenter, Instantiable {
 
     @Composable
     public func present(navigator: any Navigator) -> Screen<SessionsState, SessionsEvent> {
+        let closingId = rememberRetained { mutableStateOf(String?.none) }
         let eventSink = rememberEventSink { (event: SessionsEvent) in
             switch event {
             case .terminalClicked(let terminal): navigator.push(Pane(terminalId: terminal.id))
             case .needsYouClicked: if let first = rex.snapshot.needingYou.first { navigator.push(Pane(terminalId: first.id)) }
             case .newClicked(let sessionId): navigator.push(NewTerminal(sessionId: sessionId))
-            case .closeSessionClicked(let session): close(session)
+            case .closeSessionClicked(let session): closingId.value = session.id
+            case .closeSessionConfirmed:
+                if let session = rex.snapshot.sessions.first(where: { $0.id == closingId.value }) { close(session) }
+                closingId.value = nil
+            case .closeSessionDismissed: closingId.value = nil
             case .closeTerminalClicked(let terminal): close(terminal)
             case .serversClicked: navigator.push(Servers())
             }
         }
         let snapshot = rex.snapshot, address = servers.current
         let serverName = servers.all.first { $0.address == address }?.title ?? address ?? ""
-        return Screen(SessionsState(link: rex.link, sessions: snapshot.sessions, needingYou: snapshot.needingYou, serverName: serverName), eventSink)
+        // The session as it is now, so the question counts its terminals right; gone, and there is nothing to ask.
+        let closing = snapshot.sessions.first { $0.id == closingId.value }
+        return Screen(SessionsState(link: rex.link, sessions: snapshot.sessions, needingYou: snapshot.needingYou, serverName: serverName, closing: closing), eventSink)
     }
 
     /// The repository's connection outlives the screen, so this needs no effect of the screen's.
