@@ -96,23 +96,35 @@ final class World {
 }
 
 extension TerminalTest {
+    /// What is on screen without its text: the panels' titles, how many rows there are, and the last rows, where the keys and
+    /// the notices are. Enough to see which screen a failure happened on.
+    var shape: String {
+        let rows = frame.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let titles = rows.first { $0.contains("╭") } ?? "(no panel)"
+        return "panels: \(titles) | rows: \(rows.count) | last rows: " + rows.suffix(3).joined(separator: " / ")
+    }
+
     /// Lets the app work until `isIt` holds for what is on screen: its presenters wait for real time, so the clock of the test and a
-    /// moment of real time both go by.
-    func until(_ what: String, file: StaticString = #filePath, line: UInt = #line, _ isIt: (String) -> Bool) async {
+    /// moment of real time both go by. A wait that runs out says what it waited for and where, also as a plain line in the output:
+    /// the failure alone was not always in the log of a run.
+    /// `what` is worked out when the wait has run out, so it can say how far things got.
+    func until(_ what: @autoclosure () -> String, file: StaticString = #filePath, line: UInt = #line, _ isIt: (String) -> Bool) async {
         for _ in 0 ..< 400 {
             if isIt(frame) { return }
             await advance(50)
             try? await Task.sleep(for: .milliseconds(5))
         }
-        XCTFail("Never came: \(what). On screen:\n\(frame)", file: file, line: line)
+        let words = "Waited in vain for: \(what()). On screen: \(shape)"
+        print("WAIT FAILED \(file):\(line): \(words)")
+        XCTFail(words, file: file, line: line)
     }
 
     func untilShows(_ text: String, file: StaticString = #filePath, line: UInt = #line) async {
-        await until("“\(text)”", file: file, line: line) { $0.contains(text) }
+        await until("the text '\(text)' on screen", file: file, line: line) { $0.contains(text) }
     }
 
     func untilGone(_ text: String, file: StaticString = #filePath, line: UInt = #line) async {
-        await until("without “\(text)”", file: file, line: line) { !$0.contains(text) }
+        await until("the text '\(text)' to leave the screen", file: file, line: line) { !$0.contains(text) }
     }
 
     /// A while in which nothing should happen: for asserting that it did not.
