@@ -294,6 +294,8 @@ struct Sending: Hashable {
         }
 
         var isJump: Bool { if case .latest = self { true } else { false } }
+        /// A scroll by so far and no further.
+        var isStep: Bool { if case .scrolled = self { true } else { false } }
 
     }
     var what: What

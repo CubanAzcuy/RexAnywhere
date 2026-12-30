@@ -348,6 +348,55 @@ struct Move: Hashable {
     }
 }
 
+/// The way back to the newest text of a program that may be further back than was counted: after each turn of the wheel its screen is
+/// read, and the wheel is turned on until two reads in a row show the same place.
+struct LatestChase: Hashable {
+    /// The notches of one turn, and the most that are sent in all; fewer when typing waits behind, so that a screen that never comes to
+    /// rest does not hold it back long.
+    static let batch = 500, most = 10_000, mostWhileInputWaits = 2_000
+
+    private var screen: [String]
+    /// The notches sent, those sent since the screen last moved, and the reads in a row that showed it where it was.
+    private var sent: Int, idle: Int, unmoved = 0
+    /// The program hears arrow keys, which first move its cursor to the bottom: it has moved them all only after a screenful.
+    private var byArrows: Bool
+
+    /// `first` notches are sent to a program that showed `before`.
+    init(first: Int, before: TerminalScreen, byArrows: Bool) {
+        screen = before.lines.map(\.text)
+        sent = first
+        idle = first
+        self.byArrows = byArrows
+    }
+
+    /// What to turn the wheel by after this read: 0 to only look again, nil when that was all.
+    mutating func next(_ read: TerminalScreen, isScrolledAgain: Bool, isInputWaiting: Bool) -> Int? {
+        guard !isScrolledAgain else { return nil }
+        let text = read.lines.map(\.text)
+        let stayed = Self.isSamePlace(screen, text)
+        screen = text
+        if stayed {
+            unmoved += 1
+            if unmoved < 2 { return 0 }
+            if !byArrows || idle > text.count { return nil }
+        } else {
+            idle = 0
+        }
+        unmoved = 0
+        let more = min(Self.batch, (isInputWaiting ? Self.mostWhileInputWaits : Self.most) - sent)
+        guard more > 0 else { return nil }
+        sent += more
+        idle += more
+        return more
+    }
+
+    /// The same, or the same but for a row or two that change in place, such as a spinner or a ruler.
+    private static func isSamePlace(_ old: [String], _ new: [String]) -> Bool {
+        let both = min(old.count, new.count)
+        return abs(old.count - new.count) + (0 ..< both).filter { old[$0] != new[$0] }.count <= 2
+    }
+}
+
 /// The history of the terminal on a page, and what is being fetched for it.
 struct Scrollback: Hashable {
     var history = HistoryLines()

@@ -23,6 +23,8 @@ public final class TerminalSender: Instantiable {
     var now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     /// How long after the answer arrived a screen that has not changed at all is taken to say that it did not.
     static let answerHolds: TimeInterval = 4
+    /// The time a program has to draw between two looks at it on the way to its newest text.
+    static let chasePause: UInt64 = 250_000_000
     private var working: Set<String> = []
     private var serial = 0
     /// How the page that shows a terminal reads its screen; only while it is shown.
@@ -147,10 +149,31 @@ public final class TerminalSender: Instantiable {
         case .pasted(let text): try await rex.paste(text, to: terminal)
         case .key(let key): try await rex.press(key, in: terminal)
         case .letter(let letter): try await answer(letter, in: terminal)
-        case .scrolled(let lines), .latest(let lines):
+        case .scrolled(let lines):
             try await rex.scroll(lines, in: terminal)
             // The program takes a moment to draw again.
             try await Task.sleep(nanoseconds: 80_000_000)
+        case .latest(let lines): try await scrollToLatest(first: lines, in: terminal)
+        }
+    }
+
+    /// Turns the wheel forward until the program stops moving (`LatestChase`), also after its page is left. A scroll that waits behind
+    /// ends it: the person wants to go somewhere else.
+    @MainActor
+    private func scrollToLatest(first: Int, in terminal: RexTerminal) async throws {
+        let before = try? await rex.screen(of: terminal)
+        try await rex.scroll(first, in: terminal)
+        guard let before else { return }
+        let modes = try? await rex.modes(of: terminal)
+        var chase = LatestChase(first: first, before: before, byArrows: modes.map { !$0.reportsMouse && $0.alternateScroll } ?? false)
+        while true {
+            try await Task.sleep(nanoseconds: Self.chasePause)
+            // A terminal that can't be read any more, as one that was closed, has nowhere to be sent.
+            guard let screen = try? await rex.screen(of: terminal) else { return }
+            let behind = waiting(for: terminal.id).dropFirst()
+            guard let more = chase.next(screen, isScrolledAgain: behind.contains { $0.what.isStep },
+                                        isInputWaiting: behind.contains { !$0.what.isScroll }) else { return }
+            if more > 0 { try await rex.scroll(more, in: terminal) }
         }
     }
 
@@ -169,9 +192,10 @@ public final class TerminalSender: Instantiable {
 
     private func dropWaitingScrolls(of terminalId: String) -> Int {
         let queue = waiting(for: terminalId)
-        let dropped = queue.dropFirst().filter(\.what.isScroll)
+        // A jump to the newest text stays: it is owed to the program.
+        let dropped = queue.dropFirst().filter(\.what.isStep)
         guard !dropped.isEmpty else { return 0 }
-        queues.value[terminalId] = Array(queue.prefix(1)) + queue.dropFirst().filter { !$0.what.isScroll }
+        queues.value[terminalId] = Array(queue.prefix(1)) + queue.dropFirst().filter { !$0.what.isStep }
         return dropped.reduce(0) { if case .scrolled(let lines) = $1.what { $0 + lines } else { $0 } }
     }
 

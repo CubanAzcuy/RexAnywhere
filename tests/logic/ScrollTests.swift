@@ -103,6 +103,14 @@ final class ScrollPresenterTests: XCTestCase {
         XCTAssertEqual(rex.scrolled, [500])
     }
 
+    func testLatest_turnsOn_untilTheProgramStops() async throws {
+        let screen = try await history()
+        rex.screensAfterScroll = [page(200), page(300)]
+        screen.send(.latestClicked)
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertEqual(rex.scrolled, [500, 500, 500])
+    }
+
     func testReachingTheTop_sendsOnePage_andPutsItAbove() async throws {
         let screen = try await history()
         rex.typingDelay = .milliseconds(50)
@@ -137,7 +145,7 @@ final class ScrollPresenterTests: XCTestCase {
         XCTAssertEqual(rows(after).count, 26)
         screen.send(.endReached)
         try await screen.settle()
-        XCTAssertEqual(rex.scrolled, [-Scrollback.firstNotches, Scrollback.firstNotches + 50])
+        XCTAssertEqual(rex.scrolled, [-Scrollback.firstNotches, Scrollback.firstNotches + 50, LatestChase.batch])
     }
 
     func testInput_bringsTheProgramToItsEndFirst() async throws {
@@ -146,8 +154,8 @@ final class ScrollPresenterTests: XCTestCase {
         screen.send(.topReached)
         try await screen.state { $0.linesBack == 5 }
         screen.send(.typed("x"))
-        try await Task.sleep(for: .milliseconds(500))
-        XCTAssertEqual(rex.inOrder, ["scroll -5", "scroll 55", "x"])
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertEqual(rex.inOrder, ["scroll -5", "scroll 55", "scroll 500", "x"])
         XCTAssertEqual(screen.current.command?.kind, .end)
     }
 

@@ -218,3 +218,43 @@ final class ScrollbackArrowTests: XCTestCase {
         XCTAssertEqual(wheel.notches, Scrollback.firstNotches)
     }
 }
+
+/// The way to the newest text: on until two reads in a row show the same place, within a limit, and no further once the person scrolls.
+final class LatestChaseTests: XCTestCase {
+    private func page(_ first: Int, spinner: String = "-") -> TerminalScreen { plain((first ..< first + 20).map { "row \($0)" } + [spinner]) }
+
+    func testItGoesOn_whileTheScreenMoves_andStops_whenTwoReadsShowTheSamePlace() {
+        var chase = LatestChase(first: 55, before: page(1), byArrows: false)
+        XCTAssertEqual(chase.next(page(40), isScrolledAgain: false, isInputWaiting: false), LatestChase.batch)
+        XCTAssertEqual(chase.next(page(400), isScrolledAgain: false, isInputWaiting: false), LatestChase.batch)
+        XCTAssertEqual(chase.next(page(400, spinner: "|"), isScrolledAgain: false, isInputWaiting: false), 0)
+        XCTAssertNil(chase.next(page(400, spinner: "/"), isScrolledAgain: false, isInputWaiting: false))
+    }
+
+    private func total(isInputWaiting: Bool) -> Int {
+        var chase = LatestChase(first: 500, before: page(1), byArrows: false), sent = 500
+        for turn in 1 ... 100 {
+            guard let more = chase.next(page(turn * 100), isScrolledAgain: false, isInputWaiting: isInputWaiting) else { return sent }
+            sent += more
+        }
+        return .max
+    }
+
+    func testAScreenThatNeverRests_isLeftAtTheLimit() {
+        XCTAssertEqual(total(isInputWaiting: false), LatestChase.most)
+        XCTAssertEqual(total(isInputWaiting: true), LatestChase.mostWhileInputWaits)
+    }
+
+    func testAScroll_endsIt() {
+        var chase = LatestChase(first: 55, before: page(1), byArrows: false)
+        XCTAssertNil(chase.next(page(40), isScrolledAgain: true, isInputWaiting: false))
+    }
+
+    func testArrows_areSentPastTheScreensHeight_beforeAScreenThatStaysIsTheEnd() {
+        var chase = LatestChase(first: 5, before: page(1), byArrows: true)
+        XCTAssertEqual(chase.next(page(1), isScrolledAgain: false, isInputWaiting: false), 0)
+        XCTAssertEqual(chase.next(page(1), isScrolledAgain: false, isInputWaiting: false), LatestChase.batch)
+        XCTAssertEqual(chase.next(page(1), isScrolledAgain: false, isInputWaiting: false), 0)
+        XCTAssertNil(chase.next(page(1), isScrolledAgain: false, isInputWaiting: false))
+    }
+}
