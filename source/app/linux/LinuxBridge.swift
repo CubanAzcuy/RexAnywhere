@@ -1,5 +1,6 @@
 import Foundation
 import SwiftMultiplatformPlatformBridge
+import SwiftMultiplatformRuntime
 
 /// Linux's side of the platform bridge, in Swift: the screens ask for files as they do on Android, and here the desktop's own file dialog
 /// answers, `zenity` (GNOME and most others) or `kdialog` (KDE).
