@@ -4,7 +4,7 @@ import DataRexApi
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// Android: Material 3. The server's name on top, with what is wrong with the link under it, then a heading and a card of terminals for each session. Nothing moves when one needs
+/// Android and Linux: Material 3. The server's name on top, with what is wrong with the link under it, then a heading and a card of terminals for each session. Nothing moves when one needs
 /// you: a floating button with a count leads to it.
 @Composable
 func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {

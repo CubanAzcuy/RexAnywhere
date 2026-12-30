@@ -1,18 +1,20 @@
 import CoreUI
+import FeatureServersApi
+import FeatureSessionsApi
 import SwiftMultiplatform
 import SwiftMultiplatformNavigation
 import SwiftMultiplatformNavigationUI
 import SwiftMultiplatformRuntime
 
-let rexPlatformName = "other"           // Rex has no name for Android yet
-
-/// A phone has no Rex server of its own.
-func rexServerOfThisComputer() -> String? { nil }
-
 /// Navigation 3's display, with transitions like the system's between activities. From 840 wide the sessions are a narrow list with the
 /// open terminal beside them.
 @Composable
 func AppNavigation(_ backStack: NavBackStack, decorators: [any NavEntryDecorator], entry: @escaping (AnyNavKey) -> NavEntry) {
+    // The servers take the whole window. A terminal that was open beside the list would stay on top of them, so it is put away.
+    let keys = backStack.keys
+    if let last = keys.last, last.as(Servers.self) == nil, keys.contains(where: { $0.as(Servers.self) != nil }) {
+        LaunchedEffect(keys.count) { _ in backStack.setKeys(keys.filter { $0.as(Sessions.self) != nil || $0.as(Servers.self) != nil }) }
+    }
     NavDisplay(backStack: backStack, modifier: Modifier.empty.fillMaxSize(), onBack: { backStack.pop() }, entryDecorators: decorators,
                sceneStrategies: [ColumnsSceneStrategy(), SinglePaneSceneStrategy()], transitionSpec: { _ in openPage }, popTransitionSpec: { _ in back(1) },
                // The page goes away from the edge the finger came from.

@@ -2,10 +2,6 @@ import DataRexApi
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// JetBrains Mono, from the app's assets (OFL): Android's own monospaced font has no lines or boxes, and what stands in for them is wider
-/// than a letter, so rules wrap and boxes don't close.
-public let terminalFont = FontFamily(Font("JetBrainsMono-Regular"), Font("JetBrainsMono-Bold", weight: .bold), Font("JetBrainsMono-Italic", style: .italic))
-
 /// The terminal's history as styled monospaced text on the terminal's dark: one list of rows, which are only made while they show. It stays
 /// at the end unless the reader has scrolled up, and then a button leads back. Near the top it asks for more, which is put above without
 /// moving what is read. Wrapping, lines that only pad or rule the server's wider terminal are fitted to the phone first.

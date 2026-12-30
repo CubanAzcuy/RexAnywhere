@@ -4,7 +4,7 @@ import DataRexApi
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// Android: Material 3. A short form on cards, the usual programs as chips, and one wide button.
+/// Android and Linux: Material 3. A short form on cards, the usual programs as chips, and one wide button.
 @Composable
 func NewTerminalScreen(_ screen: Screen<NewTerminalState, NewTerminalEvent>) {
     let state = screen.state, send = screen.eventSink

@@ -5,7 +5,7 @@ import SwiftMultiplatformRuntime
 
 private let ground = Color(0xFF000000 | materialTerminalBackground)
 
-/// Android: the terminal's text, dark as the terminal, selected with the system's handles and copied with its menu.
+/// Android and Linux: the terminal's text, dark as the terminal, selected with the system's handles and copied with its menu.
 @Composable
 func PaneTextScreen(_ screen: Screen<PaneTextState, PaneTextEvent>) {
     DarkPageBars()

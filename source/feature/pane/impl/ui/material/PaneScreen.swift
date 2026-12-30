@@ -9,7 +9,7 @@ import SwiftMultiplatformRuntime
 private let paneColor = Color(0xFF000000 | materialTerminalBackground)
 private let barColor = Color(0xFF1A1D23)
 
-/// Android: Material 3, always dark. The terminal is the screen: a slim bar above it, and below it a question's answers as buttons, a row of
+/// Android and Linux: Material 3, always dark. The terminal is the screen: a slim bar above it, and below it a question's answers as buttons, a row of
 /// the keys a phone lacks, and a field for the reply, which rise with the keyboard.
 @Composable
 func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {

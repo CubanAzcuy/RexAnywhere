@@ -5,7 +5,7 @@ import DataServersApi
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// Android: Material 3. What this is for, the field with its button, and the known servers on a card.
+/// Android and Linux: Material 3. What this is for, the field with its button, and the known servers on a card.
 @Composable
 func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
     let state = screen.state, send = screen.eventSink
