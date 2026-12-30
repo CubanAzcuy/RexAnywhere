@@ -3,7 +3,7 @@ import Foundation
 import PackageDescription
 
 // A Swift Multiplatform app. source/ is the app: every module is a folder, and what only one platform needs is in the module's folder
-// android, apple or linux. platform/ has each platform's own project and start.
+// android, apple or linux (material: both Android and Linux). platform/ has each platform's own project and start.
 let platform = Context.environment["COMPOSE_PLATFORM"] ?? {
     #if os(Linux)
     "linux"
@@ -27,7 +27,8 @@ func library(_ repo: String) -> Package.Dependency {
     Context.environment["SWIFT_MULTIPLATFORM_LOCAL"].map { .package(path: "\($0)/\(repo)") } ?? .package(url: "https://github.com/CubanAzcuy/\(repo).git", branch: "main")
 }
 func module(_ name: String, _ path: String, _ dependencies: [Target.Dependency] = [], di: Bool = true, linker: [LinkerSetting] = []) -> Target {
-    let others = ["android", "apple", "linux", "windows"].filter { $0 != folders }.flatMap { [$0, "ui/\($0)"] }
+    // Android and Linux share the screens made of Material, in the folders named material.
+    let others = (["android", "apple", "linux", "windows"].filter { $0 != folders } + (folders == "apple" ? ["material"] : [])).flatMap { [$0, "ui/\($0)"] }
     return .target(name: name, dependencies: dependencies, path: path,
                    exclude: (others + (isTestingLogic ? ["ui"] : [])).filter { FileManager.default.fileExists(atPath: "\(Context.packageDirectory)/\(path)/\($0)") },
                    linkerSettings: linker, plugins: di ? [.plugin(name: "SafeDIGenerator", package: "SafeDI")] : [])
@@ -51,7 +52,7 @@ let navigationUI = Target.Dependency.product(name: "SwiftMultiplatformNavigation
 
 // zlib, for compressed WebSocket messages, is the system's own. Apple's SDK and Android's NDK have it as the Swift module `zlib`; Linux
 // has the library but no module, so there a small one of ours names its header (the zlib development package).
-let zlib: [Target.Dependency] = folders == "linux" ? ["CZlib"] : []
+let zlib: [Target.Dependency] = folders == "linux" ? ["CZlib", "COpenSSL"] : []        // and TLS, which there is OpenSSL's
 let webSocketLibraries: [LinkerSetting] = [.linkedLibrary("z")] + (folders == "android" ? [.linkedLibrary("log")] : [])
 
 let features = ["Servers", "Sessions", "Pane", "NewTerminal"]
@@ -73,7 +74,7 @@ let package = Package(
         module("CoreRex", "source/core/rex", ["CoreWebSocket"], di: false),
         module("CorePrompts", "source/core/prompts", di: false),
         // For the tests of the logic only the plain files of its folder, without the screens' library.
-        isTestingLogic ? .target(name: "CoreUI", dependencies: ["DataRexApi"], path: "source/core/ui", exclude: ["android", "apple", "linux"])
+        isTestingLogic ? .target(name: "CoreUI", dependencies: ["DataRexApi"], path: "source/core/ui", exclude: ["android", "apple", "linux", "material"])
                        : module("CoreUI", "source/core/ui", ["CorePresenter", "DataRexApi", ui, runtime]),
         module("DataRexApi", "source/data/rex/api", ["CoreRex"], di: false),
         module("DataRexImpl", "source/data/rex/impl", ["DataRexApi", "CoreRex", "CoreWebSocket", runtime, safeDI]),
@@ -95,6 +96,7 @@ let package = Package(
 // The starts. On Apple platforms that is the Xcode project.
 if folders == "linux" {
     package.targets.append(.systemLibrary(name: "CZlib", path: "source/core/czlib/linux"))
+    package.targets.append(.systemLibrary(name: "COpenSSL", path: "source/core/copenssl/linux"))
 }
 switch platform {
 case "none":

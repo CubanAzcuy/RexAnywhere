@@ -147,7 +147,8 @@ struct Handshake {
         self.subprotocol = subprotocol
         self.offersCompression = offersCompression
         var lines = ["GET \(address.path) HTTP/1.1", "Host: \(address.host)", "Upgrade: websocket", "Connection: Upgrade", "Sec-WebSocket-Key: \(key)",
-                     "Sec-WebSocket-Version: 13", "Sec-WebSocket-Protocol: \(subprotocol)"]
+                     "Sec-WebSocket-Version: 13"]
+        if !subprotocol.isEmpty { lines.append("Sec-WebSocket-Protocol: \(subprotocol)") }
         // As Rex's own client offers it: each message compressed by itself.
         if offersCompression { lines.append("Sec-WebSocket-Extensions: permessage-deflate; client_no_context_takeover; server_no_context_takeover") }
         lines += ["", ""]
@@ -171,7 +172,7 @@ struct Handshake {
         }
         let proof = Base64.encode(Sha1.hash(Array((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").utf8)))
         guard headers["sec-websocket-accept"] == proof else { throw WebSocketError.notAWebSocket("the server's answer doesn't match our key") }
-        guard headers["sec-websocket-protocol"] == subprotocol else { throw WebSocketError.notAWebSocket("the server doesn't speak \(subprotocol)") }
+        guard subprotocol.isEmpty || headers["sec-websocket-protocol"] == subprotocol else { throw WebSocketError.notAWebSocket("the server doesn't speak \(subprotocol)") }
         return Answer(rest: rest, isCompressed: try acceptsCompression(headers["sec-websocket-extensions"]))
     }
 
