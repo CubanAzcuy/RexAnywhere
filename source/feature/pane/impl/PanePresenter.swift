@@ -114,7 +114,13 @@ public struct PanePresenter: Presenter, Instantiable {
             case .newerClicked: ask(.pageDown, command)
             case .latestClicked:
                 ask(.end, command)
-                jumpToLatest(of: terminal, reading)
+                // A program can be scrolled back from before this page or from elsewhere, where nothing was counted. Asked for, the wheel
+                // is turned also then; not for one that hears arrow keys, whose cursor would move.
+                if let terminal, scrolledBack.value == 0, modes.value.scrollsItsHistory, modes.value.reportsMouse {
+                    sender.add(.latest(notchesToAnyLatest), to: terminal)
+                } else {
+                    jumpToLatest(of: terminal, reading)
+                }
             case .optionClicked(let option):
                 markAnswered(shown.value, of: terminal)
                 if option.keys.isEmpty { add(.key(TerminalKey(Character(String(option.number)), ctrl: false)), to: terminal, reading) }
@@ -205,7 +211,8 @@ public struct PanePresenter: Presenter, Instantiable {
     /// The reader wants what is above the list: a program that keeps its history is scrolled, a shell's is read from the server.
     private func fetchEarlier(of terminal: RexTerminal, _ reading: Reading) {
         if reading.modes.value.scrollsItsHistory {
-            let next = reading.scrollback.value.asking()
+            let modes = reading.modes.value
+            let next = reading.scrollback.value.asking(byArrows: !modes.reportsMouse && modes.alternateScroll)
             reading.scrollback.value = next
             scroll(next.notches, terminal, reading)
         } else {

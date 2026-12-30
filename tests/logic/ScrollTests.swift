@@ -88,11 +88,19 @@ final class ScrollPresenterTests: XCTestCase {
         screen.send(.olderClicked)
         screen.send(.newerClicked)
         screen.send(.keyClicked(TerminalKey(.pageUp)))
-        screen.send(.latestClicked)
         try await screen.settle()
         XCTAssertEqual(rex.scrolled, [])
         XCTAssertEqual(rex.pressed, [])
-        XCTAssertEqual(screen.current.command, TerminalCommand(number: 4, kind: .end))
+        XCTAssertEqual(screen.current.command, TerminalCommand(number: 3, kind: .pageUp))
+    }
+
+    /// The program may have been scrolled back before the page was opened, where nothing was counted.
+    func testLatest_turnsTheWheel_alsoWhenThePageNeverScrolled() async throws {
+        let screen = try await history()
+        screen.send(.latestClicked)
+        try await screen.state { $0.command?.kind == .end && !$0.isJumpingToLatest }
+        try await screen.settle()
+        XCTAssertEqual(rex.scrolled, [500])
     }
 
     func testReachingTheTop_sendsOnePage_andPutsItAbove() async throws {

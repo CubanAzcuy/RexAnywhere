@@ -342,6 +342,8 @@ struct Scrollback: Hashable {
     private(set) var sent = 0, linesPerNotch = 1.0
     /// Looks since the scroll that showed nothing new, and a screen that could not be placed.
     private var still = 0, unplaced: TerminalScreen?
+    /// The program hears the wheel as arrow keys, which move its cursor to the top before the text moves; and how many were sent since it last did.
+    private var byArrows = false, idle = 0
     private var screen = TerminalScreen.empty
 
     /// The first ask for more, before it is known how far a notch goes.
@@ -356,14 +358,16 @@ struct Scrollback: Hashable {
     }
 
     /// The reader is at the top of the list, and the program keeps the history.
-    func asking() -> Scrollback {
+    func asking(byArrows: Bool = false) -> Scrollback {
         var new = self
         new.notches = 0
         guard !isLoading, !reachedStart, !history.isEmpty, history.lines.count < HistoryLines.most else { return new }
         new.isLoading = true
         new.still = 0
+        new.byArrows = byArrows
         new.notches = step
         new.sent = new.notches
+        new.idle = new.notches
         return new
     }
 
@@ -394,20 +398,30 @@ struct Scrollback: Hashable {
         let isFurther = added > 0 || moved < 0
         if isFurther {
             let distance = Double(added - moved)
-            new.linesPerNotch = distance / Double(max(sent, 1))
+            // Some of a batch of arrows may only have moved the cursor: an arrow is a line.
+            new.linesPerNotch = byArrows ? 1 : distance / Double(max(sent, 1))
             new.still = 0
+            new.idle = 0
             // Back over rows that are kept already, after a jump to the end: on until there is something new.
             if added > 0 { new.isLoading = false }
             else {
                 new.notches = new.step
                 new.sent = new.notches
+                new.idle = new.notches
             }
         } else {
             new.still += 1
             // The program takes a moment to draw: only the second look in which nothing moved says that nothing will.
             if new.still >= 2 {
-                new.isLoading = false
-                new.reachedStart = true
+                if byArrows, new.idle <= new.history.shown {
+                    new.still = 0
+                    new.notches = new.step
+                    new.sent = new.notches
+                    new.idle += new.notches
+                } else {
+                    new.isLoading = false
+                    new.reachedStart = true
+                }
             }
         }
         return new

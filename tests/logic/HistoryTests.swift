@@ -169,3 +169,29 @@ final class ShellHistoryTests: XCTestCase {
         XCTAssertEqual(history.generation, 1)
     }
 }
+
+/// A program without mouse reporting, such as vim, hears the wheel as arrow keys: they move its cursor to the top before its text moves.
+final class ScrollbackArrowTests: XCTestCase {
+    private func looks(byArrows: Bool) -> (notches: Int, reachedStart: Bool) {
+        let screen = plain((1 ... 20).map { "row \($0)" })
+        var scrollback = Scrollback().readingProgram(screen, isAtEnd: true).asking(byArrows: byArrows)
+        var notches = scrollback.notches
+        for _ in 1 ... 40 where scrollback.isLoading {
+            scrollback = scrollback.readingProgram(screen, isAtEnd: false)
+            notches += scrollback.notches
+        }
+        return (notches, scrollback.reachedStart)
+    }
+
+    func testAScreenThatStays_isNotTheStart_beforeTheCursorCouldReachTheTop() {
+        let arrows = looks(byArrows: true)
+        XCTAssertTrue(arrows.reachedStart)
+        XCTAssertGreaterThan(arrows.notches, 20)
+    }
+
+    func testAWheelThatMovesNothing_isTheStart() {
+        let wheel = looks(byArrows: false)
+        XCTAssertTrue(wheel.reachedStart)
+        XCTAssertEqual(wheel.notches, Scrollback.firstNotches)
+    }
+}

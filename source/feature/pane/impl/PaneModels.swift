@@ -18,6 +18,8 @@ public struct QuickGroup: Hashable, Sendable {
 
 /// What the jump to the latest text turns the wheel by beyond what was counted, in case the estimate is short. The program stops at its end.
 let notchesBeyondLatest = 50
+/// What Latest turns the wheel by when nothing was counted: the program may have been scrolled far back without this page.
+let notchesToAnyLatest = 500
 
 public struct PaneState: UiState {
     /// Nil while it isn't known: just made, or closed.
