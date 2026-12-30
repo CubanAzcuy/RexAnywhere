@@ -1,4 +1,4 @@
-import CoreRex
+@testable import CoreRex
 import CoreWebSocket
 import DataServersApi
 import XCTest
