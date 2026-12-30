@@ -392,8 +392,14 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         try await connection().call("session.set_window_label", ["session_id": .string(sessionId), "window_id": .string(window.id), "label": .string(label)])
     }
 
+    /// A session this leaves with nothing in it is closed too. Asked of the server and not of what is listed, which leaves out minimized
+    /// terminals and blocks of other kinds, such as a forward's.
     public func close(_ terminal: RexTerminal) async throws {
-        try await connection().call("block.close", ["session_id": .string(terminal.sessionId), "block_id": .string(terminal.id)])
+        let control = try connection()
+        try await control.call("block.close", ["session_id": .string(terminal.sessionId), "block_id": .string(terminal.id)])
+        // The terminal is closed: a failure from here on is not told. A server that ends an emptied session itself answers neither.
+        guard let view = try? await control.call("session.view", ["session_id": .string(terminal.sessionId)]), RexSnapshot.holdsNothing(view, but: terminal.id) else { return }
+        _ = try? await control.call("session.destroy", ["session_id": .string(terminal.sessionId)])
     }
 
     public func close(session id: String) async throws {

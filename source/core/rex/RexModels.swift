@@ -124,6 +124,14 @@ public struct RexSnapshot: Hashable, Sendable {
         return RexSnapshot(sessions: sessions + [RexSession(id: id, label: listed["label"].string ?? "")])
     }
 
+    /// Whether the result of `session.view` shows a session with no block of any kind, `closed` aside, which may still be listed. False for
+    /// an answer that says nothing about windows.
+    public static func holdsNothing(_ view: JSONValue, but closed: String) -> Bool {
+        guard view["session_id"].string != nil, !view["windows"].isNull else { return false }
+        let blocks = view["windows"].array.flatMap { $0["layers"].array.flatMap { $0["blocks"].array } }
+        return blocks.allSatisfy { $0["block_id"].string == closed }
+    }
+
     public func removing(session id: String) -> RexSnapshot { RexSnapshot(sessions: sessions.filter { $0.id != id }) }
 
     /// With the result of `session.view`, unless it is older than what is here. Only terminals are kept, and what is known about each stays.
