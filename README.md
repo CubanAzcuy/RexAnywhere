@@ -81,7 +81,8 @@ swift-multiplatform linux run                                          # builds 
 COMPOSE_PLATFORM=none swift test                                       # on the Linux computer: the logic
 ```
 
-The first build takes long, as it compiles the libraries. With Rex running elsewhere, type its address on the Servers page; started from a
+The first build takes long, as it compiles the libraries. What has been built is the debug build (`run --debug`): the tool's default, a
+release build, was stopped here for lack of disk before it had finished. With Rex running elsewhere, type its address on the Servers page; started from a
 Rex terminal (`REX_SERVER`), the app finds that server by itself. Escape is Back.
 
 What the desktop has to bring:
