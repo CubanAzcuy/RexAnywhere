@@ -1,0 +1,316 @@
+import CoreTerminalUI
+import DataRexApi
+import DataServersApi
+import DataServersFile
+import Foundation
+@testable import FeaturePaneImpl
+@testable import SharedApp
+import SwiftMultiplatformTerminal
+import XCTest
+
+/// The app in a terminal, drawn as text over a server in memory.
+@MainActor
+final class RexAnywhereTerminalTests: XCTestCase {
+    private var folder = ""
+
+    override func setUp() async throws { folder = newFolder() }
+    override func tearDown() async throws { try? FileManager.default.removeItem(atPath: folder) }
+
+    // MARK: Servers
+
+    func testWithNoServerSaved_anAddressIsSavedConnectedAndItsSessionsShown() async {
+        let world = World(folder: folder, saved: false)
+        let screen = world.screen()
+        await screen.untilShows("No server is saved.")
+        XCTAssertEqual(world.rex.connected, [])
+        screen.type("not an address://")
+        screen.press(.enter)
+        await screen.untilShows("Type the server's address")
+        screen.press(.control("u"))
+        screen.type("mac-mini:7777")
+        screen.press(.enter)
+        await screen.untilShows("▾ work")
+        XCTAssertEqual(world.rex.connected, ["http://mac-mini:7777"])
+        XCTAssertEqual(world.servers.all, [SavedServer(address: "http://mac-mini:7777")])
+        // A second run reads it from the folder.
+        let again = FileServers(folder: folder)
+        XCTAssertEqual(again.current, "http://mac-mini:7777")
+        screen.close()
+    }
+
+    func testTheSavedServersAreListed_oneIsChosen_andOneIsRemovedAfterAsking() async {
+        let world = World(folder: folder)
+        world.servers.save(SavedServer(address: "http://attic.example:7777"))
+        let screen = world.screen()
+        await screen.untilShows("▾ work")
+        screen.press(.character("s"))
+        await screen.untilShows("╭─ Servers")
+        XCTAssertTrue(screen.frame.contains("Den") && screen.frame.contains("attic.example"), screen.frame)
+        screen.press(.down, .enter)
+        await screen.until("connected to the second") { _ in world.rex.connected.last == "http://attic.example:7777" }
+        await screen.untilShows("▾ work")
+        XCTAssertEqual(world.servers.current, "http://attic.example:7777")
+
+        screen.press(.character("s"))
+        await screen.untilShows("╭─ Servers")
+        screen.press(.character("d"))
+        await screen.untilShows("Forget Den?")
+        screen.press(.character("n"))
+        await screen.untilGone("Forget Den?")
+        XCTAssertEqual(world.servers.all.count, 2)
+        screen.press(.character("d"))
+        await screen.untilShows("Forget Den?")
+        screen.press(.character("y"))
+        await screen.until("removed") { _ in world.servers.all.map(\.address) == ["http://attic.example:7777"] }
+        // Escape goes back to the sessions under it.
+        screen.press(.escape)
+        await screen.untilShows("▾ work")
+        screen.close()
+    }
+
+    // MARK: The tree
+
+    func testTheTreeShowsSessionsTabsAndTerminals_andFollowsTheServer() async {
+        let world = World(folder: folder)
+        let screen = world.screen()
+        await screen.untilShows("▾ work")
+        let frame = screen.frame
+        XCTAssertTrue(frame.contains("╭─ Den"), frame)
+        XCTAssertTrue(frame.contains("1 needs you"), frame)
+        XCTAssertTrue(frame.contains("! Fix the login") && frame.contains("blocked"), frame)
+        XCTAssertTrue(frame.contains("· shell"), frame)
+
+        // The agent goes on working: an event of the server.
+        world.rex.snapshot = work.updating(terminal: "b1") { $0.status = ProgramStatus(state: .working) }
+        await screen.untilShows("● Fix the login")
+        XCTAssertFalse(screen.frame.contains("needs you"), screen.frame)
+
+        // A session with a split tab comes: the tab is a row with its terminals under it.
+        let left = RexTerminal(id: "b3", sessionId: "s2", windowId: "w3", label: "left"), right = RexTerminal(id: "b4", sessionId: "s2", windowId: "w3", label: "right")
+        world.rex.snapshot = RexSnapshot(sessions: work.sessions + [RexSession(id: "s2", label: "play", windows: [RexWindow(id: "w3", label: "split", terminals: [left, right])])])
+        await screen.untilShows("▾ play")
+        XCTAssertTrue(screen.frame.contains("▸ split") && screen.frame.contains("· left") && screen.frame.contains("· right"), screen.frame)
+
+        // The link is lost: the tree says so.
+        world.rex.link = .failed(denAddress, reason: "The connection was lost.")
+        await screen.untilShows("The connection was lost.")
+        screen.close()
+    }
+
+    func testTheSelectedTerminalsTextIsBesideTheTree() async {
+        let world = World(folder: folder)
+        let screen = world.screen()
+        // The first terminal is selected at the start.
+        await screen.untilShows("hello from the agent")
+        XCTAssertTrue(screen.frame.contains("╭─ Fix the login"), screen.frame)
+        screen.press(.down)
+        await screen.untilShows("file.txt")
+        XCTAssertTrue(screen.frame.contains("╭─ shell") && screen.frame.contains("$ ls"), screen.frame)
+        XCTAssertFalse(screen.frame.contains("hello from the agent"), screen.frame)
+        // What the terminal shows next is read by itself.
+        world.rex.screens["b2"] = "$ ls\nfile.txt\n$ make\nbuilt"
+        await screen.untilShows("built")
+        XCTAssertEqual(world.rex.writes, [], "looking sends nothing")
+        screen.close()
+    }
+
+    // MARK: Replying
+
+    func testAReplyIsSentToTheTerminal_once_andTheFieldIsEmptied() async {
+        let world = World(folder: folder)
+        let screen = world.screen()
+        await screen.untilShows("hello from the agent")
+        screen.press(.down)
+        await screen.untilShows("file.txt")
+        screen.press(.enter)
+        await screen.untilShows("Reply, then Enter")
+        screen.type("ls -la")
+        await screen.untilShows("› ls -la")
+        XCTAssertEqual(world.rex.writes, [], "typing a reply sends nothing yet")
+        screen.press(.enter)
+        await screen.until("sent") { _ in world.rex.sent == ["ls -la"] }
+        await screen.untilShows("Reply, then Enter")
+        XCTAssertEqual(world.rex.writes, ["send b2"])
+
+        // A key the field cannot type.
+        screen.press(.control("k"))
+        await screen.untilShows("Send a key")
+        screen.press(.enter)
+        await screen.until("pressed") { _ in world.rex.pressed == ["Esc"] }
+        await screen.untilGone("Send a key")
+        // Escape gives the keys back to the tree, where letters are commands again.
+        screen.press(.escape)
+        await screen.untilShows("enter open")
+        screen.close()
+    }
+
+    func testANumberedQuestionIsAListOfAnswers_andAnAnswerSendsItsDigit() async {
+        let world = World(folder: folder)
+        world.rex.screens["b1"] = "Do you want to proceed?\n❯ 1. Yes\n  2. No"
+        let screen = world.screen()
+        await screen.untilShows("Do you want to proceed?")
+        screen.press(.enter)
+        await screen.untilShows("enter answer")
+        screen.press(.down, .enter)
+        await screen.until("answered 2") { _ in world.rex.pressed == ["2"] }
+        // The program asks the next thing: its digit answers that one.
+        world.rex.screens["b1"] = "Overwrite the file?\n❯ 1. Yes\n  2. No"
+        await screen.untilShows("Overwrite the file?")
+        await screen.untilShows("enter answer")
+        screen.press(.character("1"))
+        await screen.until("answered 1") { _ in world.rex.pressed == ["2", "1"] }
+        XCTAssertEqual(world.rex.sent, [], "an answer is its digit, not a reply")
+        // The reply field is there for a question too.
+        world.rex.screens["b1"] = "Really?\n❯ 1. Yes\n  2. No"
+        await screen.untilShows("Really?")
+        await screen.untilShows("enter answer")
+        screen.press(.character("r"))
+        await screen.untilShows("Reply, then Enter")
+        screen.close()
+    }
+
+    // MARK: New and close
+
+    func testANewTabIsStartedInTheSelectedSession_andOpened() async {
+        let world = World(folder: folder)
+        let screen = world.screen()
+        await screen.untilShows("hello from the agent")
+        screen.press(.character("n"))
+        await screen.untilShows("╭─ New tab")
+        XCTAssertFalse(screen.frame.contains("Session name"), screen.frame)
+        // Down in the command goes through the programs that are offered.
+        screen.press(.down)
+        await screen.untilShows("❯ claude")
+        screen.press(.enter)
+        await screen.until("started") { _ in world.rex.writes == ["new tab"] }
+        XCTAssertEqual(world.rex.started, [TerminalProgram(command: "claude")])
+        XCTAssertEqual(world.rex.startedIn, ["s1"])
+        // The server tells of the new terminal: the tree selects it, and its text is beside it.
+        let new = RexTerminal(id: "new-in-s1", sessionId: "s1", windowId: "w9", label: "fresh")
+        world.rex.screens["new-in-s1"] = "a new prompt"
+        world.rex.snapshot = RexSnapshot(sessions: [RexSession(id: "s1", label: "work", windows: work.sessions[0].windows + [RexWindow(id: "w9", terminals: [new])])])
+        await screen.untilShows("a new prompt")
+        XCTAssertTrue(screen.frame.contains("╭─ fresh"), screen.frame)
+        // It stays: the tree does not put the terminal it rested on before back in its place.
+        await screen.aWhile()
+        XCTAssertTrue(screen.frame.contains("a new prompt") && screen.frame.contains("╭─ fresh"), screen.frame)
+        screen.close()
+    }
+
+    func testANewSessionHasAName_andEscapeLeavesTheForm() async {
+        let world = World(folder: folder)
+        let screen = world.screen()
+        await screen.untilShows("hello from the agent")
+        screen.press(.character("N"))
+        await screen.untilShows("╭─ New session")
+        XCTAssertTrue(screen.frame.contains("Session name"), screen.frame)
+        screen.press(.escape)
+        await screen.untilGone("╭─ New session")
+        await screen.untilShows("hello from the agent")
+        XCTAssertEqual(world.rex.writes, [])
+        screen.close()
+    }
+
+    func testClosingATerminalAsksFirst() async {
+        let world = World(folder: folder)
+        let screen = world.screen()
+        await screen.untilShows("hello from the agent")
+        screen.press(.down)
+        await screen.untilShows("file.txt")
+        screen.press(.character("x"))
+        await screen.untilShows("Close shell?")
+        screen.press(.character("n"))
+        await screen.untilGone("Close shell?")
+        await screen.aWhile()
+        XCTAssertEqual(world.rex.closed, [])
+        screen.press(.character("x"))
+        await screen.untilShows("Close shell?")
+        screen.press(.character("y"))
+        await screen.until("closed") { _ in world.rex.closed == ["b2"] }
+        // The tree still has the keys.
+        screen.press(.up)
+        await screen.untilShows("hello from the agent")
+        screen.close()
+    }
+
+    // MARK: Forms
+
+    func testInANarrowWindowTheTreeAndTheTextTakeTurns() async {
+        let world = World(folder: folder)
+        let screen = world.screen(columns: 60, rows: 20)
+        await screen.untilShows("▾ work")
+        await screen.aWhile()
+        XCTAssertFalse(screen.frame.contains("hello from the agent"), screen.frame)
+        screen.press(.enter)
+        await screen.untilShows("hello from the agent")
+        XCTAssertFalse(screen.frame.contains("▾ work"), screen.frame)
+        screen.press(.escape)
+        await screen.untilShows("▾ work")
+        XCTAssertFalse(screen.frame.contains("hello from the agent"), screen.frame)
+        // Wider, both are there.
+        screen.resize(columns: 110, rows: 30)
+        await screen.untilShows("hello from the agent")
+        XCTAssertTrue(screen.frame.contains("▾ work"), screen.frame)
+        for row in screen.frame.split(separator: "\n") { XCTAssertLessThanOrEqual(textWidth(String(row)), 110) }
+        screen.close()
+    }
+
+    // MARK: The terminal the command runs in
+
+    func testItsOwnTerminalIsNeverReadNorWrittenTo() async {
+        let world = World(folder: folder)
+        let screen = world.screen(ownTerminalId: "b1")
+        await screen.untilShows("you are here")
+        await screen.untilShows("This is the terminal you are looking through.")
+        screen.press(.enter)
+        await screen.untilShows("esc back")
+        screen.type("rm -rf")
+        screen.press(.enter)
+        await screen.aWhile()
+        XCTAssertFalse(world.rex.screenReads.contains("b1"), "its own text is not read")
+        XCTAssertEqual(world.rex.writes, [])
+        // Closing it from inside itself is not offered.
+        screen.press(.escape)
+        await screen.untilShows("enter open")
+        screen.press(.character("x"))
+        await screen.aWhile()
+        XCTAssertFalse(screen.frame.contains("Close terminal"), screen.frame)
+        // Another terminal is read as ever.
+        screen.press(.down)
+        await screen.untilShows("file.txt")
+        screen.close()
+    }
+
+    // MARK: Only looking
+
+    func testReadOnly_nothingReachesTheServer() async {
+        let world = World(folder: folder)
+        world.rex.screens["b1"] = "Do you want to proceed?\n❯ 1. Yes\n  2. No"
+        let screen = world.screen(readOnly: true)
+        await screen.untilShows("Do you want to proceed?")
+        XCTAssertTrue(screen.frame.contains("read only"), screen.frame)
+        for key in ["n", "N", "x"] { screen.press(.character(Character(key))) }
+        screen.press(.enter)
+        await screen.untilShows("Read only: replies are off.")
+        screen.type("1yes")
+        screen.press(.enter, .control("k"), .pageUp, .pageDown)
+        await screen.aWhile()
+        XCTAssertEqual(world.rex.writes, [])
+        XCTAssertFalse(screen.frame.contains("New tab") || screen.frame.contains("Close") || screen.frame.contains("Send a key"), screen.frame)
+        screen.close()
+    }
+
+    // MARK: Leaving
+
+    func testEscapeOnTheTreeAsksOnceAndThenQuits() async {
+        let world = World(folder: folder)
+        let screen = world.screen()
+        await screen.untilShows("hello from the agent")
+        screen.press(.escape)
+        await screen.untilShows(pressAgainToQuit)
+        XCTAssertNil(screen.exitCode)
+        screen.press(.escape)
+        await screen.until("ended") { _ in screen.exitCode == 0 }
+        screen.close()
+    }
+}
