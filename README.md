@@ -1,7 +1,7 @@
 # RexAnywhere
 
-A client for [Rex](https://www.superlogical.com/rex), the terminal server, written with Swift Multiplatform: the same app for iPhone, iPad, Mac and Android
-(Linux is next). It speaks Rex's own protocol to your server and to nothing else.
+A client for [Rex](https://www.superlogical.com/rex), the terminal server, written with Swift Multiplatform: the same app for iPhone, iPad, Mac, Android
+and Linux. It speaks Rex's own protocol to your server and to nothing else.
 
 - **Sessions:** every session, tab and terminal on the server, with what each program says it is doing, kept up to date by the server's events.
 - **A terminal:** the end of what it shows, as text. A question with numbered answers becomes buttons; a row of keys has what a phone's keyboard lacks.
@@ -14,7 +14,7 @@ It is not a terminal emulator yet: the screen is read as text, without colours.
 ## Connect
 
 Type the server's address: `https://rex.my-tailnet.ts.net`, `http://100.64.0.7:7777`, or on the server's own computer `unix:///path/to/server.sock`.
-Started from a Rex terminal on a Mac, the app finds that server by itself. `https` works on Apple's systems and Android, not yet on Linux.
+Started from a Rex terminal on a Mac, the app finds that server by itself. `https` checks the server's certificate against the system's.
 
 ## Reaching your server
 
@@ -65,6 +65,35 @@ open "$APP"
 If the app says notifications are off, turn them on in System Settings → Notifications → RexAnywhere → Allow notifications, then open the
 app again. macOS keeps an earlier "no" for the app, also for a newly signed build of it.
 
+## Linux
+
+The screens are Android's Material ones, with two columns in a wide window. Built and run on Ubuntu 24.04, arm64, in a container with a
+virtual X display: not yet on a real desktop, on Wayland, on x86_64 or from a Mac over `ssh`.
+
+It needs what `swift-multiplatform linux check` lists (Swift 6.4.4, Skia, SDL for the window, the headers of OpenSSL and zlib, fonts).
+From a Mac, name a Linux computer that `ssh` reaches; on Linux itself leave out the `device` line:
+
+```sh
+export SWIFT_MULTIPLATFORM_LOCAL=~/Documents/git/sm-work/repos
+swift-multiplatform linux device my-box --ssh-config ~/.ssh/config     # only from a Mac
+swift-multiplatform linux check
+swift-multiplatform linux run                                          # builds and opens the window
+COMPOSE_PLATFORM=none swift test                                       # on the Linux computer: the logic
+```
+
+The first build takes long, as it compiles the libraries. With Rex running elsewhere, type its address on the Servers page; started from a
+Rex terminal (`REX_SERVER`), the app finds that server by itself. Escape is Back.
+
+What the desktop has to bring:
+
+- **Attach:** `zenity` or `kdialog` for the file dialog.
+- **Notifications:** `notify-send` of libnotify 0.8 or newer; a click opens the terminal. Without it there are none.
+- **The terminal's font:** read from `platform/android/app/src/main/assets/fonts` when run from this folder. `swift-multiplatform linux
+  package` does not take it along: copy that folder to `assets/fonts` first (not tried).
+
+`REX_TLS_ECHO=wss://echo.websocket.org COMPOSE_PLATFORM=none swift test --filter LinuxTls` checks `https` against public servers; it sends
+the word `hello` and nothing else.
+
 ## Where things are
 
 | Folder | |
@@ -73,7 +102,7 @@ app again. macOS keeps an earlier "no" for the app, also for a newly signed buil
 | `source/core/rex` | The Rex protocol: the control connection, its messages, the model of a server |
 | `source/core/prompts` | Finds a numbered question in a terminal's text |
 | `source/data` | The connection that is kept open, and the saved servers |
-| `source/feature` | Servers, sessions, pane, new terminal: a presenter each, and a screen for each platform |
+| `source/feature` | Servers, sessions, pane, new terminal: a presenter each, and its screen: `ui/apple`, and `ui/material` for Android and Linux |
 
 Ideas for the screens come from [ColliePWA](https://github.com/AltanS/collie) (MIT), [Rexling](https://github.com/shulhi/rexling) and
 [RexPocket](https://github.com/leizhiyuan/rexpocket); no code of theirs is in here. Not an official Rex project.
