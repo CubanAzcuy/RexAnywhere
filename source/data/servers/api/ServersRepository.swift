@@ -15,6 +15,15 @@ public struct SavedServer: Hashable, Sendable, Codable, Identifiable {
     public var id: String { address }
     public var title: String { name.isEmpty ? host : name }
 
+    /// The address as a person may see it: a password is left out, its user name stays.
+    public var shown: String {
+        if address.hasPrefix("unix://") || address.hasPrefix("/") { return address }
+        let start = address.range(of: "://")?.upperBound ?? address.startIndex
+        let authority = address[start...].prefix { $0 != "/" && $0 != "?" && $0 != "#" }
+        guard let at = authority.lastIndex(of: "@"), let colon = authority[..<at].firstIndex(of: ":") else { return address }
+        return String(address[..<colon]) + String(address[at...])
+    }
+
     /// The machine of the address, without scheme, account, port and path. A socket's path is a server on this computer.
     public var host: String {
         if address.hasPrefix("unix://") || address.hasPrefix("/") { return "This computer" }

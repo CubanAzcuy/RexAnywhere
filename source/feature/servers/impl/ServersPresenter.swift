@@ -49,7 +49,8 @@ public struct ServersPresenter: Presenter, Instantiable {
 
     private func open(_ address: String, _ navigator: any Navigator) {
         servers.setCurrent(address)
-        if rex.link.address != address { rex.connect(to: address) }
+        // Choosing a server that failed tries it again: some failures are not retried by themselves.
+        if case .failed = rex.link { rex.connect(to: address) } else if rex.link.address != address { rex.connect(to: address) }
         navigator.goTo(Sessions())
     }
 }

@@ -30,7 +30,8 @@ public final class StoredServers: ServersRepository, Instantiable, @unchecked Se
     public var current: String? { saved.value.current }
 
     public func save(_ server: SavedServer) {
-        write { $0.servers = $0.servers.filter { $0.address != server.address } + [server] }
+        // One typed again with another password takes the old one's place.
+        write { $0.servers = $0.servers.filter { $0.shown != server.shown } + [server] }
     }
 
     public func remove(_ server: SavedServer) {

@@ -81,7 +81,7 @@ private func ServerRow(_ server: SavedServer, failure: String, _ send: EventSink
             Column(Modifier.empty.weight(1).padding(start: 12)) {
                 Text(server.title, size: 16, overflow: .ellipsis, maxLines: 2)
                 // The whole address below: two servers of one machine differ only there.
-                Text(server.address, size: 13, color: colors.onSurfaceVariant, overflow: .middleEllipsis, softWrap: false, maxLines: 1)
+                Text(server.shown, size: 13, color: colors.onSurfaceVariant, overflow: .middleEllipsis, softWrap: false, maxLines: 1)
                 if !failure.isEmpty { Text(failure, size: 13, color: colors.error, lineHeight: .sp(18)) }
             }
             Icon(imageVector: chevronIcon, contentDescription: nil, tint: colors.onSurfaceVariant)

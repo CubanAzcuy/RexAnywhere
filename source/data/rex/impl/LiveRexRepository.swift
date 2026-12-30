@@ -102,6 +102,8 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
                 link = .failed(address, reason: describe(error))
                 // A certificate that does not pass will not pass in two seconds either: the person has to look, and connects again.
                 if case WebSocketError.certificate = error { return }
+                // Nor a password, and a proxy may shut out who keeps trying a wrong one.
+                if (error as? RexFailure)?.code == RexFailure.signIn { return }
             }
             control?.close()
             control = nil

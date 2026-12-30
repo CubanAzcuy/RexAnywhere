@@ -1,11 +1,23 @@
 import CoreWebSocket
 
 /// Where a Rex server is, as a person types it: `https://rex.my-tailnet.ts.net`, `http://100.64.0.7:7777`, `mac-mini:7777`, or
-/// `unix:///run/user/1000/rex/server.sock` for one on this computer.
+/// `unix:///run/user/1000/rex/server.sock` for one on this computer. Behind a reverse proxy it may have a path (`https://host/rex`) and a
+/// user name with password (`https://name:password@host`), where `/ ? # %` in either is written as `%2F %3F %23 %25`.
 public struct RexEndpoint: Hashable, Sendable {
     public let transport: WebSocketAddress.Transport
+    /// What comes before every path of Rex's, such as `/rex`; empty, or it starts with a slash and doesn't end with one.
+    public let prefix: String
+    /// The sign-in for a proxy: both, or neither.
+    private let user: String?, password: String?
 
-    public init(_ transport: WebSocketAddress.Transport) { self.transport = transport }
+    public var hasPassword: Bool { password != nil }
+
+    public init(_ transport: WebSocketAddress.Transport) {
+        self.transport = transport
+        prefix = ""
+        user = nil
+        password = nil
+    }
 
     /// Nil when `text` is no address. Without `http://` or `https://`, an address with a port is plain and one without is secure.
     public init?(_ text: String) {
@@ -15,6 +27,9 @@ public struct RexEndpoint: Hashable, Sendable {
             let path = Self.percentDecoded(rest.hasPrefix("/") ? rest : rest.dropFirst(7))
             guard path.hasPrefix("/"), path.count > 1 else { return nil }
             transport = .unixSocket(path: path)
+            prefix = ""
+            user = nil
+            password = nil
             return
         }
         var isSecure: Bool?
@@ -23,8 +38,26 @@ public struct RexEndpoint: Hashable, Sendable {
             rest = rest.dropFirst(scheme.count)
         }
         guard !rest.contains("://") else { return nil }
-        rest = rest.prefix { $0 != "/" && $0 != "?" && $0 != "#" }
-        if let at = rest.lastIndex(of: "@") { rest = rest[rest.index(after: at)...] }           // an account's name, which only a login server reads
+        let authority = rest.prefix { $0 != "/" && $0 != "?" && $0 != "#" }
+        let tail = rest[authority.endIndex...]
+        // Most likely a password with `/ ? #` typed as it is: refused, so that no part of it is taken for a path and shown.
+        guard !tail.contains("@") else { return nil }
+        rest = authority
+        var user: String?, password: String?
+        if let at = rest.lastIndex(of: "@") {
+            // A name alone is an account's, which only a login server reads: it is left out.
+            let account = rest[..<at]
+            if let colon = account.firstIndex(of: ":") {
+                user = Self.percentDecoded(account[..<colon])
+                password = Self.percentDecoded(account[account.index(after: colon)...])
+            }
+            rest = rest[rest.index(after: at)...]
+        }
+        var path = tail.prefix { $0 != "?" && $0 != "#" }
+        while path.hasSuffix("/") { path = path.dropLast() }
+        prefix = Self.percentEncoded(path, keeping: "/:%")
+        self.user = user
+        self.password = password
         var host = rest, port: Int?
         if rest.hasPrefix("[") {                                                                // an IPv6 address
             guard let end = rest.firstIndex(of: "]") else { return nil }
@@ -41,17 +74,36 @@ public struct RexEndpoint: Hashable, Sendable {
         transport = .network(host: String(host), port: port ?? (secure ? 443 : 80), isSecure: secure)
     }
 
-    /// The address written out in full, the same for every way of typing it.
+    /// The address written out in full, the same for every way of typing it. It is what is saved, password and all: what a person is shown
+    /// is `SavedServer.shown`.
     public var text: String {
         switch transport {
         case .unixSocket(let path): return "unix://\(path)"
         case .network(let host, let port, let isSecure):
             let name = host.contains(":") ? "[\(host)]" : host
-            return (isSecure ? "https://" : "http://") + name + (port == (isSecure ? 443 : 80) ? "" : ":\(port)")
+            var account = ""
+            if let user, let password { account = "\(Self.percentEncoded(user[...])):\(Self.percentEncoded(password[...]))@" }
+            return (isSecure ? "https://" : "http://") + account + name + (port == (isSecure ? 443 : 80) ? "" : ":\(port)") + prefix
         }
     }
 
-    func address(_ path: String) -> WebSocketAddress { WebSocketAddress(transport, path: path) }
+    func address(_ path: String) -> WebSocketAddress {
+        var authorization: String?
+        if let user, let password { authorization = WebSocketAddress.basicAuthorization(user: user, password: password) }
+        return WebSocketAddress(transport, path: prefix + path, authorization: authorization)
+    }
+
+    /// Every byte that may not stand in an address as it is becomes `%XX`. `keeping`: these stay too.
+    private static func percentEncoded(_ text: Substring, keeping: String = "") -> String {
+        let plain = Set(("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()*+,;=" + keeping).utf8)
+        let digits = Array("0123456789ABCDEF")
+        var encoded = ""
+        for byte in text.utf8 {
+            if plain.contains(byte) { encoded.unicodeScalars.append(Unicode.Scalar(byte)) }
+            else { encoded += "%\(digits[Int(byte >> 4)])\(digits[Int(byte & 15)])" }
+        }
+        return encoded
+    }
 
     private static func percentDecoded(_ text: Substring) -> String {
         var bytes: [UInt8] = [], rest = Array(text.utf8)[...]

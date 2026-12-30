@@ -39,7 +39,7 @@ public struct SessionsPresenter: Presenter, Instantiable {
             }
         }
         let snapshot = rex.snapshot, address = servers.current
-        let serverName = servers.all.first { $0.address == address }?.title ?? address ?? ""
+        let serverName = servers.all.first { $0.address == address }?.title ?? address.map { SavedServer(address: $0).shown } ?? ""
         // The session as it is now, so the question counts its terminals right; gone, and there is nothing to ask.
         let closing = snapshot.sessions.first { $0.id == closingId.value }
         return Screen(SessionsState(link: rex.link, sessions: snapshot.sessions, needingYou: snapshot.needingYou, serverName: serverName, closing: closing), eventSink)

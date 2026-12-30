@@ -9,7 +9,17 @@ public struct PlatformWebSockets: WebSocketDialer {
             return try await PosixWebSockets().open(address, subprotocol: subprotocol, isCompressed: isCompressed)
         }
         guard let url = URL(string: "wss://\(host.contains(":") ? "[\(host)]" : host):\(port)\(address.path)") else { throw WebSocketError.cannotConnect("\(host) is not an address") }
-        let socket = SystemWebSocket(URLSession.shared.webSocketTask(with: url, protocols: [subprotocol]))
+        let task: URLSessionWebSocketTask
+        if let authorization = address.authorization {
+            // A request, to set the header: then the subprotocol is a header of it too.
+            var request = URLRequest(url: url)
+            request.setValue(authorization, forHTTPHeaderField: "Authorization")
+            request.setValue(subprotocol, forHTTPHeaderField: "Sec-WebSocket-Protocol")
+            task = URLSession.shared.webSocketTask(with: request)
+        } else {
+            task = URLSession.shared.webSocketTask(with: url, protocols: [subprotocol])
+        }
+        let socket = SystemWebSocket(task)
         try await socket.open()
         return socket
     }
@@ -37,7 +47,11 @@ final class SystemWebSocket: WebSocket, @unchecked Sendable {
                 task.sendPing { if let error = $0 { answered.resume(throwing: error) } else { answered.resume() } }
             }
         } catch {
+            let status = (task.response as? HTTPURLResponse)?.statusCode
             task.cancel()
+            // A proxy that wants a sign-in: told by its status, as on the other platforms.
+            if status == 401 || status == 403 { throw WebSocketError.refused(status: status ?? 401, body: "") }
+            if (error as? URLError)?.code == .userAuthenticationRequired { throw WebSocketError.refused(status: 401, body: "") }
             throw WebSocketError.cannotConnect(error.localizedDescription)
         }
         receive()

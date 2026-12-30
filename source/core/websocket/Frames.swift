@@ -148,6 +148,7 @@ struct Handshake {
         self.offersCompression = offersCompression
         var lines = ["GET \(address.path) HTTP/1.1", "Host: \(address.host)", "Upgrade: websocket", "Connection: Upgrade", "Sec-WebSocket-Key: \(key)",
                      "Sec-WebSocket-Version: 13"]
+        if let authorization = address.authorization { lines.append("Authorization: \(authorization)") }
         if !subprotocol.isEmpty { lines.append("Sec-WebSocket-Protocol: \(subprotocol)") }
         // As Rex's own client offers it: each message compressed by itself.
         if offersCompression { lines.append("Sec-WebSocket-Extensions: permessage-deflate; client_no_context_takeover; server_no_context_takeover") }

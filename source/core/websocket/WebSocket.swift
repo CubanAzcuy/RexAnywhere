@@ -14,11 +14,17 @@ public struct WebSocketAddress: Hashable, Sendable {
     public var transport: Transport
     /// The path of the request, such as `/api/control`.
     public var path: String
+    /// What the `Authorization` header says, for a proxy that asks for a sign-in; nil to send none. A secret: never shown or logged.
+    public var authorization: String?
 
-    public init(_ transport: Transport, path: String) {
+    public init(_ transport: Transport, path: String, authorization: String? = nil) {
         self.transport = transport
         self.path = path
+        self.authorization = authorization
     }
+
+    /// The `Authorization` header of HTTP's Basic scheme.
+    public static func basicAuthorization(user: String, password: String) -> String { "Basic " + Base64.encode(Array("\(user):\(password)".utf8)) }
 
     /// What the `Host` header says. Over a Unix socket any name works.
     var host: String {

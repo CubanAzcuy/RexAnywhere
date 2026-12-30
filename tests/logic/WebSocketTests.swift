@@ -34,6 +34,14 @@ final class WebSocketTests: XCTestCase {
         XCTAssertEqual(outputs.last, .closed(WebSocketClosed(code: 1008, reason: "full")))
     }
 
+    func testTheHandshake_sendsTheSignInItIsGiven() {
+        let address = WebSocketAddress(.network(host: "rex.example", port: 443, isSecure: true), path: "/rex/api/control",
+                                       authorization: WebSocketAddress.basicAuthorization(user: "user", password: "secret"))
+        let request = String(decoding: Handshake(address, subprotocol: "rex.control.v1", keyBytes: Array("the sample nonce".utf8)).request, as: UTF8.self)
+        XCTAssertTrue(request.hasPrefix("GET /rex/api/control HTTP/1.1\r\n"))
+        XCTAssertTrue(request.contains("\r\nAuthorization: Basic dXNlcjpzZWNyZXQ=\r\n"))
+    }
+
     func testTheHandshake_takesTheRightAnswerOnly() throws {
         let address = WebSocketAddress(.network(host: "rex.example", port: 7777, isSecure: false), path: "/api/control")
         let handshake = Handshake(address, subprotocol: "rex.control.v1", keyBytes: Array("the sample nonce".utf8))

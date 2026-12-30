@@ -90,7 +90,7 @@ public final class AlertWatcher: Instantiable {
         var status: String?
         // Only once a server has answered: an address that never does needs nothing kept.
         if book != nil, let address {
-            let name = servers.all.first { $0.address == address }?.title ?? address
+            let name = servers.all.first { $0.address == address }?.title ?? SavedServer(address: address).shown
             if case .connected = rex.link { status = "Connected to \(name)" } else { status = "Reconnecting to \(name)" }
         }
         guard status != keptStatus else { return }

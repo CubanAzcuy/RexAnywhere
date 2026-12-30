@@ -31,6 +31,9 @@ public struct RexFailure: Error, Hashable, Sendable {
     public let message: String
     public let status: Int
 
+    /// The `code` of a proxy's refusal to let the app in without the right user name and password.
+    public static let signIn = "sign_in"
+
     public init(code: String, message: String, status: Int) {
         self.code = code
         self.message = message
@@ -92,7 +95,15 @@ public final class RexControl: @unchecked Sendable {
     public static func open(_ dialer: any WebSocketDialer, _ endpoint: RexEndpoint, client: RexClient, reconnectToken: String? = nil,
                             isCompressed: Bool = true) async throws -> RexControl {
         // Screens come as text, a lot of it: the server compresses them if asked. Data connections are never compressed.
-        let control = RexControl(try await dialer.open(endpoint.address("/api/control"), subprotocol: "rex.control.v1", isCompressed: isCompressed))
+        let socket: any WebSocket
+        do {
+            socket = try await dialer.open(endpoint.address("/api/control"), subprotocol: "rex.control.v1", isCompressed: isCompressed)
+        } catch WebSocketError.refused(let status, let body) {
+            // A sign-in that is missing or wrong stays so: told as a failure that is not tried again.
+            guard status == 401 || (status == 403 && endpoint.hasPassword) else { throw WebSocketError.refused(status: status, body: body) }
+            throw RexFailure(code: RexFailure.signIn, message: signInRefusal(status, sent: endpoint.hasPassword), status: status)
+        }
+        let control = RexControl(socket)
         var hello: [String: JSONValue] = [
             "type": "hello", "api_revision": .number(Double(apiRevision)),
             "client": ["kind": "app", "platform": .string(client.platform), "name": .string(String(client.name.prefix(64))), "version": .string(String(client.version.prefix(32)))],
@@ -196,13 +207,19 @@ public final class RexControl: @unchecked Sendable {
     public func close() { socket.close() }
 }
 
+/// What a proxy's 401, or its 403 to a password, means.
+private func signInRefusal(_ status: Int, sent: Bool) -> String {
+    sent ? "The server refused the user name and password (it answered \(status))."
+        : "The server asks for a user name and password. Type them in the address, as https://name:password@host."
+}
+
 /// Why a request for a WebSocket got an ordinary answer, mostly from a reverse proxy in between.
 private func refusal(_ status: Int, _ body: String) -> String {
     switch status {
     case 200: "No Rex server there for this name (it answered 200). A reverse proxy needs a site for the name or address you typed."
     case 301, 302, 307, 308: "The server sends you elsewhere (it answered \(status)). Try the address with https://."
     case 400: "The server didn't understand (it answered 400). If it expects https, type https:// before the address."
-    case 401: "The server asks for a sign-in, which this app can't give."
+    case 401: signInRefusal(status, sent: false)
     case 403: "The server doesn't let this device in. \(body)"
     case 502, 503, 504: "The proxy there couldn't reach Rex (it answered \(status))."
     default: "That is not a Rex server (it answered \(status))."

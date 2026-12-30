@@ -38,7 +38,10 @@ Rex listens only on a socket of its own computer. To reach it from a phone, one 
   Rex server is there for this name.
 
 > **Warning:** anyone who can reach such a proxy or forwarder has full access to your terminals. Bind it only to a network you trust.
-> A proxy that asks for a sign-in protects it, but this app cannot sign in to one.
+> A proxy that asks for a sign-in protects it.
+
+- A proxy that serves Rex under a path (Caddy: `handle_path /rex/*`): type the path too, as `https://your.host/rex`.
+- A proxy with basic auth (Caddy: `basic_auth`): type `https://name:password@your.host`, with `/ ? # %` in either written `%2F %3F %23 %25`. The app saves the password as plain text in its settings file; use `https`, or a VPN, so that it is not sent in the clear.
 
 ## Build
 
