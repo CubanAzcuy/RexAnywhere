@@ -16,6 +16,28 @@ It is not a terminal emulator yet: the screen is read as text, without colours.
 Type the server's address: `https://rex.my-tailnet.ts.net`, `http://100.64.0.7:7777`, or on the server's own computer `unix:///path/to/server.sock`.
 Started from a Rex terminal on a Mac, the app finds that server by itself. `https` works on Apple's systems and Android, not yet on Linux.
 
+## Reaching your server
+
+Rex listens only on a socket of its own computer. To reach it from a phone, one of these has to carry the connection:
+
+- The **same network**: a reverse proxy or a forwarder on that computer (below).
+- A **VPN** such as Tailscale, with the same proxy or forwarder bound to the VPN's address, so that the phone reaches it from anywhere.
+- With Caddy as the **reverse proxy**:
+
+  ```
+  :7777 {
+      bind 192.168.1.20
+      reverse_proxy "unix//Users/you/Library/Application Support/rex/server.sock"
+  }
+  ```
+
+  Then type `http://192.168.1.20:7777` in the app (your computer's address in both places). Write the site as `:7777`, not as
+  `http://localhost:7777` or one name: Caddy answers a request for any other name or address with an empty page, and the app says that no
+  Rex server is there for this name.
+
+> **Warning:** anyone who can reach such a proxy or forwarder has full access to your terminals. Bind it only to a network you trust.
+> A proxy that asks for a sign-in protects it, but this app cannot sign in to one.
+
 ## Build
 
 ```sh
