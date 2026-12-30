@@ -119,7 +119,7 @@ class TlsPlugin : AndroidCapabilityPlugin {
             val causes = generateSequence<Throwable>(e) { it.cause }.toList()
             val certificate = causes.firstOrNull { it is CertificateException || it is SSLPeerUnverifiedException }
             // Without the names of the classes that the system puts before what it says.
-            val why = (certificate ?: e).let { it.message ?: it.javaClass.simpleName }.replace(Regex("^([\\w.]+(Exception|Error): )+"), "")
+            val why = if (e is java.net.UnknownHostException) "no such host" else (certificate ?: e).let { it.message ?: it.javaClass.simpleName }.replace(Regex("^([\\w.]+(Exception|Error): )+"), "")
             request.failure(if (certificate == null) "failed" else "certificate", why.trimEnd('.'))
         }
     }

@@ -196,6 +196,19 @@ public final class RexControl: @unchecked Sendable {
     public func close() { socket.close() }
 }
 
+/// Why a request for a WebSocket got an ordinary answer, mostly from a reverse proxy in between.
+private func refusal(_ status: Int, _ body: String) -> String {
+    switch status {
+    case 200: "No Rex server there for this name (it answered 200). A reverse proxy needs a site for the name or address you typed."
+    case 301, 302, 307, 308: "The server sends you elsewhere (it answered \(status)). Try the address with https://."
+    case 400: "The server didn't understand (it answered 400). If it expects https, type https:// before the address."
+    case 401: "The server asks for a sign-in, which this app can't give."
+    case 403: "The server doesn't let this device in. \(body)"
+    case 502, 503, 504: "The proxy there couldn't reach Rex (it answered \(status))."
+    default: "That is not a Rex server (it answered \(status))."
+    }
+}
+
 /// What to tell the person about a failure: nil for work that was cancelled, as by leaving its screen, which is nothing to tell.
 public func problem(_ error: Error) -> String? { error is CancellationError || Task.isCancelled ? nil : describe(error) }
 
@@ -207,7 +220,7 @@ public func describe(_ error: Error) -> String {
     case RexConnectionError.closed(_, let reason): return reason.isEmpty ? "The connection was lost." : "The connection ended: \(reason)."
     case WebSocketError.cannotConnect(let why): return "Can't connect: \(why)."
     case WebSocketError.refused(let status, let body):
-        return status == 403 ? "The server doesn't let this device in. \(body)" : "That is not a Rex server (it answered \(status))."
+        return refusal(status, body)
     case WebSocketError.notAWebSocket(let why): return "That is not a Rex server: \(why)."
     case WebSocketError.unsupported(let why): return why + "."
     case WebSocketError.certificate(let why): return "The server's certificate is not trusted: \(why)."
