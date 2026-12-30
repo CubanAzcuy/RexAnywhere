@@ -1,5 +1,6 @@
 import CorePresenter
 import CoreUI
+import DataRexApi
 import DataServersApi
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
@@ -37,7 +38,7 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
                         for (index, server) in state.servers.enumerated() {
                             key(server.id) {
                                 if index > 0 { HorizontalDivider(Modifier.empty.padding(start: 64), color: MaterialThemeValues.colorScheme.outlineVariant) }
-                                ServerRow(server, send)
+                                ServerRow(server, failure: failure(of: server, state.link), send)
                             }
                         }
                     }
@@ -46,6 +47,11 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
             }
         }
     }
+}
+
+/// Why the link to this server failed; empty for any other.
+private func failure(of server: SavedServer, _ link: RexLink) -> String {
+    if case .failed(server.address, let reason) = link { reason } else { "" }
 }
 
 @Composable
@@ -63,7 +69,7 @@ private func NotifyRow(_ isOn: Bool, isBlocked: Bool, _ send: EventSink<ServersE
 }
 
 @Composable
-private func ServerRow(_ server: SavedServer, _ send: EventSink<ServersEvent>) {
+private func ServerRow(_ server: SavedServer, failure: String, _ send: EventSink<ServersEvent>) {
     let open = remember { mutableStateOf(false) }
     let colors = MaterialThemeValues.colorScheme
     Box {
@@ -76,6 +82,7 @@ private func ServerRow(_ server: SavedServer, _ send: EventSink<ServersEvent>) {
                 Text(server.title, size: 16, overflow: .ellipsis, maxLines: 2)
                 // The whole address below: two servers of one machine differ only there.
                 Text(server.address, size: 13, color: colors.onSurfaceVariant, overflow: .middleEllipsis, softWrap: false, maxLines: 1)
+                if !failure.isEmpty { Text(failure, size: 13, color: colors.error, lineHeight: .sp(18)) }
             }
             Icon(imageVector: chevronIcon, contentDescription: nil, tint: colors.onSurfaceVariant)
         }

@@ -4,17 +4,19 @@ import DataRexApi
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// Android: Material 3. The server's name on top, then a heading and a card of terminals for each session. Nothing moves when one needs
+/// Android: Material 3. The server's name on top, with what is wrong with the link under it, then a heading and a card of terminals for each session. Nothing moves when one needs
 /// you: a floating button with a count leads to it.
 @Composable
 func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
     let state = screen.state, send = screen.eventSink
     let colors = MaterialThemeValues.colorScheme
     let problem = linkText(state.link)
-    Scaffold(topBar: { SessionsBar(state.serverName, send) },
+    // With rows on the screen, a line above them would move them under a finger: then the bar says it.
+    let isListed = !state.sessions.isEmpty
+    Scaffold(topBar: { SessionsBar(state.serverName, isListed ? state.link : nil, send) },
              floatingActionButton: { if !state.needingYou.isEmpty { NeedsYouButton(state.needingYou.count, send) } }) { bars in
         LazyColumn(Modifier.empty.fillMaxSize().padding(bars).wrapContentWidth().widthIn(max: 640), spacing: 8, contentPadding: EdgeInsets(left: 16, top: 4, right: 16, bottom: 104)) { list in
-            if !problem.isEmpty {
+            if !problem.isEmpty, !isListed {
                 list.item(key: "link") { ProblemBanner(problem) }
             }
             for session in state.sessions {
@@ -31,10 +33,23 @@ func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
             }
         }
     }
+    if let closing = state.closing { CloseSessionDialog(closing, send) }
 }
 
 @Composable
-private func SessionsBar(_ serverName: String, _ send: EventSink<SessionsEvent>) {
+private func CloseSessionDialog(_ session: RexSession, _ send: EventSink<SessionsEvent>) {
+    let count = session.terminals.count
+    let ends = count == 0 ? "It ends for everyone who has it open." : count == 1 ? "Its terminal and the program in it end." : "Its \(count) terminals and the programs in them end."
+    AlertDialog(onDismissRequest: { send(.closeSessionDismissed) },
+                confirmButton: { TextButton(onClick: { send(.closeSessionConfirmed) }) { Text("Close", color: MaterialThemeValues.colorScheme.error) } },
+                dismissButton: { TextButton(onClick: { send(.closeSessionDismissed) }) { Text("Cancel") } },
+                title: { Text("Close session \(session.label)?") },
+                text: { Text(ends) })
+}
+
+/// `link` is nil while the list has nothing to keep still and says itself what is wrong.
+@Composable
+private func SessionsBar(_ serverName: String, _ link: RexLink?, _ send: EventSink<SessionsEvent>) {
     let open = remember { mutableStateOf(false) }
     let background = MaterialThemeValues.colorScheme.background
     // Between two columns the room for the status bar is made already; a scaffold's bar does not hear of that.
@@ -42,7 +57,10 @@ private func SessionsBar(_ serverName: String, _ send: EventSink<SessionsEvent>)
     TopAppBar(title: {
         Row(horizontalArrangement: .spacedBy(12), verticalAlignment: .center) {
             Icon(imageVector: serverIcon, contentDescription: nil, tint: MaterialThemeValues.colorScheme.onSurfaceVariant)
-            Text(serverName.isEmpty ? "Rex" : serverName, size: 20, fontWeight: .semibold, overflow: .ellipsis, maxLines: 1)
+            Column {
+                Text(serverName.isEmpty ? "Rex" : serverName, size: 20, fontWeight: .semibold, lineHeight: .sp(25), overflow: .ellipsis, maxLines: 1)
+                if let link, link != .none, !linkText(link).isEmpty { LinkLine(link) }
+            }
         }
     }, actions: {
         Box {
@@ -53,6 +71,16 @@ private func SessionsBar(_ serverName: String, _ send: EventSink<SessionsEvent>)
             }
         }
     }, windowInsets: insets, colors: TopAppBarDefaults.topAppBarColors(containerColor: background, scrolledContainerColor: background))
+}
+
+/// Why there is no link, in one line. The servers page has the whole of a failure.
+@Composable
+private func LinkLine(_ link: RexLink) {
+    let colors = MaterialThemeValues.colorScheme
+    switch link {
+    case .failed(_, let reason): Text(reason, size: 13, color: colors.error, lineHeight: .sp(17), overflow: .ellipsis, maxLines: 1)
+    default: Text("Connecting…", size: 13, color: colors.onSurfaceVariant, lineHeight: .sp(17), maxLines: 1)
+    }
 }
 
 @Composable
