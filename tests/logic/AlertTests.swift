@@ -27,7 +27,7 @@ private func shellSays(_ status: ProgramStatus?) -> RexSnapshot { work.updating(
 
 private let working = ProgramStatus(state: .working)
 private let asks = ProgramStatus(state: .blocked, waiting: .permission)
-private let posted = AlertChange.post(TerminalAlert(terminalId: "b2", title: "shell", text: "Asks for permission", sessionLabel: "work"))
+private let posted = AlertChange.post(TerminalAlert(terminalId: "b2", title: "zsh", text: "Asks for permission", sessionLabel: "work"))
 private let withdrawn = AlertChange.withdraw(terminalId: "b2")
 
 final class AlertTests: XCTestCase {
@@ -53,10 +53,10 @@ final class AlertTests: XCTestCase {
     }
 
     func testDoneAndErrorOnlyAfterWorking() {
-        let done = AlertChange.post(TerminalAlert(terminalId: "b2", title: "shell", text: "Done", sessionLabel: "work"))
+        let done = AlertChange.post(TerminalAlert(terminalId: "b2", title: "zsh", text: "Done", sessionLabel: "work"))
         XCTAssertEqual(changes([working, ProgramStatus(state: .done), working]), [[done], [withdrawn]])
         XCTAssertEqual(changes([working, ProgramStatus(state: .error, message: "Build failed")]),
-                       [[.post(TerminalAlert(terminalId: "b2", title: "shell", text: "Build failed", sessionLabel: "work"))]])
+                       [[.post(TerminalAlert(terminalId: "b2", title: "zsh", text: "Build failed", sessionLabel: "work"))]])
         XCTAssertEqual(changes([nil, ProgramStatus(state: .done), ProgramStatus(state: .idle)]), [[], []])
         // Blocked and then done without working in between: the question is taken away, nothing new is said.
         XCTAssertEqual(changes([working, asks, ProgramStatus(state: .done)]), [[posted], [withdrawn]])
@@ -65,7 +65,7 @@ final class AlertTests: XCTestCase {
     func testAnotherQuestionReplaces_aNewTitleDoesNot() {
         let other = ProgramStatus(state: .blocked, waiting: .question)
         XCTAssertEqual(changes([working, asks, other]),
-                       [[posted], [.post(TerminalAlert(terminalId: "b2", title: "shell", text: "Asks a question", sessionLabel: "work"))]])
+                       [[posted], [.post(TerminalAlert(terminalId: "b2", title: "zsh", text: "Asks a question", sessionLabel: "work"))]])
         let first = AlertBook(baseline: shellSays(working)).noting(shellSays(asks), open: nil)
         let renamed = shellSays(asks).updating(terminal: "b2") { $0.title = "another" }
         XCTAssertEqual(first.book.noting(renamed, open: nil).changes, [])
@@ -112,7 +112,7 @@ final class AlertWatcherTests: XCTestCase {
         system.said = []
         rex.link = .failed("x", reason: "gone")
         rex.snapshot = shellSays(asks)
-        XCTAssertEqual(system.said, ["post b2: shell | Asks for permission | work"])
+        XCTAssertEqual(system.said, ["post b2: zsh | Asks for permission | work"])
         XCTAssertEqual(system.kept.last, "Reconnecting to Mac")
         rex.link = .connected("x")
         watcher.showing("b2")
