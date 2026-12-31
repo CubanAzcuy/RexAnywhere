@@ -1,10 +1,12 @@
 import CoreUI
 import DataRexApi
+import Foundation
 import XCTest
 
 final class TerminalLookTests: XCTestCase {
-    private func terminal(_ program: String = "", title: String = "", label: String = "", directory: String = "", status: ProgramStatus? = nil) -> RexTerminal {
-        RexTerminal(id: "b", sessionId: "s", windowId: "w", label: label, title: title, program: program, directory: directory, status: status)
+    private func terminal(_ program: String = "", title: String = "", label: String = "", directory: String = "", status: ProgramStatus? = nil,
+                          tab: String = "") -> RexTerminal {
+        RexTerminal(id: "b", sessionId: "s", windowId: "w", label: label, title: title, program: program, directory: directory, status: status, tabLabel: tab)
     }
 
     func testLook_ofKnownPrograms() {
@@ -30,13 +32,44 @@ final class TerminalLookTests: XCTestCase {
     }
 
     func testTitle() {
-        XCTAssertEqual(terminalTitle(terminal("claude", title: "✳ Fix the login", label: "l")), "Fix the login")
+        XCTAssertEqual(terminalTitle(terminal("claude", title: "✳ Fix the login")), "Fix the login")
         XCTAssertEqual(terminalTitle(terminal(title: "⠋ Building")), "Building")
         XCTAssertEqual(terminalTitle(terminal(title: "* Thinking")), "Thinking")
         XCTAssertEqual(terminalTitle(terminal(title: "~ /code")), "~ /code")
         XCTAssertEqual(terminalTitle(terminal(title: "a plan")), "a plan")
-        XCTAssertEqual(terminalTitle(terminal("zsh", label: "shell")), "shell")
+        XCTAssertEqual(terminalTitle(terminal("zsh", label: "shell")), "zsh")
         XCTAssertEqual(terminalTitle(terminal("claude")), "Claude Code")
+    }
+
+    func testTitle_aNamedTabComesFirst_andTheTitleGoesBelow() {
+        let named = terminal("claude", title: "✳ Pre-push secrets", label: "shell", tab: "Commit Bot")
+        XCTAssertEqual(terminalTitle(named), "Commit Bot")
+        XCTAssertEqual(terminalTask(named), "Pre-push secrets")
+    }
+
+    func testTitle_rexOwnTabLabelIsNoName() {
+        let unnamed = terminal("zsh", title: "Building", label: "shell", tab: "Window 2aaed6d0")
+        XCTAssertEqual(terminalTitle(unnamed), "Building")
+        XCTAssertEqual(terminalTask(unnamed), "")
+        XCTAssertEqual(terminalTitle(terminal("zsh", tab: "Window dressing")), "Window dressing")
+    }
+
+    func testTitle_aBlockLabelIsAName_unlessItRepeatsTheProgram() {
+        XCTAssertEqual(terminalTitle(terminal("claude", title: "✳ Handover", label: "Web")), "Web")
+        XCTAssertEqual(terminalTask(terminal("claude", title: "✳ Handover", label: "Web")), "Handover")
+        XCTAssertEqual(terminalTitle(terminal("-zsh", title: "a plan", label: "zsh")), "a plan")
+        XCTAssertEqual(terminalTitle(terminal("claude", title: "a plan", label: "Claude Code")), "a plan")
+    }
+
+    func testTask_withoutATitle() {
+        XCTAssertEqual(terminalTask(terminal("zsh", tab: "Build Bot")), "")
+        XCTAssertEqual(terminalTask(terminal("zsh", label: "tests", tab: "Build Bot")), "tests")
+        XCTAssertEqual(terminalTask(terminal("zsh", title: "Web", tab: "Web")), "")
+    }
+
+    func testDecoding_withoutATabLabel() throws {
+        let old = #"{"id":"b","sessionId":"s","windowId":"w","label":"","title":"t","program":"zsh","directory":"~"}"#
+        XCTAssertEqual(try JSONDecoder().decode(RexTerminal.self, from: Data(old.utf8)), terminal("zsh", title: "t", directory: "~"))
     }
 
     func testPlace() {

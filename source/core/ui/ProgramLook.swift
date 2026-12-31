@@ -37,10 +37,42 @@ public func programLook(_ terminal: RexTerminal) -> ProgramLook {
     }
 }
 
-/// The program's title if it set one, else the terminal's label, else the program's name.
+// What a terminal is called. A person names tabs, and sometimes a terminal; the program's title says what it is doing now.
+// So a name that was given comes first, and the title then stands below it.
+
+/// The name of the terminal's tab, else the terminal's own, else the program's title, else the program's name.
+/// The terminals of a split tab share its name; what stands below tells them apart.
 public func terminalTitle(_ terminal: RexTerminal) -> String {
+    if let name = givenName(terminal) { return name }
     let title = withoutStatusSymbol(terminal.title)
-    return [title, terminal.label].first { !$0.isEmpty } ?? programLook(terminal).name
+    return title.isEmpty ? programLook(terminal).name : title
+}
+
+/// What to say below a name that was given: the program's title, else the terminal's own name below its tab's. Empty when the
+/// row is named by the title or the program, and when there is nothing more to say: then the place is what there is to show.
+public func terminalTask(_ terminal: RexTerminal) -> String {
+    guard let name = givenName(terminal) else { return "" }
+    let title = withoutStatusSymbol(terminal.title)
+    let task = title.isEmpty ? blockName(terminal) ?? "" : title
+    return task == name ? "" : task
+}
+
+private func givenName(_ terminal: RexTerminal) -> String? { tabName(terminal) ?? blockName(terminal) }
+
+/// Nil for no label and for the one Rex gives a tab by itself, `Window` and eight hex digits.
+private func tabName(_ terminal: RexTerminal) -> String? {
+    let label = terminal.tabLabel
+    let isRexOwn = label.range(of: "^Window [0-9a-f]{8}$", options: .regularExpression) != nil
+    return label.isEmpty || isRexOwn ? nil : label
+}
+
+/// Nil for no label, for Rex's `shell`, and for one that only repeats the program's name.
+private func blockName(_ terminal: RexTerminal) -> String? {
+    let label = terminal.label
+    var program = terminal.program.split(separator: "/").last ?? ""
+    if program.hasPrefix("-") { program = program.dropFirst() }          // a login shell
+    let isProgram = label == String(program) || label == programLook(terminal).name
+    return label.isEmpty || label == "shell" || isProgram ? nil : label
 }
 
 /// Without the sign an agent puts before its title to show that it works or waits, such as "✳ " or a spinner.
