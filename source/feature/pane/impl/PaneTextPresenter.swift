@@ -50,7 +50,7 @@ public struct PaneTextPresenter: Presenter, Instantiable {
         // Without a link or without the terminal nothing is read, so the page says why instead of waiting.
         let unreadable = switch rex.link {
         case .none: "Not connected"
-        case .connecting(let address): "Connecting to \(address)…"
+        case .connecting(let address): "Connecting to \(withoutPassword(address))…"
         case .failed(_, let reason): reason
         case .connected: terminal == nil ? "This terminal is closed." : failure.value
         }

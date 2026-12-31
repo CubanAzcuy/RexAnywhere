@@ -23,7 +23,7 @@ public func terminalDetail(_ terminal: RexTerminal) -> String {
 public func linkText(_ link: RexLink) -> String {
     switch link {
     case .none: "Not connected"
-    case .connecting(let address): "Connecting to \(address)…"
+    case .connecting(let address): "Connecting to \(withoutPassword(address))…"
     case .connected: ""
     case .failed(_, let reason): reason
     }

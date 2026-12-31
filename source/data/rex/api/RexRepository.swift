@@ -15,6 +15,14 @@ public enum RexLink: Hashable, Sendable, Codable {
         case .connecting(let address), .connected(let address), .failed(let address, _): address
         }
     }
+
+    /// The address as a person may see it, on screen or in a notice: a password in it is left out, its user name stays.
+    public var shownAddress: String? { address.map(withoutPassword) }
+}
+
+/// `address` without the password written in it after a user name (`http://name:secret@host` becomes `http://name@host`).
+public func withoutPassword(_ address: String) -> String {
+    address.replacingOccurrences(of: "^([A-Za-z][A-Za-z0-9+.-]*://[^/@:?#]*):[^@/?#]*@", with: "$1@", options: .regularExpression)
 }
 
 /// A program to start in a new terminal.

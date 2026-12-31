@@ -9,6 +9,14 @@ final class TerminalLookTests: XCTestCase {
         RexTerminal(id: "b", sessionId: "s", windowId: "w", label: label, title: title, program: program, directory: directory, status: status, tabLabel: tab)
     }
 
+    func testLinkText_neverShowsAPassword() {
+        XCTAssertEqual(linkText(.connecting("http://rex:s3cret@192.168.0.117:7778")), "Connecting to http://rex@192.168.0.117:7778…")
+        XCTAssertEqual(linkText(.connecting("https://a%40b:p%3Aw@host.example/rex")), "Connecting to https://a%40b@host.example/rex…")
+        XCTAssertEqual(linkText(.connecting("http://127.0.0.1:7777")), "Connecting to http://127.0.0.1:7777…")
+        XCTAssertEqual(linkText(.connecting("unix:///tmp/rex.sock")), "Connecting to unix:///tmp/rex.sock…")
+        XCTAssertEqual(RexLink.failed("http://u:p@h:1/x?q=a:b@c", reason: "").shownAddress, "http://u@h:1/x?q=a:b@c")
+    }
+
     func testLook_ofKnownPrograms() {
         let known: [(String, String, String, UInt32)] = [
             ("claude", "Claude Code", "✳", 0xFFD97757), ("claude-code", "Claude Code", "✳", 0xFFD97757), ("codex", "Codex", "◎", 0xFF1A1A1A), ("gemini", "Gemini", "✦", 0xFF4285F4),
