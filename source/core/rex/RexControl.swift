@@ -210,8 +210,15 @@ public final class RexControl: @unchecked Sendable {
 /// What a proxy's 401, or its 403 to a password, means.
 private func signInRefusal(_ status: Int, sent: Bool) -> String {
     sent ? "The server refused the user name and password (it answered \(status))."
-        : "The server asks for a user name and password. Give them with its address: under Servers, touch and hold the server and choose Edit."
+        : "The server asks for a user name and password. Give them with its address: under Servers, \(openServerMenu) the server and choose Edit."
 }
+
+/// How the menu of a saved server is opened.
+#if targetEnvironment(macCatalyst)
+private let openServerMenu = "right-click"
+#else
+private let openServerMenu = "touch and hold"
+#endif
 
 /// Why a request for a WebSocket got an ordinary answer, mostly from a reverse proxy in between.
 private func refusal(_ status: Int, _ body: String) -> String {
@@ -220,7 +227,8 @@ private func refusal(_ status: Int, _ body: String) -> String {
     case 301, 302, 307, 308: "The server sends you elsewhere (it answered \(status)). Try the address with https://."
     case 400: "The server didn't understand (it answered 400). If it expects https, type https:// before the address."
     case 401: signInRefusal(status, sent: false)
-    case 403: "The server doesn't let this device in. \(body)"
+    // A proxy's page of HTML is nothing to show in a line of text.
+    case 403: body.isEmpty || body.hasPrefix("<") ? "The server doesn't let this device in (it answered 403)." : "The server doesn't let this device in. \(body)"
     case 502, 503, 504: "The proxy there couldn't reach Rex (it answered \(status))."
     default: "That is not a Rex server (it answered \(status))."
     }
@@ -234,13 +242,20 @@ public func describe(_ error: Error) -> String {
     switch error {
     case let failure as RexFailure: return failure.message.isEmpty ? failure.code : failure.message
     case RexConnectionError.notRex(let why): return "That is not a Rex server: \(why)."
-    case RexConnectionError.closed(_, let reason): return reason.isEmpty ? "The connection was lost." : "The connection ended: \(reason)."
-    case WebSocketError.cannotConnect(let why): return "Can't connect: \(why)."
+    // The app's own reasons, which would only say the same thing twice.
+    case RexConnectionError.closed(_, "not connected"): return "Not connected to the server."
+    case RexConnectionError.closed(_, "the connection was lost"), RexConnectionError.closed(_, "the connection is closed"): return "The connection was lost."
+    case RexConnectionError.closed(_, let reason): return reason.isEmpty ? "The connection was lost." : "The connection ended: \(sentence(reason))"
+    case let closed as WebSocketClosed: return closed.reason.isEmpty ? "The connection was lost." : "The connection ended: \(sentence(closed.reason))"
+    case WebSocketError.cannotConnect(let why): return "Can't connect: \(sentence(why))"
     case WebSocketError.refused(let status, let body):
         return refusal(status, body)
     case WebSocketError.notAWebSocket(let why): return "That is not a Rex server: \(why)."
-    case WebSocketError.unsupported(let why): return why + "."
-    case WebSocketError.certificate(let why): return "The server's certificate is not trusted: \(why)."
+    case WebSocketError.unsupported(let why): return sentence(why)
+    case WebSocketError.certificate(let why): return "The server's certificate is not trusted: \(sentence(why))"
     default: return "\(error)"
     }
 }
+
+/// `text` with one full stop at its end. The system's own descriptions of a failure already have theirs.
+private func sentence(_ text: String) -> String { text.hasSuffix(".") || text.hasSuffix("!") || text.hasSuffix("?") ? text : text + "." }
