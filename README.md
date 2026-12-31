@@ -52,7 +52,8 @@ Rex listens only on a socket of its own computer. To reach it from a phone, one 
   **Without `secret-tool` the password is not encrypted:** it is in a file beside the settings that only your user can read (mode 0600).
   **A Mac build signed by hand, as below, may not use the Keychain** (it has no app identifier in its signature; seen 2026-12-30): there the
   password stays in the settings file, which only your user can read. A build signed by Xcode with a team has the Keychain.
-  If the keystore refuses it, the app has it until it is closed.
+  If the keystore refuses it (on Linux also when the keyring's own question is cancelled, or not answered within 20 seconds),
+  the password stays in the settings file, which only your user can read, so that the app still connects at the next start.
 
 ## Build
 

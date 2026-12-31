@@ -44,7 +44,7 @@ public final class StoredServers: ServersRepository, Instantiable, @unchecked Se
     public var current: String? { saved.value.current }
 
     public func save(_ server: SavedServer) {
-        // A keystore that fails leaves the password in memory, for this run.
+        // A keystore that refuses it, or a keyring question that was cancelled, leaves the password in the settings file (see withoutKeptPasswords).
         if let password = server.password { try? secrets.write(password, for: server.shown) }
         else { try? secrets.remove(server.shown) }
         // One typed again with another password takes the old one's place.
