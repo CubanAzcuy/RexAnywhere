@@ -73,7 +73,9 @@ private func SessionsHeader(_ serverName: String, note: String, _ send: EventSin
 @Composable
 private func SessionList(_ state: SessionsState, _ send: EventSink<SessionsEvent>) {
     let problem = linkText(state.link)
-    LazyColumn(Modifier.empty.fillMaxSize(), contentPadding: EdgeInsets(top: 4, bottom: 100),
+    // The last row can be scrolled clear of the button, which is 62 high and stands 8 above the home indicator, with a little air between.
+    let below = state.needingYou.isEmpty ? 100 : WindowInsets.navigationBars.asPaddingValues().bottom + 62 + 8 + 12
+    LazyColumn(Modifier.empty.fillMaxSize(), contentPadding: EdgeInsets(top: 4, bottom: below),
                horizontalAlignment: .center) { scope in
         if !problem.isEmpty, state.sessions.isEmpty {
             scope.item(key: "problem") { ProblemBanner(problem) }
