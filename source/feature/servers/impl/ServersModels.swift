@@ -8,6 +8,8 @@ public struct ServersState: UiState, Codable {
     public var servers: [SavedServer] = []
     /// Why the typed address can't be used; empty when it can.
     public var problem = ""
+    /// The address of the saved server that is being changed in the field; nil when a new one is typed.
+    public var editing: String?
     /// The setting "Notify when a terminal waits".
     public var notifies = true
     /// The setting is on, but the system does not let the app notify.
@@ -27,6 +29,7 @@ public enum ServersEvent: UiEvent {
     case addressChanged(String)
     case connectClicked
     case serverClicked(SavedServer)
+    case editClicked(SavedServer)
     case removeClicked(SavedServer)
     case notifiesChanged(Bool)
 }

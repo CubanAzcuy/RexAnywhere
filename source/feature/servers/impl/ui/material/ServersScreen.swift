@@ -42,7 +42,7 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
                             }
                         }
                     }
-                    Text("Touch and hold a server to remove it.", modifier: Modifier.empty.padding(start: 16), size: 13, color: colors.onSurfaceVariant)
+                    Text("Touch and hold a server to change or remove it.", modifier: Modifier.empty.padding(start: 16), size: 13, color: colors.onSurfaceVariant)
                 }
             }
         }
@@ -87,6 +87,7 @@ private func ServerRow(_ server: SavedServer, failure: String, _ send: EventSink
             Icon(imageVector: chevronIcon, contentDescription: nil, tint: colors.onSurfaceVariant)
         }
         DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
+            DropdownMenuItem(text: { Text("Edit", size: 16) }, onClick: { open.value = false; send(.editClicked(server)) })
             DropdownMenuItem(text: { Text("Remove", size: 16, color: MaterialThemeValues.colorScheme.error) },
                              onClick: { open.value = false; send(.removeClicked(server)) })
         }

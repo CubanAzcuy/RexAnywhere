@@ -82,7 +82,8 @@ private func linkProblem(of server: SavedServer, _ link: RexLink) -> String {
 @Composable
 private func ServerRow(_ server: SavedServer, problem: String, _ send: EventSink<ServersEvent>) {
     let colors = LocalColorScheme.current
-    let items = [MenuItem("Remove", systemImage: "trash", role: .destructive) { send(.removeClicked(server)) }]
+    let items = [MenuItem("Edit", systemImage: "pencil") { send(.editClicked(server)) },
+                 MenuItem("Remove", systemImage: "trash", role: .destructive) { send(.removeClicked(server)) }]
     SwipeActions(trailing: [SwipeAction("Remove", systemImage: "trash", role: .destructive) { send(.removeClicked(server)) }]) {
         ContextMenu(items: items) {
             Row(Modifier.empty.fillMaxWidth().heightIn(min: GroupedSize.row).background(colors.secondaryGroupedBackground).clickable(role: .button) { send(.serverClicked(server)) }.padding(horizontal: 16, vertical: 8),

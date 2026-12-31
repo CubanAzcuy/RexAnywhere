@@ -31,6 +31,18 @@ final class PresenterTests: XCTestCase {
         XCTAssertEqual(screen.navigator.calls, [.goTo([AnyNavKey(Sessions())])])
     }
 
+    func testServers_anEditedServerTakesThePlaceOfWhatItWas() async throws {
+        servers.all = [SavedServer(address: "http://rex:wrong@mac-mini:7778", name: "Mini"), SavedServer(address: "http://other:7777")]
+        let screen = PresenterTester { [rex, servers] in ServersPresenter(rex: rex, servers: servers) }
+        screen.send(.editClicked(servers.all[0]))
+        try await screen.state { $0.address == "http://rex:wrong@mac-mini:7778" }
+        screen.send(.addressChanged("http://rex:right@mac-mini:7778"))
+        screen.send(.connectClicked)
+        try await screen.state { $0.address.isEmpty && $0.editing == nil }
+        XCTAssertEqual(servers.all, [SavedServer(address: "http://other:7777"), SavedServer(address: "http://rex:right@mac-mini:7778", name: "Mini")])
+        XCTAssertEqual(servers.current, "http://rex:right@mac-mini:7778")
+    }
+
     func testSessions_showWhatNeedsYou_andOpenIt() async throws {
         rex.snapshot = work
         let screen = PresenterTester { [rex, servers, toaster] in SessionsPresenter(rex: rex, servers: servers, toaster: toaster) }
