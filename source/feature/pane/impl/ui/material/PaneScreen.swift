@@ -32,6 +32,8 @@ private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
                     Box(Modifier.empty.weight(1).fillMaxWidth()) {
                         TerminalView(terminalHistory(state), wraps: state.wraps, Modifier.empty.fillMaxSize(), onTopReached: { send(.topReached) }, onEndReached: { send(.endReached) }, onFollowingChanged: { send(.followingChanged($0)) }, hasEndButton: !state.scrollsHistory,
                                      onLongPress: { send(.selectTextClicked) })
+                        // A terminal that was read and has no text says so, so that it does not look broken.
+                        if state.isBlank { Text("Nothing here yet", modifier: Modifier.empty.align(.center), size: 15, color: Color(0xFFA9AFBC)) }
                         if state.scrollsHistory && !isNarrow { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
                     }
                     if let prompt = state.prompt {
