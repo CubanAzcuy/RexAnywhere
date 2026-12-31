@@ -76,7 +76,7 @@ private func DetailBottomBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
                 TrayToggle("Quick", systemImage: "bolt.fill", isOn: state.tray == .quick, padding: 9) { send(.trayClicked(.quick)) }
             }
             Box(Modifier.empty.weight(1)) {
-                ReplyBar(state.draft, isSending: state.isSending, isEnabled: state.terminal != nil, height: 36,
+                ReplyBar(state.draft, isSending: state.isSending, isEnabled: state.canReply, height: 36,
                          onChange: { send(.draftChanged($0)) }, onSend: { send(.sendClicked) })
             }
         }

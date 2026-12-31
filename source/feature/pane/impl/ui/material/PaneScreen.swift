@@ -279,7 +279,7 @@ private func ReplyRow(_ state: PaneState, _ send: EventSink<PaneEvent>) {
                   colors: TextFieldDefaults.colors(focusedContainerColor: field, unfocusedContainerColor: field, focusedIndicatorColor: .clear,
                                                    unfocusedIndicatorColor: .clear, focusedPlaceholderColor: Color(0xFFA9AFBC),
                                                    unfocusedPlaceholderColor: Color(0xFFA9AFBC)))
-        FilledIconButton(onClick: { send(.sendClicked) }, modifier: Modifier.empty.size(56), enabled: state.terminal != nil && !state.isSending, shape: .circle,
+        FilledIconButton(onClick: { send(.sendClicked) }, modifier: Modifier.empty.size(56), enabled: state.canReply && !state.isSending, shape: .circle,
                          colors: IconButtonDefaults.filledIconButtonColors(containerColor: Color(0xFFE6E6E6), contentColor: Color(0xFF14161A),
                                                                            disabledContainerColor: Color(0xFF3A3F4B), disabledContentColor: Color(0xFF9097A6))) {
             if state.isSending { CircularProgressIndicator(modifier: Modifier.empty.size(22), color: Color(0xFFE6E6E6)) }

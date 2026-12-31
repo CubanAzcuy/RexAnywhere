@@ -42,6 +42,8 @@ public struct PaneState: UiState {
     /// What is typed and not sent yet.
     public var draft = ""
     public var isSending = false
+    /// A reply has somewhere to go: the terminal is known and the link to the server is up.
+    public var canReply: Bool { if case .connected = link { terminal != nil } else { false } }
     public var keys: [TerminalKey] = PaneState.usualKeys
     public var quickGroups = PaneState.usualQuickGroups
     /// Whether long lines wrap or the screen scrolls sideways.

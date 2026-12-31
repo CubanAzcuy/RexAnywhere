@@ -146,7 +146,7 @@ private func PaneBottomBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
         Row(Modifier.empty.fillMaxWidth().padding(start: 10), verticalAlignment: .bottom) {
             AttachButton(state.terminal != nil && state.upload == nil, size: 44, send)
             Box(Modifier.empty.weight(1)) {
-                ReplyBar(state.draft, isSending: state.isSending, isEnabled: state.terminal != nil,
+                ReplyBar(state.draft, isSending: state.isSending, isEnabled: state.canReply,
                          onChange: { send(.draftChanged($0)) }, onSend: { send(.sendClicked) })
             }
         }
