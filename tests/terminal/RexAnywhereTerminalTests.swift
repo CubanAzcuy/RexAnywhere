@@ -234,6 +234,24 @@ final class RexAnywhereTerminalTests: XCTestCase {
         screen.close()
     }
 
+    func testClosingASessionAsksFirst() async {
+        let world = World(folder: folder)
+        let screen = world.screen()
+        await screen.untilShows("hello from the agent")
+        // The session's own row is above the first terminal.
+        screen.press(.up, .character("x"))
+        await screen.untilShows("Close work and its 2 terminals?")
+        screen.press(.character("n"))
+        await screen.untilGone("Close work")
+        await screen.aWhile()
+        XCTAssertEqual(world.rex.closed, [])
+        screen.press(.character("x"))
+        await screen.untilShows("Close work and its 2 terminals?")
+        screen.press(.character("y"))
+        await screen.until("the session s1 closed (closed: \(world.rex.closed))") { _ in world.rex.closed == ["s1"] }
+        screen.close()
+    }
+
     // MARK: Forms
 
     func testInANarrowWindowTheTreeAndTheTextTakeTurns() async {

@@ -3,7 +3,8 @@ import Foundation
 import SwiftMultiplatformRuntime
 
 /// The saved servers in one file, `servers.json`, of the folder it is given: the terminal's own, never the desktop app's settings.
-/// Written at each change, whole, so that a file half written is never read.
+/// Written at each change, whole, so that a file half written is never read. An address may hold a proxy's password (there is no
+/// keystore here), so only its owner may read the file.
 public final class FileServers: ServersRepository, @unchecked Sendable {
     private struct Saved: Codable, Equatable {
         var servers: [SavedServer] = []
@@ -56,5 +57,6 @@ public final class FileServers: ServersRepository, @unchecked Sendable {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let data = try? encoder.encode(next) else { return }
         try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
     }
 }

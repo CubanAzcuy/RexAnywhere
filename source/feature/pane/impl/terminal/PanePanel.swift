@@ -40,6 +40,9 @@ func PanePanel(_ state: PaneState, _ send: EventSink<PaneEvent>) {
         return true
     }
 
+    // While the reader is back in the text, no row is taken from above them.
+    LaunchedEffect(scroll.back == 0) { _ in send(.followingChanged(scroll.back == 0)) }
+
     BackHandler(enabled: isActive) {
         if showsKeys.value { showsKeys.value = false }
         else if repliesAnyway.value, prompt != nil { repliesAnyway.value = false }

@@ -32,7 +32,7 @@ func ServersPanel(_ state: ServersState, _ send: EventSink<ServersEvent>, onBack
                                    modifier: Modifier.fillMaxWidth().height(min(servers.count, 10)).focusable(highlight: false).focusedWhenShown().onKeyEvent(keys)) { server, isSelected in
                         Row(spacing: 2) {
                             Text(server.title, style: isSelected ? .bold : [], maxLines: 1)
-                            if !server.name.isEmpty || server.title != server.address { Text(server.address, modifier: Modifier.weight(1), style: .dim, maxLines: 1) }
+                            if !server.name.isEmpty || server.title != server.shown { Text(server.shown, modifier: Modifier.weight(1), style: .dim, maxLines: 1) }
                         }
                     }
                 }

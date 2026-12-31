@@ -42,6 +42,9 @@ The saved servers are one file, `servers.json`, in the terminal's own folder (`~
 on a Mac, `$XDG_DATA_HOME/rexanywhere-terminal` on Linux, `%LOCALAPPDATA%\rexanywhere-terminal` on Windows), or in `--data FOLDER`.
 It never reads or writes the desktop app's settings (`dev.rexanywhere.app`), and refuses that folder when asked for it.
 
+A server behind a proxy that asks for a sign-in is given as `https://name:password@host`. The field does not hide what is typed, and
+the password is saved in `servers.json`, which only its owner may read; the list of servers does not show it.
+
 ## Keys
 
 | Where | Key | What it does |
@@ -111,6 +114,7 @@ detail beside the list.
 ## What is not here yet
 
 - Uploading files, selecting and copying text (`PaneText`), quick replies, renaming a tab, the wrap switch.
+- Editing a saved server, and hidden fields for a proxy's user name and password.
 - Scrolling a full-screen program's own history (the wheel): PgUp reads what was already seen.
 - Notifications when a terminal waits (the desktop app's `DataAlerts`).
 - Windows: the folders are there, but `CoreWebSocket` has no Windows connection yet, so it does not build there. Linux is

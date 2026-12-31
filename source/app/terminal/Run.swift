@@ -38,7 +38,8 @@ public func runRexAnywhere() -> Never {
 
 struct NotAnAddress: Error, CustomStringConvertible {
     var given: String
-    var description: String { "\(given) is not a server's address. Give host:port, an https address, or unix:// and the path of a socket." }
+    /// What was given may hold a password, so then it is not repeated.
+    var description: String { "\(given.contains("@") ? "That" : given) is not a server's address. Give host:port, an https address, or unix:// and the path of a socket." }
 }
 
 /// The folder first: the saved servers are read where `DataFolderChoice` says, and nowhere else.
