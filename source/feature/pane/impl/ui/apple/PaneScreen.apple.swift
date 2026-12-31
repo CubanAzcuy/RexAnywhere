@@ -50,12 +50,19 @@ private func PanePhonePage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
             Box(Modifier.empty.weight(1).fillMaxWidth()) {
                 TerminalView(terminalHistory(state), wraps: state.wraps, modifier: Modifier.empty.fillMaxSize(), onTopReached: { send(.topReached) }, onEndReached: { send(.endReached) }, onFollowingChanged: { send(.followingChanged($0)) }, hasEndButton: !state.scrollsHistory,
                              onLongPress: { send(.selectTextClicked) })
+                if state.isBlank { BlankTerminalHint(Modifier.empty.align(.center)) }
                 if state.scrollsHistory { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
             }
             if let prompt = state.prompt { QuestionCard(prompt, state.terminal, send) }
         }
         PaneBottomBar(state, send)
     }
+}
+
+/// Stands in the middle of a terminal that has no text, so that it does not look broken.
+@Composable
+func BlankTerminalHint(_ modifier: Modifier) {
+    Text("Nothing here yet", modifier: modifier, size: 15, color: TerminalChrome.secondary)
 }
 
 #if DEBUG

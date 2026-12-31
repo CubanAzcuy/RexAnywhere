@@ -18,6 +18,7 @@ func PaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
             Box(Modifier.empty.weight(1).fillMaxWidth()) {
                 TerminalView(terminalHistory(state), wraps: wraps, modifier: Modifier.empty.fillMaxSize(), textSize: 13, onTopReached: { send(.topReached) }, onEndReached: { send(.endReached) }, onFollowingChanged: { send(.followingChanged($0)) }, hasEndButton: !state.scrollsHistory,
                              onLongPress: { send(.selectTextClicked) })
+                if state.isBlank { BlankTerminalHint(Modifier.empty.align(.center)) }
                 if state.scrollsHistory { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
             }
             if let prompt = state.prompt {

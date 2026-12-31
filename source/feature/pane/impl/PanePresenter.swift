@@ -36,7 +36,8 @@ public struct PanePresenter: Presenter, Instantiable {
         let scrolledBack = rememberRetained { mutableStateOf(0) }
         let scrollback = rememberRetained { mutableStateOf(Scrollback()) }
         let command = rememberRetained { mutableStateOf(TerminalCommand?.none) }
-        let reading = Reading(shown, scrollback, scrolledBack, modes, command)
+        let isRead = rememberRetained { mutableStateOf(false) }
+        let reading = Reading(shown, isRead, scrollback, scrolledBack, modes, command)
         let terminal = rex.snapshot.terminal(key.terminalId), link = rex.link
         let outbox = sender.waiting(for: key.terminalId), upload = sender.upload(to: key.terminalId)
 
@@ -161,6 +162,7 @@ public struct PanePresenter: Presenter, Instantiable {
         state.terminal = terminal
         state.link = link
         state.screen = shown.value
+        state.isRead = isRead.value
         state.rows = history.rows
         state.header = TerminalScreen(lines: history.header, palette: history.palette)
         state.rowBase = history.base
@@ -252,6 +254,7 @@ public struct PanePresenter: Presenter, Instantiable {
     private func took(_ read: TerminalScreen, of terminal: RexTerminal, behind waiting: [Sending], _ reading: Reading) {
         if !waiting.contains(where: \.what.isScroll) {
             if read != reading.shown.value { reading.shown.value = read }
+            reading.isRead.value = true
             let isProgram = reading.modes.value.scrollsItsHistory, before = reading.scrollback.value
             let next = isProgram ? before.readingProgram(read, isAtEnd: reading.scrolledBack.value == 0) : before.readingShell(read)
             if next != before { reading.scrollback.value = next }
@@ -270,14 +273,16 @@ public struct PanePresenter: Presenter, Instantiable {
 /// What a read of the screen, and the reader's asking for more, change.
 struct Reading {
     var shown: MutableState<TerminalScreen>
+    var isRead: MutableState<Bool>
     var scrollback: MutableState<Scrollback>
     var scrolledBack: MutableState<Int>
     var modes: MutableState<TerminalModes>
     var command: MutableState<TerminalCommand?>
 
-    init(_ shown: MutableState<TerminalScreen>, _ scrollback: MutableState<Scrollback>, _ scrolledBack: MutableState<Int>, _ modes: MutableState<TerminalModes>,
+    init(_ shown: MutableState<TerminalScreen>, _ isRead: MutableState<Bool>, _ scrollback: MutableState<Scrollback>, _ scrolledBack: MutableState<Int>, _ modes: MutableState<TerminalModes>,
          _ command: MutableState<TerminalCommand?>) {
         self.shown = shown
+        self.isRead = isRead
         self.scrollback = scrollback
         self.scrolledBack = scrolledBack
         self.modes = modes

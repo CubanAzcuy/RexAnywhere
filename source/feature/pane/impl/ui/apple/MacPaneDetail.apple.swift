@@ -29,6 +29,7 @@ func MacPaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
                 TerminalView(terminalHistory(state), wraps: wraps, modifier: Modifier.empty.fillMaxSize(), textSize: MacPanel.textSize, lineHeight: MacPanel.lineHeight,
                              insets: EdgeInsets(start: 11, top: 4, end: 8, bottom: 6), family: MacPanel.font, onTopReached: { send(.topReached) }, onEndReached: { send(.endReached) }, onFollowingChanged: { send(.followingChanged($0)) }, hasEndButton: !state.scrollsHistory,
                              onLongPress: { send(.selectTextClicked) })
+                if state.isBlank { BlankTerminalHint(Modifier.empty.align(.center)) }
                 if state.scrollsHistory { ScrollControl(state, send, Modifier.empty.align(.bottomEnd)) }
             }
             if let upload = state.upload { UploadLine(upload) }

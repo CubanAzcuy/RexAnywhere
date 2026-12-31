@@ -27,6 +27,8 @@ public struct PaneState: UiState {
     public var link = RexLink.none
     /// The end of what the terminal shows, as it was last read.
     public var screen = TerminalScreen.empty
+    /// The screen was read at least once, so one with no text is not one that is still on its way.
+    public var isRead = false
     /// What the list shows: all of the history that was seen, oldest first.
     public var rows = TerminalScreen.empty
     /// A full-screen program's rows that do not scroll, above the list.
@@ -61,6 +63,9 @@ public struct PaneState: UiState {
     public var isJumpingToLatest = false
 
     public init() {}
+
+    /// The terminal was read and has nothing to see.
+    public var isBlank: Bool { isRead && rows.isEmpty && header.isEmpty }
 
     public static let usualQuickGroups = [QuickGroup("Confirm", ["yes", "no"]), QuickGroup("Common", ["continue", "commit and push", "retry", "skip"])]
 
