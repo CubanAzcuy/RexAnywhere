@@ -68,7 +68,7 @@ public final class AppComponent: Instantiable {
         self.paneTextPresenter = paneTextPresenter
         // The server of last time, at once: by the first frame it is already connecting.
         if servers.current == nil, let here = rexServerOfThisComputer() {
-            servers.save(SavedServer(address: here, name: "This computer"))
+            servers.save(SavedServer(address: here))
             servers.setCurrent(here)
         }
         if let address = servers.current { rex.connect(to: address) }
