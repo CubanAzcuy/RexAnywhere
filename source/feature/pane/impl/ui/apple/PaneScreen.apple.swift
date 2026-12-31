@@ -99,8 +99,10 @@ private func PaneTopBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
             ProgramBadge(terminal, size: 30, ring: terminalGround(state.screen))
             Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(1)) {
                 TerminalTitleText(terminal, titleSize: 16, placeSize: 14)
-                if !state.sessionLabel.isEmpty {
-                    Text(state.sessionLabel, size: 13, color: TerminalChrome.secondary, overflow: .ellipsis, softWrap: false, maxLines: 1)
+                // A lost link is said here too: the terminal stands still until it is back.
+                let below = [state.sessionLabel, linkText(state.link)].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+                if !below.isEmpty {
+                    Text(below, size: 13, color: TerminalChrome.secondary, overflow: .ellipsis, softWrap: false, maxLines: 1)
                 }
             }
         } else {

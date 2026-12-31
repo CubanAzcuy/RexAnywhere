@@ -63,8 +63,10 @@ private func PaneBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
             Column {
                 let title = terminal.map(terminalTitle) ?? "Terminal", place = terminal.map(terminalPlace) ?? ""
                 Text(barTitle(title, place), size: 16, lineHeight: .sp(21), overflow: .ellipsis, maxLines: 1)
-                if !state.sessionLabel.isEmpty {
-                    Text(state.sessionLabel, size: 13, color: Color(0xFFA9AFBC), lineHeight: .sp(17), overflow: .ellipsis, maxLines: 1)
+                // A lost link is said here too: the terminal stands still until it is back.
+                let below = [state.sessionLabel, linkText(state.link)].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+                if !below.isEmpty {
+                    Text(below, size: 13, color: Color(0xFFA9AFBC), lineHeight: .sp(17), overflow: .ellipsis, maxLines: 1)
                 }
             }
         }
