@@ -12,6 +12,8 @@ and Linux. It speaks Rex's own protocol to your server and to nothing else.
 - **Reply:** type and send; the text goes in as a paste and Enter follows.
 - **Attach:** pictures and files of the phone go to the terminal's machine, and the server types their paths into the terminal (50 MB each at most).
 - **New:** a shell or a program in a new tab or a new session.
+- **Copy:** select from the terminal's text, copy the whole screen, or pick one of the links and paths in it.
+- **Notifications:** when a terminal waits for you. On iPhone and iPad only while the app is running.
 
 It is not a terminal emulator yet: the screen is read as text, without colours.
 
@@ -115,7 +117,10 @@ the word `hello` and nothing else.
 | `source/core/websocket` | A WebSocket client of our own over plain sockets, the same code everywhere |
 | `source/core/rex` | The Rex protocol: the control connection, its messages, the model of a server |
 | `source/core/prompts` | Finds a numbered question in a terminal's text |
-| `source/data` | The connection that is kept open, and the saved servers |
+| `source/core/presenter`, `source/core/navigation` | What the screens are built from: presenters, the back stack, toasts and the clipboard |
+| `source/core/ui` | Looks and the parts that screens share, such as the terminal's view |
+| `source/data` | The connection that is kept open, the saved servers, and what a notification says and when |
+| `source/app` | Puts it together, and each platform's navigation and notifications |
 | `source/feature` | Servers, sessions, pane, new terminal: a presenter each, and its screen: `ui/apple`, and `ui/material` for Android and Linux |
 
 Ideas for the screens come from [ColliePWA](https://github.com/AltanS/collie) (MIT), [Rexling](https://github.com/shulhi/rexling) and
