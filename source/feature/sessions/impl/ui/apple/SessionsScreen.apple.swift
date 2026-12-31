@@ -10,6 +10,9 @@ import SwiftMultiplatformRuntime
 @Composable
 func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
     CloseSessionQuestion(screen.state.closing, screen.eventSink)
+    #if DEBUG
+    DebugCloseQuestion(screen.state, screen.eventSink)
+    #endif
     #if targetEnvironment(macCatalyst)
     // A narrow window: the hidden bar's room is taken back, under the window's title bar.
     if LocalAppColumn.current == .list { SessionsSidebar(screen) } else { FillHiddenBar { SessionsPage(screen) } }
@@ -147,3 +150,12 @@ private func NeedsYouButton(_ count: Int, onClick: @escaping () -> Void) {
         }
     }
 }
+
+#if DEBUG
+/// For a check without touching: `REX_CLOSE=name` asks whether to close the session with that label. It only asks; nothing answers.
+@Composable
+private func DebugCloseQuestion(_ state: SessionsState, _ send: EventSink<SessionsEvent>) {
+    let session = state.sessions.first { $0.label == ProcessInfo.processInfo.environment["REX_CLOSE"] }
+    LaunchedEffect(session?.id) { _ in if let session { send(.closeSessionClicked(session)) } }
+}
+#endif

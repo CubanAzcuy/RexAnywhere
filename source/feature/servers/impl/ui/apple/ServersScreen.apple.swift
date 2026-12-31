@@ -15,6 +15,9 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
     let column = LocalAppColumn.current
     #endif
     NavigationTitle("Rex Servers", displayMode: .inline)
+    #if DEBUG
+    DebugEdit(state, send)
+    #endif
     GroupedPage {
         #if targetEnvironment(macCatalyst)
         // The narrow list's bar has no room for the title.
@@ -112,3 +115,13 @@ private func ServerRow(_ server: SavedServer, problem: String, _ send: EventSink
         }
     }
 }
+
+#if DEBUG
+/// For a check without touching: `REX_EDIT=1` chooses Edit for the last saved server.
+@Composable
+private func DebugEdit(_ state: ServersState, _ send: EventSink<ServersEvent>) {
+    LaunchedEffect(state.servers.last?.id) { _ in
+        if ProcessInfo.processInfo.environment["REX_EDIT"] != nil, let server = state.servers.last { send(.editClicked(server)) }
+    }
+}
+#endif
