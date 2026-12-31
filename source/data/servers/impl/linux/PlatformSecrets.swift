@@ -40,13 +40,26 @@ struct SecretToolSecrets: SecretStore {
         process.arguments = arguments
         process.standardInput = standardInput
         process.standardOutput = output
+        let ended = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in ended.signal() }
         try process.run()
         try standardInput.fileHandleForWriting.write(contentsOf: Data(input.utf8))
         try standardInput.fileHandleForWriting.close()
+        // A keyring that asks the person (KWallet's "create a wallet") and is cancelled can leave `secret-tool` waiting for good, and
+        // the app waits for it before its window. After a while the tool is stopped and the keyring counts as refusing.
+        if ended.wait(timeout: .now() + Self.patience) == .timedOut {
+            process.terminate()
+            _ = ended.wait(timeout: .now() + 2)
+            return (Self.gaveUp, "")
+        }
         let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
         return (process.terminationStatus, String(decoding: data, as: UTF8.self))
     }
+
+    /// How long a person has to answer the keyring's own question.
+    private static let patience: DispatchTimeInterval = .seconds(20)
+    /// The status of a `secret-tool` that was stopped for taking too long.
+    static let gaveUp: Int32 = -1
 
     /// Where a program of this name is, as the shell would find it.
     private static func find(_ name: String) -> String? {
