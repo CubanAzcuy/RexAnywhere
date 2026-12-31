@@ -160,11 +160,11 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = RexAnywhere;
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "RexAnywhere connects to your Bluetooth devices.";
-				INFOPLIST_KEY_NSCameraUsageDescription = "RexAnywhere uses the camera to take pictures and films you ask for.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "RexAnywhere uses the camera when you take a photo to send to a terminal.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "RexAnywhere uses your location also in the background.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "RexAnywhere uses your location while you use it.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "RexAnywhere uses the microphone to record sound you ask for.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "RexAnywhere reads the photos you allow.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "RexAnywhere reads the photos you choose to send to a terminal.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -192,11 +192,11 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = RexAnywhere;
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "RexAnywhere connects to your Bluetooth devices.";
-				INFOPLIST_KEY_NSCameraUsageDescription = "RexAnywhere uses the camera to take pictures and films you ask for.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "RexAnywhere uses the camera when you take a photo to send to a terminal.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "RexAnywhere uses your location also in the background.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "RexAnywhere uses your location while you use it.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "RexAnywhere uses the microphone to record sound you ask for.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "RexAnywhere reads the photos you allow.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "RexAnywhere reads the photos you choose to send to a terminal.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
