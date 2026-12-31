@@ -9,7 +9,8 @@ import SwiftMultiplatformRuntime
 /// there while their tray is open, as there is a keyboard.
 @Composable
 func PaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
-    let wraps = detailWraps(state.wraps)
+    // Long lines wrap in the panel: the body never scrolls sideways unless the reader switches Wrap Lines off.
+    let wraps = state.wraps
     Column(Modifier.empty.fillMaxSize().imePadding()) {
         DetailTitle(state, wraps: wraps, send)
         // The question gets only what the bars leave, and scrolls in it: a tall one must not push the reply under the keyboard.
@@ -26,9 +27,6 @@ func PaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
         DetailBottomBar(state, send)
     }
 }
-
-/// Long lines wrap in the panel, on a Mac too: the body never scrolls sideways unless the reader switches Wrap Lines off.
-func detailWraps(_ wraps: Bool) -> Bool { wraps }
 
 @Composable
 private func DetailTitle(_ state: PaneState, wraps: Bool, _ send: EventSink<PaneEvent>) {

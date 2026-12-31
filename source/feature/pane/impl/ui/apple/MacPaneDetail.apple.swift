@@ -11,7 +11,7 @@ import SwiftMultiplatformRuntime
 /// the panel has the keyboard, which it takes when it opens and at a click.
 @Composable
 func MacPaneDetail(_ state: PaneState, _ send: EventSink<PaneEvent>) {
-    let wraps = detailWraps(state.wraps)
+    let wraps = state.wraps
     let focus = remember { FocusRequester() }
     let clipboard = LocalClipboardManager.current
     let id = state.terminal?.id
