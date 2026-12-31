@@ -70,17 +70,19 @@ private func MacRow(_ terminal: RexTerminal, isOpen: Bool, _ colors: MacColors, 
     let isHovered = source.collectIsHoveredAsState().value
     let ground = isOpen ? colors.selected : isHovered ? colors.hovered : Color.transparent
     let title = textPresentation(terminalTitle(terminal)), place = terminalPlace(terminal)
-    Box(Modifier.empty.fillMaxWidth().height(32), contentAlignment: .center) {
-        Row(Modifier.empty.fillMaxWidth().height(29).clip(.capsule).background(ground, shape: .capsule)
-            .border(isOpen ? 0.5 : 0, isOpen ? colors.selectedEdge : .transparent, shape: .capsule).hoverable(source)
-            .help(place.isEmpty || place == title ? title : title + "\n" + place).clickable(role: .tab) { send(.terminalClicked(terminal)) }
-            .padding(start: 8, end: 6), horizontalArrangement: .spacedBy(7.5), verticalAlignment: .center) {
-            MacBadge(terminal)
-            MacRowTitle(title, place: terminal.title.isEmpty && place != title ? place : "", color: isOpen ? colors.titleOn : colors.title, dim: colors.place)
-            if isHovered {
-                Menu(items: [MenuItem("Open", systemImage: "terminal") { send(.terminalClicked(terminal)) },
-                             MenuItem("New Tab in This Session", systemImage: "plus") { send(.newClicked(sessionId: terminal.sessionId)) }]) {
-                    Box(Modifier.empty.size(18), contentAlignment: .center) { Icon(systemName: "ellipsis", contentDescription: "More", pointSize: 12, tint: colors.title) }
+    ContextMenu(items: [MenuItem("Close Terminal", systemImage: "trash", role: .destructive) { send(.closeTerminalClicked(terminal)) }]) {
+        Box(Modifier.empty.fillMaxWidth().height(32), contentAlignment: .center) {
+            Row(Modifier.empty.fillMaxWidth().height(29).clip(.capsule).background(ground, shape: .capsule)
+                .border(isOpen ? 0.5 : 0, isOpen ? colors.selectedEdge : .transparent, shape: .capsule).hoverable(source)
+                .help(place.isEmpty || place == title ? title : title + "\n" + place).clickable(role: .tab) { send(.terminalClicked(terminal)) }
+                .padding(start: 8, end: 6), horizontalArrangement: .spacedBy(7.5), verticalAlignment: .center) {
+                MacBadge(terminal)
+                MacRowTitle(title, place: terminal.title.isEmpty && place != title ? place : "", color: isOpen ? colors.titleOn : colors.title, dim: colors.place)
+                if isHovered {
+                    Menu(items: [MenuItem("Open", systemImage: "terminal") { send(.terminalClicked(terminal)) },
+                                 MenuItem("New Tab in This Session", systemImage: "plus") { send(.newClicked(sessionId: terminal.sessionId)) }]) {
+                        Box(Modifier.empty.size(18), contentAlignment: .center) { Icon(systemName: "ellipsis", contentDescription: "More", pointSize: 12, tint: colors.title) }
+                    }
                 }
             }
         }

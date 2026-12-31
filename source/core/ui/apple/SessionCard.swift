@@ -44,13 +44,15 @@ private func titleAndPlace(_ title: String, _ place: String, placeColor: Color, 
 
 /// One rounded card with a session's terminals, hairlines between them.
 @Composable
-public func SessionCard(_ terminals: [RexTerminal], onClick: @escaping (RexTerminal) -> Void) {
+public func SessionCard(_ terminals: [RexTerminal], onClick: @escaping (RexTerminal) -> Void, onClose: @escaping (RexTerminal) -> Void) {
     Card {
         for (index, terminal) in terminals.enumerated() {
             key(terminal.id) {
                 if index > 0 { Hairline(inset: 56) }
-                Box(Modifier.empty.fillMaxWidth().clickable(role: .button) { onClick(terminal) }) {
-                    TerminalRowContent(terminal)
+                ContextMenu(items: [MenuItem("Close Terminal", systemImage: "trash", role: .destructive) { onClose(terminal) }]) {
+                    Box(Modifier.empty.fillMaxWidth().clickable(role: .button) { onClick(terminal) }) {
+                        TerminalRowContent(terminal)
+                    }
                 }
             }
         }

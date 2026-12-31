@@ -42,7 +42,7 @@ private func SidebarColumn(_ state: SessionsState, _ send: EventSink<SessionsEve
                     SidebarHeading(session, needing: state.needingYou.filter { $0.sessionId == session.id }.count, send)
                 }
                 scope.items(session.terminals, key: { $0.id }) { terminal in
-                    SidebarRow(terminal, isOpen: terminal.id == openId) { send(.terminalClicked(terminal)) }
+                    SidebarRow(terminal, isOpen: terminal.id == openId, send)
                 }
             }
             if state.sessions.isEmpty, problem.isEmpty {
@@ -102,17 +102,19 @@ private func SidebarButton(_ systemName: String, label: String, onClick: @escapi
 }
 
 @Composable
-private func SidebarRow(_ terminal: RexTerminal, isOpen: Bool, onClick: @escaping () -> Void) {
+private func SidebarRow(_ terminal: RexTerminal, isOpen: Bool, _ send: EventSink<SessionsEvent>) {
     let colors = LocalColorScheme.current
     let source = remember { MutableInteractionSource() }
     let isHovered = source.collectIsHoveredAsState().value
     let shape = Shape.continuous(9)
     let ground = isOpen ? colors.label.copy(alpha: 0.12) : isHovered ? colors.label.copy(alpha: 0.06) : Color.transparent
     let ring = colors.secondaryGroupedBackground
-    Row(Modifier.empty.fillMaxWidth().height(rowHeight).clip(shape).background(ground, shape: shape).hoverable(source).clickable(role: .tab, onClick)
-        .padding(horizontal: 8), horizontalArrangement: .spacedBy(9), verticalAlignment: .center) {
-        ProgramBadge(terminal, size: 22, ring: ring)
-        Box(Modifier.empty.weight(1)) { TerminalTitleText(terminal, titleSize: 13, placeSize: 12, weight: .normal) }
+    ContextMenu(items: [MenuItem("Close Terminal", systemImage: "trash", role: .destructive) { send(.closeTerminalClicked(terminal)) }]) {
+        Row(Modifier.empty.fillMaxWidth().height(rowHeight).clip(shape).background(ground, shape: shape).hoverable(source).clickable(role: .tab) { send(.terminalClicked(terminal)) }
+            .padding(horizontal: 8), horizontalArrangement: .spacedBy(9), verticalAlignment: .center) {
+            ProgramBadge(terminal, size: 22, ring: ring)
+            Box(Modifier.empty.weight(1)) { TerminalTitleText(terminal, titleSize: 13, placeSize: 12, weight: .normal) }
+        }
     }
 }
 

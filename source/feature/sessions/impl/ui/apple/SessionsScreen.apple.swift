@@ -108,7 +108,7 @@ private func SessionSection(_ session: RexSession, _ send: EventSink<SessionsEve
     Column(Modifier.empty.widthIn(max: contentWidth).padding(horizontal: 16)) {
         SessionHeading(session, send)
         if !session.terminals.isEmpty {
-            SessionCard(session.terminals) { send(.terminalClicked($0)) }
+            SessionCard(session.terminals, onClick: { send(.terminalClicked($0)) }, onClose: { send(.closeTerminalClicked($0)) })
         }
     }
 }
