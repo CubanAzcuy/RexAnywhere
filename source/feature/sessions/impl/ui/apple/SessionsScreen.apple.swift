@@ -30,7 +30,8 @@ private func CloseSessionQuestion(_ closing: RexSession?, _ send: EventSink<Sess
     let count = session?.terminals.count ?? 0
     // The buttons say what happens: closing the alert by itself must not say "no" before "Close" has said yes.
     Alert("Close session \(session?.label ?? "")?", isPresented: Binding(get: { closing != nil }, set: { _ in }),
-          message: count == 1 ? "Its terminal and the program in it end." : "Its \(count) terminals and the programs in them end.",
+          message: count == 0 ? "It ends for everyone who has it open."
+              : count == 1 ? "Its terminal and the program in it end." : "Its \(count) terminals and the programs in them end.",
           actions: [AlertAction("Close", role: .destructive) { send(.closeSessionConfirmed) },
                     .cancel { send(.closeSessionDismissed) }])
 }
@@ -121,7 +122,7 @@ private func SessionHeading(_ session: RexSession, _ send: EventSink<SessionsEve
             Text(session.label, modifier: Modifier.empty.weight(1), size: 15, fontWeight: .semiBold, color: colors.secondaryLabel, overflow: .ellipsis,
                  softWrap: false, maxLines: 1)
             Box(Modifier.empty.size(44).clip(.circle).clickable(role: .button) { send(.newClicked(sessionId: session.id)) }, contentAlignment: .center) {
-                Icon(systemName: "plus.circle", contentDescription: "New Tab", pointSize: 21, tint: colors.secondaryLabel)
+                Icon(systemName: "plus.circle", contentDescription: "New Tab in \(session.label)", pointSize: 21, tint: colors.secondaryLabel)
             }
         }
     }

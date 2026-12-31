@@ -28,7 +28,7 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
         Text("Connect to a Rex server. Enter its address, such as one on your tailnet.", modifier: Modifier.empty.fillMaxWidth().padding(horizontal: 12),
              size: GroupedSize.text, color: colors.secondaryLabel, textAlign: .center)
         AddressCard(state, send)
-        WideButton("Connect") { send(.connectClicked) }
+        WideButton("Connect", isEnabled: !state.address.isEmpty) { send(.connectClicked) }
         if !state.servers.isEmpty {
             CardGroup("Saved servers") {
                 for (index, server) in state.servers.enumerated() {
@@ -108,6 +108,8 @@ private func ServerRow(_ server: SavedServer, problem: String, _ send: EventSink
                 }
                 Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(2)) {
                     Text(server.title, size: GroupedSize.text + 1, color: colors.label, overflow: .ellipsis, softWrap: false, maxLines: 1)
+                    // The whole address below: two servers of one machine differ only there.
+                    Text(server.shown, size: GroupedSize.text - 2, color: colors.secondaryLabel, overflow: .middleEllipsis, softWrap: false, maxLines: 1)
                     if !problem.isEmpty { Text(problem, size: GroupedSize.text - 2, color: colors.orange) }
                 }
                 Icon(systemName: "chevron.right", contentDescription: nil, pointSize: 13, weight: .semibold, tint: colors.tertiaryLabel)
