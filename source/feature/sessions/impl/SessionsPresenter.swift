@@ -24,6 +24,7 @@ public struct SessionsPresenter: Presenter, Instantiable {
     @Composable
     public func present(navigator: any Navigator) -> Screen<SessionsState, SessionsEvent> {
         let closingId = rememberRetained { mutableStateOf(String?.none) }
+        let closingTerminalId = rememberRetained { mutableStateOf(String?.none) }
         let eventSink = rememberEventSink { (event: SessionsEvent) in
             switch event {
             case .terminalClicked(let terminal): navigator.push(Pane(terminalId: terminal.id))
@@ -34,7 +35,11 @@ public struct SessionsPresenter: Presenter, Instantiable {
                 if let session = rex.snapshot.sessions.first(where: { $0.id == closingId.value }) { close(session) }
                 closingId.value = nil
             case .closeSessionDismissed: closingId.value = nil
-            case .closeTerminalClicked(let terminal): close(terminal)
+            case .closeTerminalClicked(let terminal): closingTerminalId.value = terminal.id
+            case .closeTerminalConfirmed:
+                if let id = closingTerminalId.value, let terminal = rex.snapshot.terminal(id) { close(terminal) }
+                closingTerminalId.value = nil
+            case .closeTerminalDismissed: closingTerminalId.value = nil
             case .serversClicked: navigator.push(Servers())
             }
         }
@@ -42,7 +47,8 @@ public struct SessionsPresenter: Presenter, Instantiable {
         let serverName = servers.all.first { $0.address == address }?.title ?? address.map { SavedServer(address: $0).shown } ?? ""
         // The session as it is now, so the question counts its terminals right; gone, and there is nothing to ask.
         let closing = snapshot.sessions.first { $0.id == closingId.value }
-        return Screen(SessionsState(link: rex.link, sessions: snapshot.sessions, needingYou: snapshot.needingYou, serverName: serverName, closing: closing), eventSink)
+        let closingTerminal = closingTerminalId.value.flatMap { snapshot.terminal($0) }
+        return Screen(SessionsState(link: rex.link, sessions: snapshot.sessions, needingYou: snapshot.needingYou, serverName: serverName, closing: closing, closingTerminal: closingTerminal), eventSink)
     }
 
     /// The repository's connection outlives the screen, so this needs no effect of the screen's.

@@ -15,7 +15,7 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
     let user = rememberTyped(state.user) { send(.userChanged($0)) }
     let password = rememberTyped(state.password) { send(.passwordChanged($0)) }
     let connect = { keyboard?.hide(); send(.connectClicked) }
-    Scaffold(topBar: { AppTopBar("Servers") }) { bars in
+    Scaffold(topBar: { AppTopBar("Rex Servers") }) { bars in
         Column(Modifier.empty.fillMaxSize().padding(bars).imePadding().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max: 640).padding(start: 16, top: 4, end: 16, bottom: 24),
                verticalArrangement: .spacedBy(16)) {
             Text("Connect to a Rex server. Enter its address, such as one on your tailnet.", modifier: Modifier.empty.padding(horizontal: 4),

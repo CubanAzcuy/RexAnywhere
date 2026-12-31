@@ -10,6 +10,8 @@ import SwiftMultiplatformRuntime
 @Composable
 func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
     CloseSessionQuestion(screen.state.closing, screen.eventSink)
+    CloseTerminalQuestion(screen.state.closingTerminal, onClose: { screen.eventSink(.closeTerminalConfirmed) },
+                          onCancel: { screen.eventSink(.closeTerminalDismissed) })
     #if DEBUG
     DebugCloseQuestion(screen.state, screen.eventSink)
     #endif

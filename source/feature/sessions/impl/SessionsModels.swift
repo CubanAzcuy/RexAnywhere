@@ -10,13 +10,16 @@ public struct SessionsState: UiState {
     public var serverName = ""
     /// The session a person asked to close, while the question whether to is up.
     public var closing: RexSession?
+    /// The terminal a person asked to close, while the question whether to is up.
+    public var closingTerminal: RexTerminal?
 
-    public init(link: RexLink = .none, sessions: [RexSession] = [], needingYou: [RexTerminal] = [], serverName: String = "", closing: RexSession? = nil) {
+    public init(link: RexLink = .none, sessions: [RexSession] = [], needingYou: [RexTerminal] = [], serverName: String = "", closing: RexSession? = nil, closingTerminal: RexTerminal? = nil) {
         self.link = link
         self.sessions = sessions
         self.needingYou = needingYou
         self.serverName = serverName
         self.closing = closing
+        self.closingTerminal = closingTerminal
     }
 }
 
@@ -30,7 +33,9 @@ public enum SessionsEvent: UiEvent {
     case closeSessionClicked(RexSession)
     case closeSessionConfirmed
     case closeSessionDismissed
-    /// Closes the terminal and ends the program in it.
+    /// Asks first: `closingTerminal` is set until one of the next two. Confirmed, the terminal is closed and the program in it ends.
     case closeTerminalClicked(RexTerminal)
+    case closeTerminalConfirmed
+    case closeTerminalDismissed
     case serversClicked
 }

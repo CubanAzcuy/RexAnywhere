@@ -17,6 +17,7 @@ func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
     DebugPaneStart(send)
     DebugHistoryDump(state)
     #endif
+    CloseTerminalQuestion(state.closingTerminal, onClose: { send(.closeConfirmed) }, onCancel: { send(.closeDismissed) })
     DarkTheme { PanePage(state, barGround: barGround, send) }
 }
 

@@ -141,6 +141,42 @@ final class PresenterTests: XCTestCase {
         XCTAssertEqual(rex.closed, ["s1"])
     }
 
+    func testSessions_asksBeforeClosingATerminal() async throws {
+        rex.snapshot = work
+        let screen = PresenterTester { [rex, servers, toaster] in SessionsPresenter(rex: rex, servers: servers, toaster: toaster) }
+        let terminal = try XCTUnwrap(work.terminal("b2"))
+        screen.send(.closeTerminalClicked(terminal))
+        try await screen.state { $0.closingTerminal == terminal }
+        screen.send(.closeTerminalDismissed)
+        try await screen.state { $0.closingTerminal == nil }
+        try await screen.settle()
+        XCTAssertEqual(rex.closed, [])
+        screen.send(.closeTerminalClicked(terminal))
+        try await screen.state { $0.closingTerminal != nil }
+        screen.send(.closeTerminalConfirmed)
+        try await screen.state { $0.closingTerminal == nil }
+        try await screen.settle()
+        XCTAssertEqual(rex.closed, ["b2"])
+    }
+
+    func testPane_asksBeforeClosingItsTerminal() async throws {
+        rex.snapshot = work
+        rex.link = .connected("x")
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b2"), rex: rex, toaster: toaster, copier: Copier(), sender: TerminalSender(rex: rex, toaster: toaster)) }
+        screen.send(.closeClicked)
+        try await screen.state { $0.closingTerminal?.id == "b2" }
+        screen.send(.closeDismissed)
+        try await screen.state { $0.closingTerminal == nil }
+        try await screen.settle()
+        XCTAssertEqual(rex.closed, [])
+        screen.send(.closeClicked)
+        try await screen.state { $0.closingTerminal != nil }
+        screen.send(.closeConfirmed)
+        try await screen.state { $0.closingTerminal == nil }
+        try await screen.settle()
+        XCTAssertEqual(rex.closed, ["b2"])
+    }
+
     func testSessions_nameTheServer() async throws {
         servers.current = "http://mac-mini:7777"
         let unsaved = PresenterTester { [rex, servers, toaster] in SessionsPresenter(rex: rex, servers: servers, toaster: toaster) }

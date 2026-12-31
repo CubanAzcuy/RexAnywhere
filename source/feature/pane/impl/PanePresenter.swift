@@ -37,6 +37,7 @@ public struct PanePresenter: Presenter, Instantiable {
         let scrollback = rememberRetained { mutableStateOf(Scrollback()) }
         let command = rememberRetained { mutableStateOf(TerminalCommand?.none) }
         let isRead = rememberRetained { mutableStateOf(false) }
+        let isAskingToClose = rememberRetained { mutableStateOf(false) }
         let reading = Reading(shown, isRead, scrollback, scrolledBack, modes, command)
         let terminal = rex.snapshot.terminal(key.terminalId), link = rex.link
         let outbox = sender.waiting(for: key.terminalId), upload = sender.upload(to: key.terminalId)
@@ -148,11 +149,15 @@ public struct PanePresenter: Presenter, Instantiable {
                 let text = shown.value.text
                 if text.isEmpty { toaster.show("Nothing to copy yet.") } else { copier.copy(text) }
             case .closeClicked:
+                if terminal != nil { isAskingToClose.value = true }
+            case .closeConfirmed:
+                isAskingToClose.value = false
                 if let terminal {
                     sender.forget(terminal.id)
                     close(terminal)
+                    navigator.back()
                 }
-                navigator.back()
+            case .closeDismissed: isAskingToClose.value = false
             case .backClicked: navigator.back()
             }
         }
@@ -160,6 +165,7 @@ public struct PanePresenter: Presenter, Instantiable {
         let history = scrollback.value.history
         var state = PaneState()
         state.terminal = terminal
+        state.closingTerminal = isAskingToClose.value ? terminal : nil
         state.link = link
         state.screen = shown.value
         state.isRead = isRead.value

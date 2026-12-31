@@ -34,6 +34,9 @@ func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
         }
     }
     if let closing = state.closing { CloseSessionDialog(closing, send) }
+    if let terminal = state.closingTerminal {
+        CloseTerminalDialog(terminal, onClose: { send(.closeTerminalConfirmed) }, onCancel: { send(.closeTerminalDismissed) })
+    }
 }
 
 @Composable

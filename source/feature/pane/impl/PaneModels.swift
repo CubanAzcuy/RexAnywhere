@@ -24,6 +24,8 @@ let notchesToAnyLatest = 500
 public struct PaneState: UiState {
     /// Nil while it isn't known: just made, or closed.
     public var terminal: RexTerminal?
+    /// This terminal, while the question whether to close it is up.
+    public var closingTerminal: RexTerminal?
     public var link = RexLink.none
     /// The end of what the terminal shows, as it was last read.
     public var screen = TerminalScreen.empty
@@ -102,6 +104,9 @@ public enum PaneEvent: UiEvent {
     case selectTextClicked
     /// All the text the terminal's view holds.
     case copyScreenClicked
+    /// Asks first: `closingTerminal` is set until one of the next two. Confirmed, the terminal is closed and the page is left.
     case closeClicked
+    case closeConfirmed
+    case closeDismissed
     case backClicked
 }

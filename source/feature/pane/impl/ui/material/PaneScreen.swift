@@ -14,7 +14,12 @@ private let barColor = Color(0xFF1A1D23)
 @Composable
 func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
     DarkPageBars()
-    MaterialTheme(colorScheme: darkColors) { PaneContent(screen) }
+    MaterialTheme(colorScheme: darkColors) {
+        PaneContent(screen)
+        if let terminal = screen.state.closingTerminal {
+            CloseTerminalDialog(terminal, onClose: { screen.eventSink(.closeConfirmed) }, onCancel: { screen.eventSink(.closeDismissed) })
+        }
+    }
 }
 
 @Composable
