@@ -76,14 +76,18 @@ final class StoredServersTests: XCTestCase {
         XCTAssertEqual(secrets.values, [:])
     }
 
-    func testAKeystoreThatFails_keepsTheServer() async throws {
+    func testAKeystoreThatFails_keepsTheServer_andItsPasswordInTheFile() async throws {
         try await writeOld()
         secrets.fails = true
 
         let servers = open()
-        XCTAssertEqual(servers.all, [server], "in memory, for this run")
-        let written = try await settings { $0.current == self.account }
-        XCTAssertEqual(written.servers.map(\.address), [account])
+        XCTAssertEqual(servers.all, [server])
+        // The password the keystore refused stays where it was, or the next start would not have it.
+        servers.setNotifiesWhenWaiting(false)
+        try await Task.sleep(for: .milliseconds(200))
+        let written = try await settings { _ in true }
+        XCTAssertEqual(written.servers.map(\.address), [server.address])
+        XCTAssertEqual(written.current, server.address)
     }
 
     private struct Written: Decodable {

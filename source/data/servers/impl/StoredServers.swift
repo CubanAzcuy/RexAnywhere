@@ -80,14 +80,28 @@ public final class StoredServers: ServersRepository, Instantiable, @unchecked Se
     }
 
     private func persist(_ next: Saved) {
-        guard let store, let data = try? JSONEncoder().encode(Self.withoutPasswords(next)) else { return }
+        guard let store, let data = try? JSONEncoder().encode(withoutKeptPasswords(next)) else { return }
         let text = String(decoding: data, as: UTF8.self)
         Task { _ = try? await store.edit { $0[Self.key] = text } }
     }
 
     /// An earlier version wrote the password into the file: it is written again without it.
     private func removePasswords(from written: Saved) {
-        if Self.withoutPasswords(written) != written { persist(saved.value) }
+        if withoutKeptPasswords(written) != written { persist(saved.value) }
+    }
+
+    /// As it goes into the file: without the passwords the keystore has. One it refused, as the Keychain does for an app signed
+    /// without the right to it, stays in the file, or it would be gone at the next start.
+    private func withoutKeptPasswords(_ saved: Saved) -> Saved {
+        var next = saved
+        next.servers = saved.servers.map { isKept($0) ? SavedServer(address: $0.shown, name: $0.name) : $0 }
+        next.current = saved.current.map { isKept(SavedServer(address: $0)) ? SavedServer(address: $0).shown : $0 }
+        return next
+    }
+
+    private func isKept(_ server: SavedServer) -> Bool {
+        guard let password = server.password else { return true }
+        return (try? secrets.read(server.shown)) == password
     }
 
     private static func decoded(_ store: PreferencesStore?) -> Saved {
@@ -113,17 +127,5 @@ public final class StoredServers: ServersRepository, Instantiable, @unchecked Se
         }
         guard let password = try? secrets.read(server.shown) else { return server }
         return server.withPassword(password)
-    }
-
-    private static func withoutPasswords(_ saved: Saved) -> Saved {
-        var next = saved
-        next.servers = saved.servers.map { SavedServer(address: withoutPassword($0.address), name: $0.name) }
-        next.current = saved.current.map { withoutPassword($0) }
-        return next
-    }
-
-    private static func withoutPassword(_ address: String) -> String {
-        let server = SavedServer(address: address)
-        return server.password == nil ? address : server.shown
     }
 }
