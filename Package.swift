@@ -79,7 +79,7 @@ let package = Package(
         module("DataRexApi", "source/data/rex/api", ["CoreRex"], di: false),
         module("DataRexImpl", "source/data/rex/impl", ["DataRexApi", "CoreRex", "CoreWebSocket", runtime, safeDI]),
         module("DataServersApi", "source/data/servers/api", di: false),
-        module("DataServersImpl", "source/data/servers/impl", ["DataServersApi", storage, runtime, safeDI]),
+        module("DataServersImpl", "source/data/servers/impl", ["DataServersApi", storage, runtime, safeDI]),        // the passwords: its platform folders hold the keystore of each
         // Which terminals to tell the person about; the platform's part of it is in source/app.
         module("DataAlerts", "source/data/alerts", ["DataRexApi", "DataServersApi", "CoreUI", runtime, safeDI]),
     ] + feature("Servers", "source/feature/servers", impl: ["FeatureSessionsApi"])

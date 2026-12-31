@@ -44,6 +44,8 @@ Rex listens only on a socket of its own computer. To reach it from a phone, one 
 - A proxy with basic auth (Caddy: `basic_auth`): type `https://name:password@your.host`, with `/ ? # %` in either written `%2F %3F %23 %25`. Use `https`, or a VPN, so that the password is not sent in the clear. The app keeps it apart from its settings file: in the Keychain on
   iPhone, iPad and Mac, encrypted by a key of the Android Keystore on Android, and on Linux in the desktop's keyring through `secret-tool`.
   **Without `secret-tool` the password is not encrypted:** it is in a file beside the settings that only your user can read (mode 0600).
+  **A Mac build signed by hand, as below, may not use the Keychain** (it has no app identifier in its signature; seen 2026-12-30): there the
+  password stays in the settings file, which only your user can read. A build signed by Xcode with a team has the Keychain.
   If the keystore refuses it, the app has it until it is closed.
 
 ## Build
