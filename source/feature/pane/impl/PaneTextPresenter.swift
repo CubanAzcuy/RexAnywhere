@@ -47,6 +47,14 @@ public struct PaneTextPresenter: Presenter, Instantiable {
             }
         }
 
+        // Without a link or without the terminal nothing is read, so the page says why instead of waiting.
+        let unreadable = switch rex.link {
+        case .none: "Not connected"
+        case .connecting(let address): "Connecting to \(address)…"
+        case .failed(_, let reason): reason
+        case .connected: terminal == nil ? "This terminal is closed." : failure.value
+        }
+
         let current = read.value?.mode == wanted ? read.value : nil
         let eventSink = rememberEventSink { (event: PaneTextEvent) in
             switch event {
@@ -62,7 +70,7 @@ public struct PaneTextPresenter: Presenter, Instantiable {
             case .backClicked: navigator.back()
             }
         }
-        return Screen(PaneTextState(mode: wanted, text: current?.text, links: current?.links ?? [], showsLinks: showsLinks.value, problem: failure.value), eventSink)
+        return Screen(PaneTextState(mode: wanted, text: current?.text, links: current?.links ?? [], showsLinks: showsLinks.value, problem: unreadable), eventSink)
     }
 }
 
