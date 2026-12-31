@@ -69,15 +69,18 @@ private func MacRow(_ terminal: RexTerminal, isOpen: Bool, _ colors: MacColors, 
     let source = remember { MutableInteractionSource() }
     let isHovered = source.collectIsHoveredAsState().value
     let ground = isOpen ? colors.selected : isHovered ? colors.hovered : Color.transparent
-    let title = textPresentation(terminalTitle(terminal)), place = terminalPlace(terminal)
+    let title = textPresentation(terminalTitle(terminal)), place = terminalPlace(terminal), task = textPresentation(terminalTask(terminal))
+    // A row has one line: after the name comes the task, and without a title of any kind the place.
+    let beside = !task.isEmpty ? task : terminal.title.isEmpty && place != title ? place : ""
+    let help = [title, task, place == title ? "" : place].filter { !$0.isEmpty }.joined(separator: "\n")
     ContextMenu(items: [MenuItem("Close Terminal", systemImage: "trash", role: .destructive) { send(.closeTerminalClicked(terminal)) }]) {
         Box(Modifier.empty.fillMaxWidth().height(32), contentAlignment: .center) {
             Row(Modifier.empty.fillMaxWidth().height(29).clip(.capsule).background(ground, shape: .capsule)
                 .border(isOpen ? 0.5 : 0, isOpen ? colors.selectedEdge : .transparent, shape: .capsule).hoverable(source)
-                .help(place.isEmpty || place == title ? title : title + "\n" + place).clickable(role: .tab) { send(.terminalClicked(terminal)) }
+                .help(help).clickable(role: .tab) { send(.terminalClicked(terminal)) }
                 .padding(start: 8, end: 6), horizontalArrangement: .spacedBy(7.5), verticalAlignment: .center) {
                 MacBadge(terminal)
-                MacRowTitle(title, place: terminal.title.isEmpty && place != title ? place : "", color: isOpen ? colors.titleOn : colors.title, dim: colors.place)
+                MacRowTitle(title, place: beside, color: isOpen ? colors.titleOn : colors.title, dim: colors.place)
                 if isHovered {
                     Menu(items: [MenuItem("Open", systemImage: "terminal") { send(.terminalClicked(terminal)) },
                                  MenuItem("New Tab in This Session", systemImage: "plus") { send(.newClicked(sessionId: terminal.sessionId)) }]) {

@@ -34,8 +34,11 @@ private func DetailTitle(_ state: PaneState, wraps: Bool, _ send: EventSink<Pane
     let showList = LocalShowList.current
     let title = state.terminal.map { textPresentation(terminalTitle($0)) } ?? "Terminal"
     let place = state.terminal.map { terminalPlace($0) } ?? ""
+    let task = state.terminal.map { textPresentation(terminalTask($0)) } ?? ""
     let linkProblem = linkText(state.link)
-    let below = [place == title ? "" : place, state.sessionLabel, linkProblem].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+    // A lost link leaves the task out, so that the end of the line is not cut off.
+    let about = !task.isEmpty && linkProblem.isEmpty ? task : place == title ? "" : place
+    let below = [about, state.sessionLabel, linkProblem].filter { !$0.isEmpty }.joined(separator: "  ·  ")
     // While the list is hidden the window's buttons stand over this line.
     Row(Modifier.empty.fillMaxWidth().background(TerminalChrome.bar).statusBarsPadding().height(56)
         .padding(start: showList == nil ? 16 : 84, top: 8, end: 10, bottom: 2), horizontalArrangement: .spacedBy(10), verticalAlignment: .center) {

@@ -44,7 +44,11 @@ private func MacDetailTitle(_ state: PaneState, wraps: Bool, _ send: EventSink<P
     let showList = LocalShowList.current
     let title = state.terminal.map { textPresentation(terminalTitle($0)) } ?? "Terminal"
     let place = state.terminal.map { terminalPlace($0) } ?? ""
-    let beside = [place == title ? "" : place, state.sessionLabel, linkText(state.link)].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+    let task = state.terminal.map { textPresentation(terminalTask($0)) } ?? ""
+    let linkProblem = linkText(state.link)
+    // A lost link leaves the task out, so that the end of the line is not cut off.
+    let about = !task.isEmpty && linkProblem.isEmpty ? task : place == title ? "" : place
+    let beside = [about, state.sessionLabel, linkProblem].filter { !$0.isEmpty }.joined(separator: "  ·  ")
     // While the list is hidden the window's buttons stand over this line.
     Row(Modifier.empty.fillMaxWidth().height(MacPanel.strip).padding(start: showList == nil ? 11 : 80, end: 8),
         horizontalArrangement: .spacedBy(7.5), verticalAlignment: .center) {

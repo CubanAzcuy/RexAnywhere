@@ -107,7 +107,9 @@ private func PaneTopBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
             Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(1)) {
                 TerminalTitleText(terminal, titleSize: 16, placeSize: 14)
                 // A lost link is said here too: the terminal stands still until it is back.
-                let below = [state.sessionLabel, linkText(state.link)].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+                let problem = linkText(state.link)
+                let task = problem.isEmpty ? textPresentation(terminalTask(terminal)) : ""
+                let below = [task, state.sessionLabel, problem].filter { !$0.isEmpty }.joined(separator: "  ·  ")
                 if !below.isEmpty {
                     Text(below, size: 13, color: TerminalChrome.secondary, overflow: .ellipsis, softWrap: false, maxLines: 1)
                 }

@@ -3,17 +3,18 @@ import Foundation
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// A terminal's row: badge, title and place, what it is doing below, and a capsule when it needs a look.
+/// A terminal's row: badge, name and place or task, what it is doing below, and a capsule when it needs a look.
 @Composable
 public func TerminalRowContent(_ terminal: RexTerminal) {
     let colors = LocalColorScheme.current
-    let detail = terminalDetail(terminal), word = statusWord(terminal)
+    let detail = terminalDetail(terminal), word = statusWord(terminal), task = terminalTask(terminal)
     let showsWord = terminal.status?.state == .blocked || terminal.status?.state == .error
-    Row(Modifier.empty.fillMaxWidth().heightIn(min: detail.isEmpty ? 48 : 60).padding(start: 14, top: 8, end: 12, bottom: 8),
+    Row(Modifier.empty.fillMaxWidth().heightIn(min: detail.isEmpty && task.isEmpty ? 48 : 60).padding(start: 14, top: 8, end: 12, bottom: 8),
         horizontalArrangement: .spacedBy(12), verticalAlignment: .center) {
         ProgramBadge(terminal)
         Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(2)) {
             TerminalTitleText(terminal, titleSize: 17, placeSize: 15)
+            if !task.isEmpty { TerminalTaskText(terminal, size: 15) }
             if !detail.isEmpty {
                 Text(detail, size: 14, color: colors.secondaryLabel, overflow: .ellipsis, softWrap: false, maxLines: 1)
             }
@@ -25,13 +26,21 @@ public func TerminalRowContent(_ terminal: RexTerminal) {
     }
 }
 
-/// The title, then where it runs in grey; the place is what gets cut.
+/// The name, then where it runs in grey; the place is what gets cut. A row with a task has the place after the task instead.
 @Composable
 public func TerminalTitleText(_ terminal: RexTerminal, titleSize: CGFloat, placeSize: CGFloat, weight: FontWeight = .semiBold) {
     let colors = LocalColorScheme.current
-    let title = textPresentation(terminalTitle(terminal)), place = terminalPlace(terminal)
+    let title = textPresentation(terminalTitle(terminal)), place = terminalTask(terminal).isEmpty ? terminalPlace(terminal) : ""
     Text(titleAndPlace(title, place, placeColor: colors.secondaryLabel, placeSize: placeSize), size: titleSize, fontWeight: weight,
          color: colors.label, overflow: .ellipsis, softWrap: false, maxLines: 1)
+}
+
+/// The line below a name that was given: the task, then where it runs while there is room.
+@Composable
+public func TerminalTaskText(_ terminal: RexTerminal, size: CGFloat) {
+    let colors = LocalColorScheme.current
+    let line = [textPresentation(terminalTask(terminal)), terminalPlace(terminal)].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+    Text(line, size: size, color: colors.secondaryLabel, overflow: .ellipsis, softWrap: false, maxLines: 1)
 }
 
 private func titleAndPlace(_ title: String, _ place: String, placeColor: Color, placeSize: CGFloat) -> AnnotatedString {

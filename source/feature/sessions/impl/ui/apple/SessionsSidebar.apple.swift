@@ -113,7 +113,10 @@ private func SidebarRow(_ terminal: RexTerminal, isOpen: Bool, _ send: EventSink
         Row(Modifier.empty.fillMaxWidth().height(rowHeight).clip(shape).background(ground, shape: shape).hoverable(source).clickable(role: .tab) { send(.terminalClicked(terminal)) }
             .padding(horizontal: 8), horizontalArrangement: .spacedBy(9), verticalAlignment: .center) {
             ProgramBadge(terminal, size: 22, ring: ring)
-            Box(Modifier.empty.weight(1)) { TerminalTitleText(terminal, titleSize: 13, placeSize: 12, weight: .normal) }
+            Column(Modifier.empty.weight(1)) {
+                TerminalTitleText(terminal, titleSize: 13, placeSize: 12, weight: .normal)
+                if !terminalTask(terminal).isEmpty { TerminalTaskText(terminal, size: 12) }
+            }
         }
     }
 }

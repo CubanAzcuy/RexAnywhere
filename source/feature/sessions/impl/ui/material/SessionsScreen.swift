@@ -160,12 +160,15 @@ private func TerminalRowLine(_ terminal: RexTerminal, _ send: EventSink<Sessions
     let colors = MaterialThemeValues.colorScheme
     let detail = terminalDetail(terminal)
     let word = statusWord(terminal)
-    let title = terminalTitle(terminal), place = terminalPlace(terminal)
-    let beside = title.count + place.count <= 32
+    let title = terminalTitle(terminal), place = terminalPlace(terminal), task = terminalTask(terminal)
+    let beside = task.isEmpty && title.count + place.count <= 32
     let line = titleLine(title, beside ? place : "", colors.onSurfaceVariant)
     // A status in one word shares the place's line.
-    let below = beside ? "" : detail.count <= 12 ? [detail, place].filter { !$0.isEmpty }.joined(separator: " · ") : place
-    let last = !beside && detail.count <= 12 ? "" : detail
+    // A task has a line of its own, with the place after it, where the end is cut first.
+    let shares = !beside && task.isEmpty && detail.count <= 12
+    let below = !task.isEmpty ? [materialPlainSymbols(task), place].filter { !$0.isEmpty }.joined(separator: " · ")
+        : beside ? "" : shares ? [detail, place].filter { !$0.isEmpty }.joined(separator: " · ") : place
+    let last = shares ? "" : detail
     let isOpen = LocalOpenTerminalId.current == terminal.id
     Row(Modifier.empty.fillMaxWidth().background(isOpen ? colors.secondaryContainer : .clear).combinedClickable(onLongClick: onLongClick) { send(.terminalClicked(terminal)) }.heightIn(min: 60).padding(start: 12, top: 10, end: 10, bottom: 10),
         verticalAlignment: .center) {
@@ -173,7 +176,7 @@ private func TerminalRowLine(_ terminal: RexTerminal, _ send: EventSink<Sessions
         Column(Modifier.empty.weight(1).padding(start: 12), verticalArrangement: .spacedBy(2)) {
             Text(line, size: 16, lineHeight: .sp(21), overflow: .ellipsis, maxLines: 2)
             if !below.isEmpty {
-                Text(below, size: 13, color: colors.onSurfaceVariant, lineHeight: .sp(18), overflow: .middleEllipsis, softWrap: false, maxLines: 1)
+                Text(below, size: 13, color: colors.onSurfaceVariant, lineHeight: .sp(18), overflow: task.isEmpty ? .middleEllipsis : .ellipsis, softWrap: false, maxLines: 1)
             }
             if !last.isEmpty {
                 Text(last, size: 13, color: colors.onSurfaceVariant, lineHeight: .sp(18), overflow: .ellipsis, maxLines: 2)
