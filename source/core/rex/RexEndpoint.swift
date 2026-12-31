@@ -8,9 +8,23 @@ public struct RexEndpoint: Hashable, Sendable {
     /// What comes before every path of Rex's, such as `/rex`; empty, or it starts with a slash and doesn't end with one.
     public let prefix: String
     /// The sign-in for a proxy: both, or neither.
-    private let user: String?, password: String?
+    private var user: String?, password: String?
 
     public var hasPassword: Bool { password != nil }
+
+    /// The sign-in for a proxy as it was typed, not as an address writes it.
+    public var signIn: (user: String, password: String)? {
+        if let user, let password { (user, password) } else { nil }
+    }
+
+    /// The same server with this sign-in; an empty user name takes it away. A socket of this computer has none.
+    public func signingIn(user: String, password: String) -> RexEndpoint {
+        guard case .network = transport else { return self }
+        var endpoint = self
+        endpoint.user = user.isEmpty ? nil : user
+        endpoint.password = user.isEmpty ? nil : password
+        return endpoint
+    }
 
     public init(_ transport: WebSocketAddress.Transport) {
         self.transport = transport

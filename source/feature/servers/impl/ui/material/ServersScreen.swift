@@ -12,6 +12,8 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
     let keyboard = LocalSoftwareKeyboardController.current
     let colors = MaterialThemeValues.colorScheme
     let address = rememberTyped(state.address) { send(.addressChanged($0)) }
+    let user = rememberTyped(state.user) { send(.userChanged($0)) }
+    let password = rememberTyped(state.password) { send(.passwordChanged($0)) }
     let connect = { keyboard?.hide(); send(.connectClicked) }
     Scaffold(topBar: { AppTopBar("Servers") }) { bars in
         Column(Modifier.empty.fillMaxSize().padding(bars).imePadding().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max: 640).padding(start: 16, top: 4, end: 16, bottom: 24),
@@ -26,6 +28,9 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
                       colors: TextFieldDefaults.colors(focusedContainerColor: colors.surfaceContainer, unfocusedContainerColor: colors.surfaceContainer,
                                                        errorContainerColor: colors.surfaceContainer, focusedIndicatorColor: .clear, unfocusedIndicatorColor: .clear,
                                                        errorIndicatorColor: .clear))
+            // A proxy in front of the server may ask for these. Fields of their own: typed into the address they need `@` and `%2F`.
+            SignInField("User name (optional)", user, isPassword: false, connect)
+            SignInField("Password", password, isPassword: true, connect)
             if !state.problem.isEmpty {
                 Text(state.problem, modifier: Modifier.empty.padding(horizontal: 4), size: 14, color: colors.error, lineHeight: .sp(20))
             }
@@ -66,6 +71,17 @@ private func NotifyRow(_ isOn: Bool, isBlocked: Bool, _ send: EventSink<ServersE
         }
         Switch(checked: isOn, onCheckedChange: { send(.notifiesChanged($0)) })
     }
+}
+
+@Composable
+private func SignInField(_ label: String, _ typed: TypedText, isPassword: Bool, _ connect: @escaping () -> Void) {
+    let colors = MaterialThemeValues.colorScheme
+    TextField(value: typed.text, onValueChange: { typed.type($0) }, modifier: Modifier.empty.fillMaxWidth(), label: { Text(label) },
+              visualTransformation: isPassword ? PasswordVisualTransformation() : nil,
+              keyboardOptions: KeyboardOptions(capitalization: .none, autoCorrectEnabled: false, keyboardType: isPassword ? .password : .ascii, imeAction: .go),
+              keyboardActions: KeyboardActions(onGo: connect), singleLine: true, shape: .rounded(16),
+              colors: TextFieldDefaults.colors(focusedContainerColor: colors.surfaceContainer, unfocusedContainerColor: colors.surfaceContainer,
+                                               focusedIndicatorColor: .clear, unfocusedIndicatorColor: .clear))
 }
 
 @Composable

@@ -210,7 +210,7 @@ public final class RexControl: @unchecked Sendable {
 /// What a proxy's 401, or its 403 to a password, means.
 private func signInRefusal(_ status: Int, sent: Bool) -> String {
     sent ? "The server refused the user name and password (it answered \(status))."
-        : "The server asks for a user name and password. Type them in the address, as https://name:password@host."
+        : "The server asks for a user name and password. Give them with its address: under Servers, touch and hold the server and choose Edit."
 }
 
 /// Why a request for a WebSocket got an ordinary answer, mostly from a reverse proxy in between.

@@ -24,11 +24,19 @@ public struct ServersPresenter: Presenter, Instantiable {
         let eventSink = rememberEventSink { (event: ServersEvent) in
             switch event {
             case .addressChanged(let text): state.update { $0.address = text; $0.problem = ""; if text.isEmpty { $0.editing = nil } }
+            case .userChanged(let text): state.update { $0.user = text; $0.problem = "" }
+            case .passwordChanged(let text): state.update { $0.password = text; $0.problem = "" }
             case .connectClicked:
-                guard let endpoint = RexEndpoint(state.value.address) else {
+                guard let typed = RexEndpoint(state.value.address) else {
                     state.update { $0.problem = "Type the server's address, such as https://rex.my-tailnet.ts.net or 100.64.0.7:7777." }
                     return
                 }
+                guard !state.value.user.isEmpty || state.value.password.isEmpty else {
+                    state.update { $0.problem = "A password needs its user name." }
+                    return
+                }
+                // The fields win over a sign-in typed into the address; without them that one stays.
+                let endpoint = state.value.user.isEmpty ? typed : typed.signingIn(user: state.value.user, password: state.value.password)
                 // A changed server takes the place of what it was, with its name.
                 let was = servers.all.first { $0.address == state.value.editing && $0.address != endpoint.text }
                 if let was {
@@ -36,11 +44,19 @@ public struct ServersPresenter: Presenter, Instantiable {
                     servers.remove(was)
                 }
                 servers.save(SavedServer(address: endpoint.text, name: was?.name ?? ""))
-                state.update { $0.address = ""; $0.editing = nil }
+                state.update { $0.address = ""; $0.user = ""; $0.password = ""; $0.editing = nil }
                 open(endpoint.text, navigator)
             case .serverClicked(let server): open(server.address, navigator)
-            // With its password: a wrong one is what there is to change, and the field shows what is typed anyway.
-            case .editClicked(let server): state.update { $0.address = server.address; $0.editing = server.address; $0.problem = "" }
+            // With its password, in the field that hides it: a wrong one is what there is to change.
+            case .editClicked(let server):
+                let endpoint = RexEndpoint(server.address)
+                state.update {
+                    $0.address = endpoint?.signingIn(user: "", password: "").text ?? server.address
+                    $0.user = endpoint?.signIn?.user ?? ""
+                    $0.password = endpoint?.signIn?.password ?? ""
+                    $0.editing = server.address
+                    $0.problem = ""
+                }
             case .removeClicked(let server):
                 if rex.link.address == server.address { rex.disconnect() }
                 servers.remove(server)

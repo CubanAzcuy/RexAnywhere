@@ -35,12 +35,26 @@ final class PresenterTests: XCTestCase {
         servers.all = [SavedServer(address: "http://rex:wrong@mac-mini:7778", name: "Mini"), SavedServer(address: "http://other:7777")]
         let screen = PresenterTester { [rex, servers] in ServersPresenter(rex: rex, servers: servers) }
         screen.send(.editClicked(servers.all[0]))
-        try await screen.state { $0.address == "http://rex:wrong@mac-mini:7778" }
-        screen.send(.addressChanged("http://rex:right@mac-mini:7778"))
+        let edited = try await screen.state { $0.editing != nil }
+        XCTAssertEqual([edited.address, edited.user, edited.password], ["http://mac-mini:7778", "rex", "wrong"])
+        screen.send(.passwordChanged("right"))
         screen.send(.connectClicked)
         try await screen.state { $0.address.isEmpty && $0.editing == nil }
         XCTAssertEqual(servers.all, [SavedServer(address: "http://other:7777"), SavedServer(address: "http://rex:right@mac-mini:7778", name: "Mini")])
         XCTAssertEqual(servers.current, "http://rex:right@mac-mini:7778")
+    }
+
+    func testServers_theSignInOfItsOwnFields_goesIntoTheAddress_writtenAsAnAddressNeedsIt() async throws {
+        let screen = PresenterTester { [rex, servers] in ServersPresenter(rex: rex, servers: servers) }
+        screen.send(.addressChanged("192.168.0.9:7778"))
+        screen.send(.passwordChanged("p@ss/word"))
+        screen.send(.connectClicked)
+        try await screen.state { $0.problem == "A password needs its user name." }
+        screen.send(.userChanged("rex"))
+        screen.send(.connectClicked)
+        try await screen.state { $0.address.isEmpty && $0.user.isEmpty && $0.password.isEmpty }
+        XCTAssertEqual(servers.all, [SavedServer(address: "http://rex:p%40ss%2Fword@192.168.0.9:7778")])
+        XCTAssertEqual(RexEndpoint(servers.all[0].address)?.signIn?.password, "p@ss/word")
     }
 
     func testSessions_showWhatNeedsYou_andOpenIt() async throws {

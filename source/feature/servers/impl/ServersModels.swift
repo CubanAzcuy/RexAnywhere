@@ -5,6 +5,8 @@ import DataServersApi
 public struct ServersState: UiState, Codable {
     /// What is typed in the field.
     public var address = ""
+    /// The sign-in a proxy in front of the server asks for; both empty when there is none.
+    public var user = "", password = ""
     public var servers: [SavedServer] = []
     /// Why the typed address can't be used; empty when it can.
     public var problem = ""
@@ -27,6 +29,8 @@ public struct ServersState: UiState, Codable {
 
 public enum ServersEvent: UiEvent {
     case addressChanged(String)
+    case userChanged(String)
+    case passwordChanged(String)
     case connectClicked
     case serverClicked(SavedServer)
     case editClicked(SavedServer)

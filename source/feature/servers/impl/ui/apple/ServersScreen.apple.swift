@@ -68,6 +68,18 @@ private func AddressCard(_ state: ServersState, _ send: EventSink<ServersEvent>)
                       keyboardOptions: KeyboardOptions(capitalization: .none, autoCorrectEnabled: false, keyboardType: .uri, imeAction: .go),
                       onChange: { send(.addressChanged($0)) }, onGo: { send(.connectClicked) })
         }
+        // A proxy in front of the server may ask for these. Fields of their own: typed into the address they need `@` and `%2F`.
+        Card {
+            Column(Modifier.empty.fillMaxWidth()) {
+                CardField("User name (optional)", text: state.user,
+                          keyboardOptions: KeyboardOptions(capitalization: .none, autoCorrectEnabled: false, keyboardType: .ascii, imeAction: .go),
+                          onChange: { send(.userChanged($0)) }, onGo: { send(.connectClicked) })
+                Box(Modifier.empty.fillMaxWidth().heightIn(min: GroupedSize.field).padding(horizontal: 16, vertical: (GroupedSize.field - 24) / 2), contentAlignment: .centerStart) {
+                    SecureField("Password", text: Binding(get: { state.password }, set: { send(.passwordChanged($0)) }), style: .plain,
+                                modifier: Modifier.empty.fillMaxWidth(), keyboardActions: KeyboardActions(onGo: { send(.connectClicked) }))
+                }
+            }
+        }
         if !state.problem.isEmpty {
             Text(state.problem, modifier: Modifier.empty.padding(horizontal: 16), size: 14, color: colors.red)
         }

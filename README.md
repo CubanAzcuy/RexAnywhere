@@ -41,7 +41,7 @@ Rex listens only on a socket of its own computer. To reach it from a phone, one 
 > A proxy that asks for a sign-in protects it.
 
 - A proxy that serves Rex under a path (Caddy: `handle_path /rex/*`): type the path too, as `https://your.host/rex`.
-- A proxy with basic auth (Caddy: `basic_auth`): type `https://name:password@your.host`, with `/ ? # %` in either written `%2F %3F %23 %25`. Use `https`, or a VPN, so that the password is not sent in the clear. The app keeps it apart from its settings file: in the Keychain on
+- A proxy with basic auth (Caddy: `basic_auth`): give the user name and password in their own fields under the address (or in the address itself, as `https://name:password@your.host`, with `/ ? # % @` written `%2F %3F %23 %25 %40`). Use `https`, or a VPN, so that the password is not sent in the clear. The app keeps it apart from its settings file: in the Keychain on
   iPhone, iPad and Mac, encrypted by a key of the Android Keystore on Android, and on Linux in the desktop's keyring through `secret-tool`.
   **Without `secret-tool` the password is not encrypted:** it is in a file beside the settings that only your user can read (mode 0600).
   **A Mac build signed by hand, as below, may not use the Keychain** (it has no app identifier in its signature; seen 2026-12-30): there the
