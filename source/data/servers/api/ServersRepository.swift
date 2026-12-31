@@ -17,11 +17,39 @@ public struct SavedServer: Hashable, Sendable, Codable, Identifiable {
 
     /// The address as a person may see it: a password is left out, its user name stays.
     public var shown: String {
-        if address.hasPrefix("unix://") || address.hasPrefix("/") { return address }
+        guard let range = passwordRange else { return address }
+        var shown = address
+        shown.removeSubrange(range)
+        return shown
+    }
+
+    /// The password as it is written in the address; nil when there is none, or an empty one.
+    public var password: String? {
+        guard let range = passwordRange, address[range].count > 1 else { return nil }
+        return String(address[range].dropFirst())
+    }
+
+    /// With `password`, written as in an address, after the user name. Unchanged without a user name, or when it has one already.
+    public func withPassword(_ password: String) -> SavedServer {
+        guard let at = accountEnd, passwordRange == nil else { return self }
+        var server = self
+        server.address.insert(contentsOf: ":" + password, at: at)
+        return server
+    }
+
+    /// Where the `@` after the account is.
+    private var accountEnd: String.Index? {
+        if address.hasPrefix("unix://") || address.hasPrefix("/") { return nil }
         let start = address.range(of: "://")?.upperBound ?? address.startIndex
-        let authority = address[start...].prefix { $0 != "/" && $0 != "?" && $0 != "#" }
-        guard let at = authority.lastIndex(of: "@"), let colon = authority[..<at].firstIndex(of: ":") else { return address }
-        return String(address[..<colon]) + String(address[at...])
+        return address[start...].prefix { $0 != "/" && $0 != "?" && $0 != "#" }.lastIndex(of: "@")
+    }
+
+    /// The password and the colon before it.
+    private var passwordRange: Range<String.Index>? {
+        guard let at = accountEnd else { return nil }
+        let start = address.range(of: "://")?.upperBound ?? address.startIndex
+        guard let colon = address[start..<at].firstIndex(of: ":") else { return nil }
+        return colon..<at
     }
 
     /// The machine of the address, without scheme, account, port and path. A socket's path is a server on this computer.

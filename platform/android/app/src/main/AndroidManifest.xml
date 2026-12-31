@@ -5,7 +5,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <application android:name=".RexApplication" android:label="RexAnywhere" android:icon="@drawable/icon" android:theme="@style/App" android:enableOnBackInvokedCallback="true">
+    <!-- Nothing of the app goes into a backup or to another phone: its settings say which servers it can reach. -->
+    <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules"
+        android:name=".RexApplication" android:label="RexAnywhere" android:icon="@drawable/icon" android:theme="@style/App" android:enableOnBackInvokedCallback="true">
         <activity android:name="dev.swiftmultiplatform.ComposeActivity" android:exported="true" android:windowSoftInputMode="stateHidden|adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

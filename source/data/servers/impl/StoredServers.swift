@@ -4,7 +4,7 @@ import SafeDI
 import SwiftMultiplatformRuntime
 import SwiftMultiplatformStorage
 
-/// In the app's settings file.
+/// In the app's settings file, the passwords in the system's keystore. An address here has its password when one is known.
 @Instantiable(fulfillingAdditionalTypes: [ServersRepository.self])
 public final class StoredServers: ServersRepository, Instantiable, @unchecked Sendable {
     private struct Saved: Codable, Equatable {
@@ -16,20 +16,37 @@ public final class StoredServers: ServersRepository, Instantiable, @unchecked Se
     }
     private static let key = stringPreferencesKey("servers")
 
+    private static let app = "dev.rexanywhere.app"
+
     private let store: PreferencesStore?
+    private let secrets: any SecretStore
     private let saved: MutableState<Saved>
 
     public init() {
-        store = try? PreferencesStore.open(AppDirectories.standard(app: "dev.rexanywhere.app").data + "/settings")
+        store = try? PreferencesStore.open(AppDirectories.standard(app: Self.app).data + "/settings")
+        secrets = platformSecrets(app: Self.app)
         // Read at once, so the first frame already knows where to connect.
-        let text = store?.data[Self.key] ?? ""
-        saved = mutableStateOf((try? JSONDecoder().decode(Saved.self, from: Data(text.utf8))) ?? Saved())
+        let written = Self.decoded(store)
+        saved = mutableStateOf(Self.restored(written, secrets))
+        removePasswords(from: written)
+    }
+
+    /// For tests: a settings file and a keystore of their own.
+    init(settings path: String, secrets: any SecretStore) {
+        store = try? PreferencesStore.open(path)
+        self.secrets = secrets
+        let written = Self.decoded(store)
+        saved = mutableStateOf(Self.restored(written, secrets))
+        removePasswords(from: written)
     }
 
     public var all: [SavedServer] { saved.value.servers }
     public var current: String? { saved.value.current }
 
     public func save(_ server: SavedServer) {
+        // A keystore that fails leaves the password in memory, for this run.
+        if let password = server.password { try? secrets.write(password, for: server.shown) }
+        else { try? secrets.remove(server.shown) }
         // One typed again with another password takes the old one's place.
         write { $0.servers = $0.servers.filter { $0.shown != server.shown } + [server] }
     }
@@ -39,6 +56,7 @@ public final class StoredServers: ServersRepository, Instantiable, @unchecked Se
             $0.servers.removeAll { $0.address == server.address }
             if $0.current == server.address { $0.current = nil }
         }
+        if !all.contains(where: { $0.shown == server.shown }) { try? secrets.remove(server.shown) }
     }
 
     public func setCurrent(_ address: String?) { write { $0.current = address } }
@@ -58,8 +76,54 @@ public final class StoredServers: ServersRepository, Instantiable, @unchecked Se
         guard next != saved.value else { return }
         saved.value = next
         onChange?()
-        guard let store, let data = try? JSONEncoder().encode(next) else { return }
+        persist(next)
+    }
+
+    private func persist(_ next: Saved) {
+        guard let store, let data = try? JSONEncoder().encode(Self.withoutPasswords(next)) else { return }
         let text = String(decoding: data, as: UTF8.self)
         Task { _ = try? await store.edit { $0[Self.key] = text } }
+    }
+
+    /// An earlier version wrote the password into the file: it is written again without it.
+    private func removePasswords(from written: Saved) {
+        if Self.withoutPasswords(written) != written { persist(saved.value) }
+    }
+
+    private static func decoded(_ store: PreferencesStore?) -> Saved {
+        let text = store?.data[key] ?? ""
+        return (try? JSONDecoder().decode(Saved.self, from: Data(text.utf8))) ?? Saved()
+    }
+
+    /// What was written, with the passwords of the keystore. One still in the file goes into the keystore.
+    private static func restored(_ written: Saved, _ secrets: any SecretStore) -> Saved {
+        var next = written
+        next.servers = written.servers.map { restored($0, secrets) }
+        next.current = written.current.map { current in
+            let account = SavedServer(address: current).shown
+            return next.servers.first { $0.shown == account }?.address ?? current
+        }
+        return next
+    }
+
+    private static func restored(_ server: SavedServer, _ secrets: any SecretStore) -> SavedServer {
+        if let password = server.password {
+            try? secrets.write(password, for: server.shown)
+            return server
+        }
+        guard let password = try? secrets.read(server.shown) else { return server }
+        return server.withPassword(password)
+    }
+
+    private static func withoutPasswords(_ saved: Saved) -> Saved {
+        var next = saved
+        next.servers = saved.servers.map { SavedServer(address: withoutPassword($0.address), name: $0.name) }
+        next.current = saved.current.map { withoutPassword($0) }
+        return next
+    }
+
+    private static func withoutPassword(_ address: String) -> String {
+        let server = SavedServer(address: address)
+        return server.password == nil ? address : server.shown
     }
 }

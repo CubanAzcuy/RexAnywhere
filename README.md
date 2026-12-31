@@ -41,7 +41,10 @@ Rex listens only on a socket of its own computer. To reach it from a phone, one 
 > A proxy that asks for a sign-in protects it.
 
 - A proxy that serves Rex under a path (Caddy: `handle_path /rex/*`): type the path too, as `https://your.host/rex`.
-- A proxy with basic auth (Caddy: `basic_auth`): type `https://name:password@your.host`, with `/ ? # %` in either written `%2F %3F %23 %25`. The app saves the password as plain text in its settings file; use `https`, or a VPN, so that it is not sent in the clear.
+- A proxy with basic auth (Caddy: `basic_auth`): type `https://name:password@your.host`, with `/ ? # %` in either written `%2F %3F %23 %25`. Use `https`, or a VPN, so that the password is not sent in the clear. The app keeps it apart from its settings file: in the Keychain on
+  iPhone, iPad and Mac, encrypted by a key of the Android Keystore on Android, and on Linux in the desktop's keyring through `secret-tool`.
+  **Without `secret-tool` the password is not encrypted:** it is in a file beside the settings that only your user can read (mode 0600).
+  If the keystore refuses it, the app has it until it is closed.
 
 ## Build
 
@@ -91,6 +94,7 @@ Rex terminal (`REX_SERVER`), the app finds that server by itself. Escape is Back
 What the desktop has to bring:
 
 - **Attach:** `zenity` or `kdialog` for the file dialog.
+- **A proxy's password:** `secret-tool` (libsecret) keeps it in the keyring; without it, see [Reaching your server](#reaching-your-server).
 - **Notifications:** `notify-send` of libnotify 0.8 or newer; a click opens the terminal. Without it there are none.
 - **The terminal's font:** read from `platform/android/app/src/main/assets/fonts` when run from this folder. `swift-multiplatform linux
   package` does not take it along: copy that folder to `assets/fonts` first (not tried).
