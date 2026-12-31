@@ -36,6 +36,8 @@ public struct RexTerminal: Hashable, Sendable, Codable, Identifiable {
     public var id: String
     public var sessionId: String
     public var windowId: String
+    /// The label of the tab it is in: the name a person gave the tab, or Rex's own for it.
+    public var tabLabel: String
     /// The name a person gave it, or Rex's own for it.
     public var label: String
     /// What its program set as the terminal's title.
@@ -45,7 +47,7 @@ public struct RexTerminal: Hashable, Sendable, Codable, Identifiable {
     public var directory: String
     public var status: ProgramStatus?
 
-    public init(id: String, sessionId: String, windowId: String, label: String = "", title: String = "", program: String = "", directory: String = "", status: ProgramStatus? = nil) {
+    public init(id: String, sessionId: String, windowId: String, label: String = "", title: String = "", program: String = "", directory: String = "", status: ProgramStatus? = nil, tabLabel: String = "") {
         self.id = id
         self.sessionId = sessionId
         self.windowId = windowId
@@ -54,6 +56,17 @@ public struct RexTerminal: Hashable, Sendable, Codable, Identifiable {
         self.program = program
         self.directory = directory
         self.status = status
+        self.tabLabel = tabLabel
+    }
+
+    /// What was written before there was a tab label still reads.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try values.decode(String.self, forKey: .id), sessionId: try values.decode(String.self, forKey: .sessionId),
+                  windowId: try values.decode(String.self, forKey: .windowId), label: try values.decode(String.self, forKey: .label),
+                  title: try values.decode(String.self, forKey: .title), program: try values.decode(String.self, forKey: .program),
+                  directory: try values.decode(String.self, forKey: .directory), status: try values.decodeIfPresent(ProgramStatus.self, forKey: .status),
+                  tabLabel: try values.decodeIfPresent(String.self, forKey: .tabLabel) ?? "")
     }
 
     /// The best name there is to show.
@@ -144,11 +157,13 @@ public struct RexSnapshot: Hashable, Sendable {
                                           windows: view["windows"].array.compactMap { window in
             guard let windowId = window["window_id"].string else { return nil }
             let blocks = window["layers"].array.flatMap { $0["state"].string == "minimized" ? [] : $0["blocks"].array }
-            return RexWindow(id: windowId, label: window["label"].string ?? "", terminals: blocks.compactMap { block in
+            let tabLabel = window["label"].string ?? ""
+            return RexWindow(id: windowId, label: tabLabel, terminals: blocks.compactMap { block in
                 guard let blockId = block["block_id"].string, block["creator_name"].string == "com.superlogical.terminal" else { return nil }
                 var terminal = known[blockId] ?? RexTerminal(id: blockId, sessionId: id, windowId: windowId)
                 terminal.sessionId = id
                 terminal.windowId = windowId
+                terminal.tabLabel = tabLabel
                 terminal.label = block["label"].string ?? ""
                 return terminal
             })

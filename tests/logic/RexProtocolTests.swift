@@ -55,12 +55,22 @@ final class RexProtocolTests: XCTestCase {
         var snapshot = listed.viewing(view).updating(terminal: "b1") { $0.status = ProgramStatus(state: .blocked, waiting: .permission, app: "claude-code") }
         XCTAssertEqual(snapshot.sessions[0].windows[0].terminals.map(\.id), ["b1"])
         XCTAssertEqual(snapshot.needingYou.map(\.id), ["b1"])
+        XCTAssertEqual(snapshot.terminal("b1")?.tabLabel, "editor")
         snapshot = snapshot.viewing(view)
         XCTAssertEqual(snapshot.terminal("b1")?.status?.waiting, .permission)
         var older = view
         if case .object(var fields) = older { fields["revision"] = 3; fields["windows"] = []; older = .object(fields) }
         XCTAssertEqual(snapshot.viewing(older), snapshot)
         XCTAssertEqual(snapshot.removing(session: "s1").sessions, [])
+    }
+
+    func testAView_takesATabsNewName() {
+        let listed = RexSnapshot().listing([["session_id": "s1", "label": "work"]])
+        func view(_ revision: Int, _ label: String) -> JSONValue {
+            ["session_id": "s1", "revision": .number(Double(revision)), "windows": [["window_id": "w1", "label": .string(label), "layers": [["kind": "tiled", "blocks": [
+                ["block_id": "b1", "creator_name": "com.superlogical.terminal"]]]]]]]
+        }
+        XCTAssertEqual(listed.viewing(view(1, "Window 2aaed6d0")).viewing(view(2, "Build Bot")).terminal("b1")?.tabLabel, "Build Bot")
     }
 
     func testProgramStatus_isTheRootRecord() {
