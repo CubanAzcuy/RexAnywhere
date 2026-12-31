@@ -104,6 +104,8 @@ What the desktop has to bring:
 - **Attach:** `zenity` or `kdialog` for the file dialog.
 - **A proxy's password:** `secret-tool` (libsecret) keeps it in the keyring; without it, see [Reaching your server](#reaching-your-server).
 - **Notifications:** `notify-send` of libnotify 0.8 or newer; a click opens the terminal. Without it there are none.
+- **The window's icon:** `assets/icon.png`, which `run` and `package` both find. A desktop that takes a window's icon only from a
+  `.desktop` file (GNOME on Wayland) shows a generic one: the app installs no such file.
 - **The terminal's font:** read from `platform/android/app/src/main/assets/fonts` when run from this folder. `swift-multiplatform linux
   package` does not take it along: copy that folder to `assets/fonts` first (not tried).
 
