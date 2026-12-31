@@ -52,8 +52,6 @@ private func CloseSessionDialog(_ session: RexSession, _ send: EventSink<Session
 private func SessionsBar(_ serverName: String, _ link: RexLink?, _ send: EventSink<SessionsEvent>) {
     let open = remember { mutableStateOf(false) }
     let background = MaterialThemeValues.colorScheme.background
-    // Between two columns the room for the status bar is made already; a scaffold's bar does not hear of that.
-    let insets: WindowInsets? = LocalInColumns.current ? .zero : nil
     TopAppBar(title: {
         Row(horizontalArrangement: .spacedBy(12), verticalAlignment: .center) {
             Icon(imageVector: serverIcon, contentDescription: nil, tint: MaterialThemeValues.colorScheme.onSurfaceVariant)
@@ -70,7 +68,7 @@ private func SessionsBar(_ serverName: String, _ link: RexLink?, _ send: EventSi
                 DropdownMenuItem(text: { Text("Servers", size: 16) }, onClick: { open.value = false; send(.serversClicked) })
             }
         }
-    }, windowInsets: insets, colors: TopAppBarDefaults.topAppBarColors(containerColor: background, scrolledContainerColor: background))
+    }, colors: TopAppBarDefaults.topAppBarColors(containerColor: background, scrolledContainerColor: background))
 }
 
 /// Why there is no link, in one line. The servers page has the whole of a failure.
