@@ -57,6 +57,7 @@ private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
 private func PaneBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     let open = remember { mutableStateOf(false) }
     let terminal = state.terminal
+    let inColumns = LocalInColumns.current
     TopAppBar(title: {
         Row(horizontalArrangement: .spacedBy(8), verticalAlignment: .center) {
             if let terminal { ProgramBadge(terminal, size: 28, behind: paneColor) }
@@ -71,7 +72,8 @@ private func PaneBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
             }
         }
     }, navigationIcon: {
-        IconButton(onClick: { send(.backClicked) }) { Icon(imageVector: arrowBackIcon, contentDescription: "Back") }
+        // Beside the list there is nothing to go back to see.
+        if !inColumns { IconButton(onClick: { send(.backClicked) }) { Icon(imageVector: arrowBackIcon, contentDescription: "Back") } }
     }, actions: {
         Box {
             IconButton(onClick: { open.value = true }) { Icon(imageVector: moreIcon, contentDescription: "More") }
