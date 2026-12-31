@@ -67,6 +67,11 @@ public struct PanePresenter: Presenter, Instantiable {
             StartedEffect(terminal.id) { await copyWhatProgramsCopy(in: terminal, from: rex, to: copier) }
         }
 
+        // A terminal that was here and is closed, from this app or another, has nothing more to show: leave its page.
+        let wasHere = rememberRetained { mutableStateOf(false) }
+        if terminal != nil { StartedEffect("here") { wasHere.value = true } }
+        if terminal == nil, wasHere.value, case .connected = link { StartedEffect("closed") { navigator.back() } }
+
         // Sending goes on without this page; only what reads the screen after it, and the scrolls that wait, are the page's.
         if let terminal {
             LifecycleStartEffect(terminal.id) {

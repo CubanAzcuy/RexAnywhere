@@ -56,6 +56,20 @@ final class PresenterTests: XCTestCase {
         XCTAssertEqual(rex.pressed, ["2"])
     }
 
+    func testPane_leavesWhenItsTerminalIsClosed_andNotBeforeItWasSeen() async throws {
+        rex.link = .connected("x")
+        let screen = PresenterTester { [rex, toaster] in PanePresenter(key: Pane(terminalId: "b1"), rex: rex, toaster: toaster, copier: Copier(), sender: TerminalSender(rex: rex, toaster: toaster)) }
+        try await screen.settle()
+        XCTAssertEqual(screen.navigator.calls, [])
+        rex.snapshot = work
+        try await screen.state { $0.terminal != nil }
+        try await screen.settle()
+        rex.snapshot = RexSnapshot()
+        try await screen.state { $0.terminal == nil }
+        try await screen.settle()
+        XCTAssertEqual(screen.navigator.calls, [.back])
+    }
+
     func testPane_aReplyIsSentOnce_andTheDraftIsEmptied() async throws {
         rex.snapshot = work
         rex.link = .connected("x")
