@@ -20,6 +20,8 @@ public func runRexAnywhere() -> Never {
         .option("server", placeholder: "ADDRESS", help: "The Rex server to connect to: host:port, an https address, or unix:// and the path of its socket. Saved for the next time. Without it: the server used last, else the Rex this terminal runs in.")
         .option("data", placeholder: "FOLDER", help: "Where the terminal keeps its saved servers. It has a folder of its own by default, and never uses the desktop app's.")
         .flag("read-only", help: "Only look: nothing is typed, sent, started or closed on the server.")
+    // The screen is drawn on standard output: the connection's log lines would land on top of it.
+    logSink = { _ in }
     runTerminal(options, fullscreen: true) { options in
         let terminal = LocalTerminal.current
         let made = remember { makeWiring(server: options["server"], dataFolder: options["data"], readOnly: options.has("read-only")) }
