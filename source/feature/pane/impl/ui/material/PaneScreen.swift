@@ -297,7 +297,7 @@ private func ReplyRow(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     }
 }
 
-/// The paperclip: pictures through the system's photo picker, other files through its document picker. Neither needs a permission.
+/// The paperclip: a photo through the camera app, pictures through the system's photo picker, other files through its document picker. None needs a permission.
 @Composable
 private func AttachButton(_ isEnabled: Bool, _ send: EventSink<PaneEvent>) {
     let open = remember { mutableStateOf(false) }
@@ -305,11 +305,22 @@ private func AttachButton(_ isEnabled: Bool, _ send: EventSink<PaneEvent>) {
     let photos = rememberPlatformLauncher(ActivityResultContracts.PickMultipleVisualMedia(maxItems: 10),
                                           onError: { send(.pickFailed($0.message)) }) { sendPicked($0, to: send) }
     let files = rememberPlatformLauncher(OpenMultipleDocuments(), onError: { send(.pickFailed($0.message)) }) { sendPicked($0, to: send) }
+    // Where the camera writes. It is saved, so that the picture is still found when Android ended the app behind the camera.
+    let place = rememberSaveable { mutableStateOf("") }
+    let camera = rememberPlatformLauncher(ActivityResultContracts.TakePicture(),
+                                          onError: { send(.pickFailed(cameraFailure($0))) }) { if $0 { sendPicked([place.value], to: send) } }
+    // Linux has no camera of this kind.
+    let takesPhotos = remember { mutableStateOf(false) }
+    LaunchedEffect(true) { _ in takesPhotos.value = await PlatformBridge.shared.isAvailable("camera.takePicture") }
     Box {
         IconButton(onClick: { open.value = true }, modifier: Modifier.empty.width(40).height(56), enabled: isEnabled) {
             Icon(imageVector: attachIcon, contentDescription: "Attach")
         }
         DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
+            if takesPhotos.value {
+                DropdownMenuItem(text: { Text("Take Photo", size: 16) }, onClick: { open.value = false; takePhoto(with: camera, into: place, send) },
+                                 leadingIcon: { Icon(imageVector: cameraIcon, contentDescription: nil) })
+            }
             DropdownMenuItem(text: { Text("Photos", size: 16) }, onClick: { open.value = false; photos.launch(.imageOnly) },
                              leadingIcon: { Icon(imageVector: photoIcon, contentDescription: nil) })
             DropdownMenuItem(text: { Text("Files", size: 16) }, onClick: { open.value = false; files.launch(["*/*"]) },
