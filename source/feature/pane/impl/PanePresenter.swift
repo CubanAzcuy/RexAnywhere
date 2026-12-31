@@ -219,6 +219,9 @@ public struct PanePresenter: Presenter, Instantiable {
     /// The reader wants what is above the list: a program that keeps its history is scrolled, a shell's is read from the server.
     private func fetchEarlier(of terminal: RexTerminal, _ reading: Reading) {
         if reading.modes.value.scrollsItsHistory {
+            // On its way to the newest text the list is short and its top shows: that is not a wish for older text, and a scroll
+            // behind the jump would end it (`LatestChase`).
+            guard !sender.waiting(for: terminal.id).contains(where: \.what.isJump) else { return }
             let modes = reading.modes.value
             let next = reading.scrollback.value.asking(byArrows: !modes.reportsMouse && modes.alternateScroll)
             reading.scrollback.value = next

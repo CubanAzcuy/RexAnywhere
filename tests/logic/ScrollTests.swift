@@ -111,6 +111,16 @@ final class ScrollPresenterTests: XCTestCase {
         XCTAssertEqual(rex.scrolled, [500, 500, 500])
     }
 
+    /// On the way to the newest text the list is short, and its top shows: seen on the Mac to end the jump at the first turn.
+    func testTheTopShowingDuringLatest_asksForNothing_andTheJumpGoesOn() async throws {
+        let screen = try await history()
+        rex.screensAfterScroll = [page(200), page(300)]
+        screen.send(.latestClicked)
+        screen.send(.topReached)
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertEqual(rex.scrolled, [500, 500, 500])
+    }
+
     func testReachingTheTop_sendsOnePage_andPutsItAbove() async throws {
         let screen = try await history()
         rex.typingDelay = .milliseconds(50)
