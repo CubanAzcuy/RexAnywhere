@@ -1,6 +1,7 @@
 import CorePresenter
 import CorePrompts
 import CoreRex
+import CoreUI
 import DataRexApi
 import Foundation
 import SafeDI
@@ -202,7 +203,7 @@ public final class TerminalSender: Instantiable {
     /// With the page gone, the message says which terminal it is about.
     private func tell(_ error: Error, about terminal: RexTerminal) {
         guard let why = problem(error) else { return }
-        let title = [terminal.title, terminal.label, terminal.program].first { !$0.isEmpty } ?? "Terminal"
+        let title = terminalTitle(terminal)
         toaster.show(pages[terminal.id] == nil ? "\(title): \(why)" : why)
     }
 }

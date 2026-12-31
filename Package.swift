@@ -84,7 +84,7 @@ let package = Package(
         module("DataAlerts", "source/data/alerts", ["DataRexApi", "DataServersApi", "CoreUI", runtime, safeDI]),
     ] + feature("Servers", "source/feature/servers", impl: ["FeatureSessionsApi"])
       + feature("Sessions", "source/feature/sessions", impl: ["FeaturePaneApi", "FeatureNewTerminalApi", "FeatureServersApi"])
-      + feature("Pane", "source/feature/pane", api: ["DataRexApi"], impl: ["CorePrompts"] + (isTestingLogic ? [] : [platformBridge]))
+      + feature("Pane", "source/feature/pane", api: ["DataRexApi"], impl: ["CorePrompts"] + (isTestingLogic ? ["CoreUI"] : [platformBridge]))
       + feature("NewTerminal", "source/feature/newterminal", impl: ["FeaturePaneApi"]) + [
         // swift-multiplatform module: new ones come above this line
         module("SharedApp", "source/app", everything + ["CoreUI", ui, runtime, safeDI, navigation, navigationUI, platformBridge]),
