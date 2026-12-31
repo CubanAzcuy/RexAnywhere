@@ -14,7 +14,9 @@ final class LinuxTlsTests: XCTestCase {
     }
 
     func testAWordGoesThereAndBackOverTls() async throws {
-        let url = try XCTUnwrap(URL(string: try echo))
+        // On its own line: thrown inside XCTUnwrap's argument, Linux's XCTest counts the skip as a failure.
+        let echo = try echo
+        let url = try XCTUnwrap(URL(string: echo))
         let address = WebSocketAddress(.network(host: try XCTUnwrap(url.host), port: url.port ?? 443, isSecure: true), path: url.path.isEmpty ? "/" : url.path)
         let socket = try await PlatformWebSockets().open(address, subprotocol: "", isCompressed: false)
         try socket.send(.text("hello"))
