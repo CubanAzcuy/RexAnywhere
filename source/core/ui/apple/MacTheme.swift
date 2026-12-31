@@ -4,7 +4,7 @@ import Foundation
 import SwiftMultiplatform
 import SwiftMultiplatformRuntime
 
-/// The colours of the Mac's window, sampled from Rex's own (docs/design/ref-15.png). The sidebar follows the appearance; the panel is the
+/// The colours of the Mac's window, sampled from Rex's own. The sidebar follows the appearance; the panel is the
 /// terminal's and always dark, with the server theme's ground and text when it says them.
 public struct MacColors {
     public var sidebarTop, sidebarBottom, selected, selectedEdge, hovered, heading, title, titleOn, place, symbol: Color

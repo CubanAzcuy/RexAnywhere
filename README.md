@@ -3,6 +3,10 @@
 A client for [Rex](https://www.superlogical.com/rex), the terminal server, written with Swift Multiplatform: the same app for iPhone, iPad, Mac, Android
 and Linux. It speaks Rex's own protocol to your server and to nothing else.
 
+> [!WARNING]
+> **Vibe coded and highly experimental.** Almost all of this code was written by AI, directed by one person. It is not ready for real products:
+> expect bugs, missing parts and changes that break your code without notice.
+
 - **Sessions:** every session, tab and terminal on the server, with what each program says it is doing, kept up to date by the server's events.
 - **A terminal:** the end of what it shows, as text. A question with numbered answers becomes buttons; a row of keys has what a phone's keyboard lacks.
 - **Reply:** type and send; the text goes in as a paste and Enter follows.
@@ -116,3 +120,7 @@ the word `hello` and nothing else.
 
 Ideas for the screens come from [ColliePWA](https://github.com/AltanS/collie) (MIT), [Rexling](https://github.com/shulhi/rexling) and
 [RexPocket](https://github.com/leizhiyuan/rexpocket); no code of theirs is in here. Not an official Rex project.
+
+## License
+
+[Apache License 2.0](LICENSE). Not made or endorsed by the makers of Rex. The JetBrains Mono font has [its own license](platform/android/app/src/main/assets/fonts/JetBrainsMono-LICENSE.txt).
