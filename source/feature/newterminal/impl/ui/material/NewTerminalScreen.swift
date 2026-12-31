@@ -10,7 +10,7 @@ func NewTerminalScreen(_ screen: Screen<NewTerminalState, NewTerminalEvent>) {
     let state = screen.state, send = screen.eventSink
     let plain = KeyboardOptions(capitalization: .none, autoCorrectEnabled: false)
     let colors = MaterialThemeValues.colorScheme
-    Scaffold(topBar: { AppTopBar(state.sessionId == nil ? "New session" : "New tab", onBack: { send(.backClicked) }) }) { bars in
+    Scaffold(topBar: { AppTopBar(state.sessionId == nil ? "New Session" : "New Tab", onBack: { send(.backClicked) }) }) { bars in
         Column(Modifier.empty.fillMaxSize().padding(bars).imePadding().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max: 640).padding(start: 16, top: 4, end: 16, bottom: 24),
                verticalArrangement: .spacedBy(20)) {
             if state.sessionId == nil {
