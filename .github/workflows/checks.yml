@@ -1,0 +1,103 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to a pull request makes its older run pointless. A run on main goes on.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The libraries are the ones Package.resolved names, as someone who clones the app gets them.
+jobs:
+  apple:
+    name: Tests on macOS, build for iOS
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tests of the logic
+        run: COMPOSE_PLATFORM=none swift test -j 3
+      - name: Tests of the terminal app
+        if: ${{ !cancelled() }}
+        run: COMPOSE_PLATFORM=terminal swift test -j 3 --scratch-path .build/terminal
+      - name: Build for iOS
+        if: ${{ !cancelled() }}
+        run: |
+          xcodebuild -project platform/ios/RexAnywhere.xcodeproj -scheme RexAnywhere -destination 'generic/platform=iOS' \
+            -skipPackagePluginValidation -skipMacroValidation -quiet CODE_SIGNING_ALLOWED=NO build
+
+  linux:
+    name: Tests and build on Linux
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: app
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CubanAzcuy/swift-multiplatform-tools
+          path: swift-multiplatform-tools
+          persist-credentials: false
+      - run: swift-multiplatform-tools/Linux/get-swift.sh
+      # What `swift-multiplatform linux check` asks for to build, and zlib for the app's WebSocket.
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build pkg-config unzip fonts-noto-core libfontconfig-dev libfreetype-dev libssl-dev libcurl4-openssl-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libwayland-dev libxkbcommon-dev libsqlite3-dev \
+            libegl-dev libgles-dev libgl-dev libdbus-1-dev libibus-1.0-dev libudev-dev libdecor-0-dev zlib1g-dev
+      # Each script checks the SHA-256 of what it downloads.
+      - name: Get Skia and SDL
+        run: |
+          swift-multiplatform-tools/Linux/get-skia.sh
+          swift-multiplatform-tools/Linux/get-sdl.sh
+      # The app's tests, a release build and its screens drawn.
+      - name: Test and build the app
+        working-directory: app
+        run: ../swift-multiplatform-tools/swift-multiplatform linux test
+      - name: Tests of the terminal app
+        if: ${{ !cancelled() }}
+        working-directory: app
+        run: COMPOSE_PLATFORM=terminal swift test --scratch-path .build/terminal
+      - name: The test log, if they failed
+        if: failure()
+        run: tail -n 200 app/.build/compose-linux-test.log || true
+
+  android:
+    name: Build for Android
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      # The NDK the libraries are developed with.
+      ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/30.0.16248370
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: app
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CubanAzcuy/swift-multiplatform-tools
+          path: swift-multiplatform-tools
+          persist-credentials: false
+      - run: swift-multiplatform-tools/Linux/get-swift.sh
+      # Swift's Android SDK, with its checksum. The runner has the NDK, the Android SDK and Java.
+      - run: swift-multiplatform-tools/setup --yes
+      - name: Build
+        working-directory: app
+        run: ../swift-multiplatform-tools/swift-multiplatform android build
+      - name: The build log, if it failed
+        if: failure()
+        run: tail -n 200 app/.build/compose-android.log* || true
