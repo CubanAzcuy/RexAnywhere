@@ -180,4 +180,14 @@ final class PresenterTester<P: Presenter> {
     var screen: Screen<P.State, P.Event> { presenter.currentValue }
     var current: P.State { screen.state }
     func settle() async throws { try await Task.sleep(for: .milliseconds(100)) }
+
+    /// Waits until `isIt` holds, for something that happens away from the state, such as a call to the fake server. A fixed wait is not
+    /// enough there: on a busy machine the call can come later. If it never holds the test fails instead of hanging.
+    func until(file: StaticString = #filePath, line: UInt = #line, _ isIt: () -> Bool) async throws {
+        for _ in 0 ..< 600 {
+            if isIt() { return }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTFail("That did not happen.", file: file, line: line)
+    }
 }

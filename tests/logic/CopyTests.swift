@@ -98,6 +98,8 @@ final class CopyTests: XCTestCase {
         let screen = pane()
         screen.send(.typed("a"))
         screen.send(.keyClicked(TerminalKey("c")))
+        // The key waits behind the slow typing, so it is waited for rather than given a fixed time.
+        try await screen.until { rex.pressed == ["^C"] }
         try await screen.settle()
         XCTAssertEqual(toasts, [])
         XCTAssertEqual(rex.pressed, ["^C"])
