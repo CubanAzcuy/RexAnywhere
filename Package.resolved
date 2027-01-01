@@ -1,5 +1,5 @@
 {
-  "originHash" : "b977909694c48672a32bfa503240f9b3af6957186b2d4cc380432e279c42b3ad",
+  "originHash" : "f8b57945595299b8d53ac820db98d3d4cdacf04aa058f65802da49fc60f423b8",
   "pins" : [
     {
       "identity" : "safedi",
@@ -43,7 +43,7 @@
       "location" : "https://github.com/CubanAzcuy/swift-multiplatform-navigation.git",
       "state" : {
         "branch" : "main",
-        "revision" : "f64ca115807a1124c30a34b69f06f121f090a756"
+        "revision" : "7d44004d38edd7e2a07299850f1ce8baa0bffc0e"
       }
     },
     {
