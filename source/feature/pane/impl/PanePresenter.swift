@@ -52,7 +52,7 @@ public struct PanePresenter: Presenter, Instantiable {
                         // Another kind of screen, another history.
                         if was.scrollsItsHistory != read.scrollsItsHistory || was.isAlternateScreen != read.isAlternateScreen {
                             scrolledBack.value = 0
-                            scrollback.value = Scrollback()
+                            scrollback.value = scrollback.value.startingOver()
                         }
                     }
                     let back = scrolledBack.value

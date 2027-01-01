@@ -425,6 +425,14 @@ struct Scrollback: Hashable {
         return min(30, max(1, Int(rows / max(linesPerNotch, 0.5))))
     }
 
+    /// Another kind of screen, as when a program starts or ends: nothing is kept, and the list is a new one, so that where the reader was
+    /// in the old list does not hold in it. Left away from the end, the top of a program's one screen would ask for more by itself.
+    func startingOver() -> Scrollback {
+        var new = Scrollback()
+        new.history.generation = history.isEmpty ? history.generation : history.generation + 1
+        return new
+    }
+
     /// The reader is at the top of the list, and the program keeps the history.
     func asking(byArrows: Bool = false) -> Scrollback {
         var new = self

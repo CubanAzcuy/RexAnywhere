@@ -179,6 +179,21 @@ final class ScrollPresenterTests: XCTestCase {
         XCTAssertEqual(rex.scrolled, [-Scrollback.firstNotches, Scrollback.firstNotches + 50])
     }
 
+    /// The view follows the end again in a new list: a reader who had scrolled up in the shell is not at the top of the program's.
+    func testAProgramThatStartsOrEnds_makesANewList() async throws {
+        let screen = pane()
+        rex.screens["b1"] = "$ less"
+        let shell = try await screen.state { $0.rows.lines.map(\.text) == ["$ less"] }
+        rex.terminalModes["b1"] = agentModes
+        rex.screens["b1"] = page(100)
+        let program = try await screen.state { $0.scrollsHistory && $0.rows.lines.count == 21 }
+        XCTAssertGreaterThan(program.generation, shell.generation)
+        rex.terminalModes["b1"] = TerminalModes()
+        rex.screens["b1"] = "$ "
+        let after = try await screen.state { !$0.scrollsHistory && $0.rows.lines.count == 1 }
+        XCTAssertGreaterThan(after.generation, program.generation)
+    }
+
     func testAShell_keepsItsPageKeys_andIsNotScrolled() async throws {
         let screen = pane()
         try await screen.settle()
