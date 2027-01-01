@@ -258,3 +258,34 @@ final class LatestChaseTests: XCTestCase {
         XCTAssertNil(chase.next(page(1), isScrolledAgain: false, isInputWaiting: false))
     }
 }
+
+/// `seq 1 400 | less +G` in a terminal of 24 rows, as on the phone that said "44 back" while the list ended in "(END)".
+final class LessAtItsEndTests: XCTestCase {
+    private func less(back: Int) -> TerminalScreen {
+        plain((400 - back - 22 ... 400 - back).map { "\($0)" } + [back == 0 ? "(END)" : ":"])
+    }
+
+    func testReadingAlone_leavesNothingBack_inWhateverOrderTheScreensCome() {
+        let shell = plain(["$ seq 1 400 | less --mouse +G"])
+        // The modes can be late, so that the shell's screen is still read as the program's.
+        for before in [[], [shell], [plain([])], [plain((1 ... 23).map { "\($0)" } + [":"])]] {
+            var scrollback = Scrollback()
+            for screen in before + [less(back: 0), less(back: 0)] { scrollback = scrollback.readingProgram(screen, isAtEnd: true) }
+            XCTAssertEqual(scrollback.history.linesBack, 0)
+        }
+    }
+
+    func testThreeMoreAsksForEarlierRows_are44Back_andTheListStillEndsInEnd() {
+        var scrollback = Scrollback().readingProgram(less(back: 0), isAtEnd: true), back = 0, asked: [Int] = []
+        for _ in 1 ... 4 {
+            scrollback = scrollback.asking()
+            asked.append(scrollback.notches)
+            // The mouse wheel moves less by one line a notch.
+            back += scrollback.notches
+            scrollback = scrollback.readingProgram(less(back: back), isAtEnd: false)
+        }
+        XCTAssertEqual(asked, [Scrollback.firstNotches, 13, 13, 13])
+        XCTAssertEqual(scrollback.history.linesBack, 44)
+        XCTAssertEqual(rows(scrollback.history).suffix(2), ["400", "(END)"])
+    }
+}
