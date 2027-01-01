@@ -1,5 +1,5 @@
 {
-  "originHash" : "6195f0a05687f8c294ff14aa426bcc3f01b8e463ab1d04265b717e498cd2edc6",
+  "originHash" : "b977909694c48672a32bfa503240f9b3af6957186b2d4cc380432e279c42b3ad",
   "pins" : [
     {
       "identity" : "safedi",
@@ -25,7 +25,7 @@
       "location" : "https://github.com/CubanAzcuy/swift-multiplatform.git",
       "state" : {
         "branch" : "main",
-        "revision" : "9bb6e55c8c1c4a7832625c6f422ae37e2f16e901"
+        "revision" : "1ec699709dd3b2b6fa60e995eacbaab93f402643"
       }
     },
     {
@@ -43,7 +43,7 @@
       "location" : "https://github.com/CubanAzcuy/swift-multiplatform-navigation.git",
       "state" : {
         "branch" : "main",
-        "revision" : "a5998dd1820f3a15aca96dd07994449784455975"
+        "revision" : "f64ca115807a1124c30a34b69f06f121f090a756"
       }
     },
     {
@@ -52,7 +52,7 @@
       "location" : "https://github.com/CubanAzcuy/swift-multiplatform-platform.git",
       "state" : {
         "branch" : "main",
-        "revision" : "1fc68bc3821a207cd968427559d94114bc851dfe"
+        "revision" : "594887bec0dd68ab5a51969dc7a18a0f19667325"
       }
     },
     {
@@ -61,7 +61,7 @@
       "location" : "https://github.com/CubanAzcuy/swift-multiplatform-storage.git",
       "state" : {
         "branch" : "main",
-        "revision" : "a8868c7f5b85ce58cb94510665ad1de02b52667d"
+        "revision" : "59523877e7c4021d42cd9a49d026e6e4f8397db7"
       }
     },
     {
