@@ -10,3 +10,4 @@ platform/android/app/src/main/jniLibs/
 # Written for this computer by the editor tools
 .vscode/settings.json
 .sourcekit-lsp/
+.vscode/
