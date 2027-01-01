@@ -40,6 +40,7 @@ public struct SessionsPresenter: Presenter, Instantiable {
                 if let id = closingTerminalId.value, let terminal = rex.snapshot.terminal(id) { close(terminal) }
                 closingTerminalId.value = nil
             case .closeTerminalDismissed: closingTerminalId.value = nil
+            case .tabRenamed(let window, let sessionId, let label): rename(window, in: sessionId, to: label)
             case .serversClicked: navigator.push(Servers())
             }
         }
@@ -55,6 +56,12 @@ public struct SessionsPresenter: Presenter, Instantiable {
     private func close(_ session: RexSession) {
         Task { @MainActor in
             do { try await rex.close(session: session.id) } catch { if let problem = problem(error) { toaster.show(problem) } }
+        }
+    }
+
+    private func rename(_ window: RexWindow, in sessionId: String, to label: String) {
+        Task { @MainActor in
+            do { try await rex.rename(window: window, in: sessionId, to: label) } catch { if let problem = problem(error) { toaster.show(problem) } }
         }
     }
 

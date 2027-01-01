@@ -21,6 +21,8 @@ final class FakeRex: RexRepository {
     var started: [TerminalProgram] = [], startedIn: [String?] = [], labels: [String] = []
     /// Everything that would change the server, in the order it came.
     var writes: [String] = []
+    /// What a rename is answered with, when the server is to refuse it.
+    var refusal: RexFailure?
 
     var onChange: (() -> Void)?
     var link: RexLink { get { linkState.value } set { linkState.value = newValue; onChange?() } }
@@ -57,7 +59,19 @@ final class FakeRex: RexRepository {
         started.append(program); startedIn.append(sessionId); writes.append("new tab")
         return "new-in-\(sessionId)"
     }
-    func rename(window: RexWindow, in sessionId: String, to label: String) async throws { writes.append("rename") }
+    /// Does what the server does: the tab has the name, and so do its terminals.
+    func rename(window: RexWindow, in sessionId: String, to label: String) async throws {
+        writes.append("rename \(sessionId) \(window.id) \(label)")
+        if let refusal { throw refusal }
+        var next = snapshot
+        for s in next.sessions.indices where next.sessions[s].id == sessionId {
+            for w in next.sessions[s].windows.indices where next.sessions[s].windows[w].id == window.id {
+                next.sessions[s].windows[w].label = label
+                for t in next.sessions[s].windows[w].terminals.indices { next.sessions[s].windows[w].terminals[t].tabLabel = label }
+            }
+        }
+        snapshot = next
+    }
     func close(_ terminal: RexTerminal) async throws { closed.append(terminal.id); writes.append("close \(terminal.id)") }
     func close(session id: String) async throws { closed.append(id); writes.append("close \(id)") }
 }

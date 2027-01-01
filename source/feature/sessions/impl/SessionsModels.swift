@@ -37,5 +37,7 @@ public enum SessionsEvent: UiEvent {
     case closeTerminalClicked(RexTerminal)
     case closeTerminalConfirmed
     case closeTerminalDismissed
+    /// A new name for a tab; an empty one takes its name away.
+    case tabRenamed(RexWindow, sessionId: String, label: String)
     case serversClicked
 }

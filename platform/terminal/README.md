@@ -53,6 +53,7 @@ the password is saved in `servers.json`, which only its owner may read; the list
 | | Enter, →, Tab | Give the keys to the terminal's panel |
 | | `a` | Open the first terminal that needs you |
 | | `n`, `N` | A new tab in the selected session; a new session |
+| | `r` | Rename the selected tab, or the tab of the selected terminal: Enter renames, Esc leaves it |
 | | `x` | Close the selected terminal or session, after asking |
 | | `s` | The list of servers |
 | | Esc, Esc | Quit |
@@ -66,6 +67,9 @@ the password is saved in `servers.json`, which only its owner may read; the list
 | | Tab, Enter, Esc | Next field; start; back |
 | Servers | Enter, `d`, Tab | Connect; forget (after asking); list or field |
 | Anywhere | `^C` | Quit |
+
+A row is named as in the rest of the app: by its Rex tab's name, else the terminal's own, else its program's title. After a given
+name comes the task, so a long row loses the end of the task first. A split tab's name is on its own row, with the tasks under it.
 
 A window narrower than 80 columns shows one panel at a time: the tree, and after Enter the terminal; Esc goes back.
 
@@ -113,7 +117,7 @@ detail beside the list.
 
 ## What is not here yet
 
-- Uploading files, selecting and copying text (`PaneText`), quick replies, renaming a tab, the wrap switch.
+- Uploading files, selecting and copying text (`PaneText`), quick replies, the wrap switch.
 - Editing a saved server, and hidden fields for a proxy's user name and password.
 - Scrolling a full-screen program's own history (the wheel): PgUp reads what was already seen.
 - Notifications when a terminal waits (the desktop app's `DataAlerts`).

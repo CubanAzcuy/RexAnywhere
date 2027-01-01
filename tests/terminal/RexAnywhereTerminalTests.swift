@@ -78,12 +78,12 @@ final class RexAnywhereTerminalTests: XCTestCase {
         XCTAssertTrue(frame.contains("╭─ Den"), frame)
         XCTAssertTrue(frame.contains("1 needs you"), frame)
         XCTAssertTrue(frame.contains("! Fix the login") && frame.contains("blocked"), frame)
-        XCTAssertTrue(frame.contains("· shell"), frame)
+        XCTAssertTrue(frame.contains("· zsh"), frame)
 
         // The agent goes on working: an event of the server.
         world.rex.snapshot = work.updating(terminal: "b1") { $0.status = ProgramStatus(state: .working) }
         await screen.untilShows("● Fix the login")
-        XCTAssertFalse(screen.frame.contains("needs you"), screen.shape)
+        XCTAssertFalse(screen.frame.contains("1 needs you"), screen.shape)
 
         // A session with a split tab comes: the tab is a row with its terminals under it.
         let left = RexTerminal(id: "b3", sessionId: "s2", windowId: "w3", label: "left"), right = RexTerminal(id: "b4", sessionId: "s2", windowId: "w3", label: "right")
@@ -105,7 +105,7 @@ final class RexAnywhereTerminalTests: XCTestCase {
         XCTAssertTrue(screen.frame.contains("╭─ Fix the login"), screen.shape)
         screen.press(.down)
         await screen.untilShows("file.txt")
-        XCTAssertTrue(screen.frame.contains("╭─ shell") && screen.frame.contains("$ ls"), screen.shape)
+        XCTAssertTrue(screen.frame.contains("╭─ zsh") && screen.frame.contains("$ ls"), screen.shape)
         XCTAssertFalse(screen.frame.contains("hello from the agent"), screen.shape)
         // What the terminal shows next is read by itself.
         world.rex.screens["b2"] = "$ ls\nfile.txt\n$ make\nbuilt"
@@ -219,13 +219,13 @@ final class RexAnywhereTerminalTests: XCTestCase {
         screen.press(.down)
         await screen.untilShows("file.txt")
         screen.press(.character("x"))
-        await screen.untilShows("Close shell?")
+        await screen.untilShows("Close zsh?")
         screen.press(.character("n"))
-        await screen.untilGone("Close shell?")
+        await screen.untilGone("Close zsh?")
         await screen.aWhile()
         XCTAssertEqual(world.rex.closed, [])
         screen.press(.character("x"))
-        await screen.untilShows("Close shell?")
+        await screen.untilShows("Close zsh?")
         screen.press(.character("y"))
         await screen.until("the terminal b2 closed (closed: \(world.rex.closed))") { _ in world.rex.closed == ["b2"] }
         // The tree still has the keys.
@@ -274,6 +274,85 @@ final class RexAnywhereTerminalTests: XCTestCase {
         screen.close()
     }
 
+    // MARK: Tab names
+
+    func testRowsAreNamedByTheTab_withTheTaskBesideIt() async {
+        let build = RexTerminal(id: "b1", sessionId: "s1", windowId: "w1", title: "✳ Fix the login", program: "claude", tabLabel: "api")
+        let plain = RexTerminal(id: "b2", sessionId: "s1", windowId: "w2", label: "shell", program: "zsh", tabLabel: "Window 0a1b2c3d")
+        let tests = RexTerminal(id: "b3", sessionId: "s1", windowId: "w3", title: "Run the tests", program: "codex", tabLabel: "deploy")
+        let logs = RexTerminal(id: "b4", sessionId: "s1", windowId: "w3", program: "zsh", directory: "/srv/logs", tabLabel: "deploy")
+        let spare = RexTerminal(id: "b5", sessionId: "s1", windowId: "w4", label: "left", tabLabel: "Window 1234abcd")
+        let other = RexTerminal(id: "b6", sessionId: "s1", windowId: "w4", label: "right", tabLabel: "Window 1234abcd")
+        let windows = [RexWindow(id: "w1", label: "api", terminals: [build]), RexWindow(id: "w2", label: "Window 0a1b2c3d", terminals: [plain]),
+                       RexWindow(id: "w3", label: "deploy", terminals: [tests, logs]), RexWindow(id: "w4", label: "Window 1234abcd", terminals: [spare, other])]
+        let world = World(folder: folder, snapshot: RexSnapshot(sessions: [RexSession(id: "s1", label: "work", windows: windows)]))
+        let screen = world.screen()
+        await screen.untilShows("▾ work")
+        let frame = screen.frame
+        for row in ["api · Fix the login", "· zsh", "▸ deploy", "Run the tests", "/srv/logs", "▸ Tab", "left", "right"] {
+            XCTAssertTrue(frame.contains(row), "\(row)\n\(frame)")
+        }
+        XCTAssertFalse(frame.contains("Window 0a1b") || frame.contains("Window 1234") || frame.contains("deploy · "), frame)
+        screen.close()
+    }
+
+    func testATabIsRenamed_andEscapeLeavesItsName() async {
+        let world = World(folder: folder)
+        let screen = world.screen()
+        await screen.untilShows("hello from the agent")
+        screen.press(.down, .character("r"))
+        await screen.untilShows("Rename tab")
+        screen.type("nope")
+        screen.press(.escape)
+        await screen.untilGone("Rename tab")
+        await screen.aWhile()
+        XCTAssertEqual(world.rex.writes, [])
+        XCTAssertNil(screen.exitCode)
+
+        // Enter with nothing changed sends nothing either.
+        screen.press(.character("r"))
+        await screen.untilShows("Rename tab")
+        screen.press(.enter)
+        await screen.untilGone("Rename tab")
+        await screen.aWhile()
+        XCTAssertEqual(world.rex.writes, [])
+
+        // The tree has the keys again. A letter that is one of the tree's is only text in the field.
+        screen.press(.character("r"))
+        await screen.untilShows("Rename tab")
+        screen.type("nightly x")
+        screen.press(.tab, .up, .enter)
+        await screen.until("the tab w2 renamed (writes: \(world.rex.writes))") { _ in world.rex.writes == ["rename s1 w2 nightly x"] }
+        await screen.untilGone("Rename tab")
+        await screen.untilShows("· nightly x")
+
+        // The field starts with the name the tab has; an empty one takes it away.
+        screen.press(.character("r"))
+        await screen.untilShows("Rename tab")
+        screen.press(.control("u"), .enter)
+        await screen.until("the name taken away (writes: \(world.rex.writes))") { _ in world.rex.writes.last == "rename s1 w2 " }
+        await screen.untilShows("· zsh")
+
+        // A session's row has no tab.
+        screen.press(.home, .character("r"))
+        await screen.aWhile()
+        XCTAssertFalse(screen.frame.contains("Rename tab"), screen.shape)
+        screen.close()
+    }
+
+    func testARefusedRenameIsToldAtTheBottom() async {
+        let world = World(folder: folder)
+        world.rex.refusal = RexFailure(code: "conflict", message: "That name is not allowed.", status: 409)
+        let screen = world.screen()
+        await screen.untilShows("hello from the agent")
+        screen.press(.character("r"))
+        await screen.untilShows("Rename tab")
+        screen.type("api")
+        screen.press(.enter)
+        await screen.untilShows("That name is not allowed.")
+        screen.close()
+    }
+
     // MARK: The terminal the command runs in
 
     func testItsOwnTerminalIsNeverReadNorWrittenTo() async {
@@ -308,14 +387,14 @@ final class RexAnywhereTerminalTests: XCTestCase {
         let screen = world.screen(readOnly: true)
         await screen.untilShows("Do you want to proceed?")
         XCTAssertTrue(screen.frame.contains("read only"), screen.shape)
-        for key in ["n", "N", "x"] { screen.press(.character(Character(key))) }
+        for key in ["n", "N", "x", "r"] { screen.press(.character(Character(key))) }
         screen.press(.enter)
         await screen.untilShows("Read only: replies are off.")
         screen.type("1yes")
         screen.press(.enter, .control("k"), .pageUp, .pageDown)
         await screen.aWhile()
         XCTAssertEqual(world.rex.writes, [])
-        XCTAssertFalse(screen.frame.contains("New tab") || screen.frame.contains("Close") || screen.frame.contains("Send a key"), screen.shape)
+        XCTAssertFalse(screen.frame.contains("New tab") || screen.frame.contains("Rename tab") || screen.frame.contains("Close") || screen.frame.contains("Send a key"), screen.shape)
         screen.close()
     }
 
