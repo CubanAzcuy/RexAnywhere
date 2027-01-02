@@ -28,9 +28,16 @@ private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
     let state = screen.state, send = screen.eventSink
     // On a phone the scroll control would lie over the text, so there it stands in the row of the toggles.
     let isNarrow = LocalConfiguration.current.screenWidthDp < 600
+    // The bar, the toggles and the reply get the state without the terminal's text and what is typed, so that a read of the screen does not
+    // run them again, nor a typed letter any but the reply.
+    var chrome = state
+    (chrome.screen, chrome.rows, chrome.header, chrome.draft) = (.empty, .empty, .empty, "")
+    (chrome.rowBase, chrome.command) = (0, nil)
+    var reply = chrome
+    reply.draft = state.draft
     Surface(Modifier.empty.fillMaxSize(), color: paneColor, contentColor: Color(0xFFE6E6E6)) {
         Column(Modifier.empty.fillMaxSize()) {
-            PaneBar(state, send)
+            PaneBar(chrome, send)
             if LocalInColumns.current { HorizontalDivider(color: Color(0xFF3A3F4B)) }
             // The terminal and the question share what the bar and the keyboard leave, the question at most most of it.
             BoxWithConstraints(Modifier.empty.weight(1).fillMaxWidth()) { space in
@@ -49,13 +56,13 @@ private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
             }
             Column(Modifier.empty.fillMaxWidth().background(barColor).navigationBarsPadding().imePadding()) {
                 if let upload = state.upload { UploadLine(upload) }
-                TrayToggles(state, showsScroll: isNarrow && state.scrollsHistory, send)
+                TrayToggles(chrome, showsScroll: isNarrow && state.scrollsHistory, send)
                 switch state.tray {
                 case .keys: KeyGrid(state.keys, send)
                 case .quick: QuickTray(state.quickGroups, send)
                 case .none: KeyRow(state.keys, send)
                 }
-                ReplyRow(state, send)
+                ReplyRow(reply, send)
             }
         }
     }
