@@ -137,52 +137,50 @@ struct MessageAssembler {
             case .ping: outputs.append(.reply(Frame(opcode: .pong, payload: frame.payload)))
             case .pong: break
             case .close:
-                let code = frame.payload.count >= 2
-                    ? Int(frame.payload[0]) << 8 | Int(frame.payload[1]) : 1005
-                outputs.append(
-                    .reply(Frame(opcode: .close, payload: Array(frame.payload.prefix(2))))
-                )
-                outputs.append(
-                    .closed(
-                        WebSocketClosed(
-                            code: code,
-                            reason: String(decoding: frame.payload.dropFirst(2), as: UTF8.self)
-                        )
-                    )
-                )
+                outputs += closing(frame)
                 buffer.removeFirst(used)
                 return outputs
             case .text, .binary, .continuation:
-                var whole = fragments ?? (frame.opcode, [], frame.isCompressed)
-                if frame.opcode == .continuation, fragments == nil {
-                    throw WebSocketClosed(
-                        code: 1002,
-                        reason: "the rest of a message that never began"
-                    )
-                }
-                whole.payload += frame.payload
-                if frame.isFinal {
-                    fragments = nil
-                    if whole.isCompressed {
-                        whole.payload = try PerMessageDeflate.inflate(
-                            whole.payload,
-                            limit: largestInflated
-                        )
-                    }
-                    outputs.append(
-                        .message(
-                            whole.opcode == .text
-                                ? .text(String(decoding: whole.payload, as: UTF8.self))
-                                : .binary(whole.payload)
-                        )
-                    )
-                } else {
-                    fragments = whole
-                }
+                if let message = try take(frame) { outputs.append(message) }
             }
         }
         buffer.removeFirst(used)
         return outputs
+    }
+
+    /// The server closes: its close frame is answered, and its code and reason are told.
+    private func closing(_ frame: Frame) -> [Output] {
+        let code = frame.payload.count >= 2
+            ? Int(frame.payload[0]) << 8 | Int(frame.payload[1]) : 1005
+        let closed = WebSocketClosed(
+            code: code,
+            reason: String(decoding: frame.payload.dropFirst(2), as: UTF8.self)
+        )
+        return [
+            .reply(Frame(opcode: .close, payload: Array(frame.payload.prefix(2)))),
+            .closed(closed)
+        ]
+    }
+
+    /// A data frame: the message it completes, or nil while more is to come.
+    private mutating func take(_ frame: Frame) throws -> Output? {
+        var whole = fragments ?? (frame.opcode, [], frame.isCompressed)
+        if frame.opcode == .continuation, fragments == nil {
+            throw WebSocketClosed(code: 1002, reason: "the rest of a message that never began")
+        }
+        whole.payload += frame.payload
+        guard frame.isFinal else {
+            fragments = whole
+            return nil
+        }
+        fragments = nil
+        if whole.isCompressed {
+            whole.payload = try PerMessageDeflate.inflate(whole.payload, limit: largestInflated)
+        }
+        return .message(
+            whole.opcode == .text
+                ? .text(String(decoding: whole.payload, as: UTF8.self)) : .binary(whole.payload)
+        )
     }
 }
 

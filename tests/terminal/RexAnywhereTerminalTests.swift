@@ -331,6 +331,30 @@ final class RexAnywhereTerminalTests: XCTestCase {
     // MARK: Tab names
 
     func testRowsAreNamedByTheTab_withTheTaskBesideIt() async {
+        let windows = namedAndUnnamedTabs()
+        let world = World(
+            folder: folder,
+            snapshot: RexSnapshot(sessions: [RexSession(id: "s1", label: "work", windows: windows)])
+        )
+        let screen = world.screen()
+        await screen.untilShows("▾ work")
+        let frame = screen.frame
+        for row in [
+            "api · Fix the login", "· zsh", "▸ deploy", "Run the tests", "/srv/logs", "▸ Tab",
+            "left", "right"
+        ] {
+            XCTAssertTrue(frame.contains(row), "\(row)\n\(frame)")
+        }
+        XCTAssertFalse(
+            frame.contains("Window 0a1b") || frame.contains("Window 1234")
+                || frame.contains("deploy · "),
+            frame
+        )
+        screen.close()
+    }
+
+    /// Tabs with a name and with Rex's own, with one terminal and with two.
+    private func namedAndUnnamedTabs() -> [RexWindow] {
         let build = RexTerminal(
             id: "b1",
             sessionId: "s1",
@@ -377,31 +401,12 @@ final class RexAnywhereTerminalTests: XCTestCase {
             label: "right",
             tabLabel: "Window 1234abcd"
         )
-        let windows = [
+        return [
             RexWindow(id: "w1", label: "api", terminals: [build]),
             RexWindow(id: "w2", label: "Window 0a1b2c3d", terminals: [plain]),
             RexWindow(id: "w3", label: "deploy", terminals: [tests, logs]),
             RexWindow(id: "w4", label: "Window 1234abcd", terminals: [spare, other])
         ]
-        let world = World(
-            folder: folder,
-            snapshot: RexSnapshot(sessions: [RexSession(id: "s1", label: "work", windows: windows)])
-        )
-        let screen = world.screen()
-        await screen.untilShows("▾ work")
-        let frame = screen.frame
-        for row in [
-            "api · Fix the login", "· zsh", "▸ deploy", "Run the tests", "/srv/logs", "▸ Tab",
-            "left", "right"
-        ] {
-            XCTAssertTrue(frame.contains(row), "\(row)\n\(frame)")
-        }
-        XCTAssertFalse(
-            frame.contains("Window 0a1b") || frame.contains("Window 1234")
-                || frame.contains("deploy · "),
-            frame
-        )
-        screen.close()
     }
 
     func testATabIsRenamed_andEscapeLeavesItsName() async {

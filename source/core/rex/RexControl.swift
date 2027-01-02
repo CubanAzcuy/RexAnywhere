@@ -154,62 +154,7 @@ public final class RexControl: @unchecked Sendable {
                 guard case .text(let text) = message, let json = JSONValue(parsing: text) else {
                     continue
                 }
-                switch json["type"].string {
-                case "welcome":
-                    guard json["protocol"].string == "rex.control.v1" else {
-                        throw RexConnectionError.notRex(
-                            "it speaks \(json["protocol"].string ?? "something else")"
-                        )
-                    }
-                    let client = json["client"]
-                    take(&welcomed)?.resume(
-                        returning: RexWelcome(
-                            clientId: client["id"].string,
-                            reconnectToken: client["reconnect_token"].string,
-                            apiRevision: json["api_revision"].int ?? 0,
-                            maxMessageBytes: json["limits"]["max_message_bytes"].int ?? 65536,
-                            isResumed: client["resumed"].bool ?? false
-                        )
-                    )
-                case "response":
-                    guard let id = json["id"].string,
-                        let asker = lock.withLock({ waiting.removeValue(forKey: id) })
-                    else { continue }
-                    let error = json["error"]
-                    if error.isNull {
-                        asker.resume(returning: (json["seq"].int ?? 0, json["payload"]))
-                    } else {
-                        asker.resume(
-                            throwing: RexFailure(
-                                code: error["code"].string ?? "internal",
-                                message: error["message"].string ?? "",
-                                status: error["status"].int ?? 500
-                            )
-                        )
-                    }
-                case "event":
-                    let seq = json["seq"].int ?? 0, event = json["payload"]
-                    if event["type"].string == "session_event" {
-                        let inner = event["payload"]["event"]
-                        eventsOut.yield(
-                            RexEvent(
-                                seq: seq,
-                                type: inner["type"].string ?? "",
-                                payload: inner["payload"],
-                                sessionId: event["payload"]["session_id"].string
-                            )
-                        )
-                    } else {
-                        eventsOut.yield(
-                            RexEvent(
-                                seq: seq,
-                                type: event["type"].string ?? "",
-                                payload: event["payload"]
-                            )
-                        )
-                    }
-                default: break  // a newer server's kind of message
-                }
+                try handle(json)
             }
         } catch let closed as WebSocketClosed {
             reason = .closed(code: closed.code, reason: closed.reason)
@@ -225,6 +170,71 @@ public final class RexControl: @unchecked Sendable {
         welcomed?.resume(throwing: reason)
         for asker in askers { asker.resume(throwing: reason) }
         eventsOut.finish()
+    }
+
+    /// One of the server's messages: the welcome, the answer to a call, or an event.
+    private func handle(_ json: JSONValue) throws {
+        switch json["type"].string {
+        case "welcome": try welcome(json)
+        case "response": answer(json)
+        case "event": publish(json)
+        default: break  // a newer server's kind of message
+        }
+    }
+
+    private func welcome(_ json: JSONValue) throws {
+        guard json["protocol"].string == "rex.control.v1" else {
+            throw RexConnectionError.notRex(
+                "it speaks \(json["protocol"].string ?? "something else")"
+            )
+        }
+        let client = json["client"]
+        take(&welcomed)?.resume(
+            returning: RexWelcome(
+                clientId: client["id"].string,
+                reconnectToken: client["reconnect_token"].string,
+                apiRevision: json["api_revision"].int ?? 0,
+                maxMessageBytes: json["limits"]["max_message_bytes"].int ?? 65536,
+                isResumed: client["resumed"].bool ?? false
+            )
+        )
+    }
+
+    private func answer(_ json: JSONValue) {
+        guard let id = json["id"].string,
+            let asker = lock.withLock({ waiting.removeValue(forKey: id) })
+        else { return }
+        let error = json["error"]
+        if error.isNull {
+            asker.resume(returning: (json["seq"].int ?? 0, json["payload"]))
+        } else {
+            asker.resume(
+                throwing: RexFailure(
+                    code: error["code"].string ?? "internal",
+                    message: error["message"].string ?? "",
+                    status: error["status"].int ?? 500
+                )
+            )
+        }
+    }
+
+    private func publish(_ json: JSONValue) {
+        let seq = json["seq"].int ?? 0, event = json["payload"]
+        if event["type"].string == "session_event" {
+            let inner = event["payload"]["event"]
+            eventsOut.yield(
+                RexEvent(
+                    seq: seq,
+                    type: inner["type"].string ?? "",
+                    payload: inner["payload"],
+                    sessionId: event["payload"]["session_id"].string
+                )
+            )
+        } else {
+            eventsOut.yield(
+                RexEvent(seq: seq, type: event["type"].string ?? "", payload: event["payload"])
+            )
+        }
     }
 
     private func take<T>(_ value: inout T?) -> T? {

@@ -32,32 +32,7 @@ public struct PaneTextPresenter: Presenter, Instantiable {
         let own = remember(id) { computedStateOf { rex.snapshot.terminal(id) } }
         let terminal = own.value, wanted = mode.value
 
-        if let terminal {
-            StartedEffect(terminal.id) {
-                await copyWhatProgramsCopy(in: terminal, from: rex, to: copier)
-            }
-            if case .connected = rex.link {
-                StartedEffect(wanted) {
-                    guard read.value?.mode != wanted else { return }
-                    failure.value = ""
-                    do {
-                        // Links are looked for in the unwrapped text, where one that was wrapped is whole.
-                        let unwrapped = try await rex.text(of: terminal, unwrapped: true)
-                        let text = wanted == .unwrapped
-                            ? unwrapped : try await rex.text(of: terminal, unwrapped: false)
-                        if !Task.isCancelled {
-                            read.value = ReadText(
-                                mode: wanted,
-                                text: text,
-                                links: findLinks(in: unwrapped)
-                            )
-                        }
-                    } catch {
-                        if let why = problem(error) { failure.value = why }
-                    }
-                }
-            }
-        }
+        if let terminal { ReadWhenShown(terminal, wanted, read, failure) }
 
         // Without a link or without the terminal nothing is read, so the page says why instead of waiting.
         let unreadable =
@@ -95,6 +70,40 @@ public struct PaneTextPresenter: Presenter, Instantiable {
             ),
             eventSink
         )
+    }
+
+    /// Reads the terminal's text once for each way it is wanted.
+    @Composable
+    private func ReadWhenShown(
+        _ terminal: RexTerminal,
+        _ wanted: TextMode,
+        _ read: MutableState<ReadText?>,
+        _ failure: MutableState<String>
+    ) {
+        StartedEffect(terminal.id) {
+            await copyWhatProgramsCopy(in: terminal, from: rex, to: copier)
+        }
+        if case .connected = rex.link {
+            StartedEffect(wanted) {
+                guard read.value?.mode != wanted else { return }
+                failure.value = ""
+                do {
+                    // Links are looked for in the unwrapped text, where one that was wrapped is whole.
+                    let unwrapped = try await rex.text(of: terminal, unwrapped: true)
+                    let text = wanted == .unwrapped
+                        ? unwrapped : try await rex.text(of: terminal, unwrapped: false)
+                    if !Task.isCancelled {
+                        read.value = ReadText(
+                            mode: wanted,
+                            text: text,
+                            links: findLinks(in: unwrapped)
+                        )
+                    }
+                } catch {
+                    if let why = problem(error) { failure.value = why }
+                }
+            }
+        }
     }
 }
 

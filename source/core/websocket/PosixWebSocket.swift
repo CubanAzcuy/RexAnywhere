@@ -60,35 +60,41 @@ public struct PosixWebSockets: WebSocketDialer {
                 offersCompression: isCompressed
             )
             try transport.send(handshake.request)
-            var received: [UInt8] = []
-            while true {
-                guard let bytes = try transport.receive(timeoutMs: timeoutMs) else {
-                    throw WebSocketError.cannotConnect("no answer")
-                }
-                guard !bytes.isEmpty else {
-                    throw WebSocketError.cannotConnect("the server closed the connection")
-                }
-                received += bytes
-                if let answer = try handshake.answer(in: received) {
-                    if isCompressed {
-                        logLine(
-                            "\(address.path): compression \(answer.isCompressed ? "on" : "off")"
-                        )
-                    }
-                    return PosixWebSocket(
-                        transport,
-                        alreadyReceived: answer.rest,
-                        isCompressed: answer.isCompressed
-                    )
-                }
-                guard received.count < 65536 else {
-                    throw WebSocketError.notAWebSocket("the answer has no end")
-                }
+            let answer = try answer(to: handshake, on: transport, timeoutMs)
+            if isCompressed {
+                logLine("\(address.path): compression \(answer.isCompressed ? "on" : "off")")
             }
+            return PosixWebSocket(
+                transport,
+                alreadyReceived: answer.rest,
+                isCompressed: answer.isCompressed
+            )
         } catch {
             transport.hangUp()
             transport.release()
             throw error
+        }
+    }
+
+    /// Reads until the server's answer to the handshake is whole.
+    private static func answer(
+        to handshake: Handshake,
+        on transport: any ByteTransport,
+        _ timeoutMs: Int32
+    ) throws -> Handshake.Answer {
+        var received: [UInt8] = []
+        while true {
+            guard let bytes = try transport.receive(timeoutMs: timeoutMs) else {
+                throw WebSocketError.cannotConnect("no answer")
+            }
+            guard !bytes.isEmpty else {
+                throw WebSocketError.cannotConnect("the server closed the connection")
+            }
+            received += bytes
+            if let answer = try handshake.answer(in: received) { return answer }
+            guard received.count < 65536 else {
+                throw WebSocketError.notAWebSocket("the answer has no end")
+            }
         }
     }
 }
