@@ -113,6 +113,13 @@ What the desktop has to bring:
 `REX_TLS_ECHO=wss://echo.websocket.org COMPOSE_PLATFORM=none swift test --filter LinuxTls` checks `https` against public servers; it sends
 the word `hello` and nothing else.
 
+## Code style
+
+The lint and format checks are shared with our other repositories, in
+[swift-multiplatform-tools](https://github.com/CubanAzcuy/swift-multiplatform-tools): put it beside this repository and run
+`../swift-multiplatform-tools/lint/check.sh`; `check.sh fix` fixes what it can. `.swift-format` and `.swiftlint.yml` here are copies
+of the shared ones: change them there.
+
 ## Where things are
 
 | Folder | |
