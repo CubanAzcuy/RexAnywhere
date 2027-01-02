@@ -1,0 +1,20 @@
+source/core/ui/apple/Buttons.swift:ParameterOrder:'RoundButton': modifier should be the first optional parameter
+source/core/ui/apple/MacTheme.swift:ParameterOrder:'MacPromptCard': required parameter 'options' comes after optional ones
+source/core/ui/apple/MacTheme.swift:ParameterOrder:'MacPromptCard': required parameter 'question' comes after optional ones
+source/core/ui/apple/PaneControls.swift:ModifierWithoutDefault:'KeyCapButton': give modifier a default, = .empty
+source/core/ui/apple/PaneControls.swift:ModifierWithoutDefault:'OutlineButton': give modifier a default, = .empty
+source/core/ui/apple/PaneControls.swift:ParameterOrder:'PromptCard': required parameter 'options' comes after optional ones
+source/core/ui/apple/PaneControls.swift:ParameterOrder:'PromptCard': required parameter 'question' comes after optional ones
+source/core/ui/apple/TerminalView.swift:ModifierWithoutDefault:'TerminalList': give modifier a default, = .empty
+source/core/ui/apple/TerminalView.swift:ModifierWithoutDefault:'TerminalRow': give modifier a default, = .empty
+source/core/ui/material/TerminalView.swift:ModifierWithoutDefault:'TerminalList': give modifier a default, = .empty
+source/core/ui/material/TerminalView.swift:ModifierWithoutDefault:'TerminalRow': give modifier a default, = .empty
+source/core/ui/material/TerminalView.swift:ModifierWithoutDefault:'TerminalView': give modifier a default, = .empty
+source/feature/pane/impl/ui/apple/AttachButton.apple.swift:ParameterOrder:'AttachButton': required parameter 'send' comes after optional ones
+source/feature/pane/impl/ui/apple/PaneScreen.apple.swift:ModifierWithoutDefault:'BlankTerminalHint': give modifier a default, = .empty
+source/feature/pane/impl/ui/apple/ScrollControl.apple.swift:ModifierWithoutDefault:'ScrollControl': give modifier a default, = .empty
+source/feature/pane/impl/ui/material/PaneScreen.swift:ModifierWithoutDefault:'KeyCap': give modifier a default, = .empty
+source/feature/pane/impl/ui/material/PaneScreen.swift:ModifierWithoutDefault:'QuickButton': give modifier a default, = .empty
+source/feature/pane/impl/ui/material/PaneScreen.swift:ModifierWithoutDefault:'ScrollControl': give modifier a default, = .empty
+source/feature/pane/impl/ui/material/PaneScreen.swift:ModifierWithoutDefault:'ScrollRow': give modifier a default, = .empty
+source/feature/pane/impl/ui/material/PaneTextScreen.swift:ModifierWithoutDefault:'LinksPanel': give modifier a default, = .empty
