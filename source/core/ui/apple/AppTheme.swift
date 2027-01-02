@@ -30,7 +30,7 @@ public func LightStatusBar() {
 @Composable
 public func TerminalStatusBar() -> Color? {
     #if !targetEnvironment(macCatalyst)
-    if LocalAppColumn.current == .detail { return LocalColorScheme.current.groupedBackground }
+        if LocalAppColumn.current == .detail { return LocalColorScheme.current.groupedBackground }
     #endif
     LightStatusBar()
     return nil

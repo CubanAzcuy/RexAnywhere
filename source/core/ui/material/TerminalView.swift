@@ -7,8 +7,16 @@ import SwiftMultiplatformRuntime
 /// at the end unless the reader has scrolled up, and then a button leads back. Near the top it asks for more, which is put above without
 /// moving what is read. Wrapping, lines that only pad or rule the server's wider terminal are fitted to the phone first.
 @Composable
-public func TerminalView(_ history: TerminalHistory, wraps: Bool, _ modifier: Modifier, onTopReached: @escaping () -> Void = {},
-                         onEndReached: @escaping () -> Void = {}, onFollowingChanged: @escaping (Bool) -> Void = { _ in }, hasEndButton: Bool = true, onLongPress: (() -> Void)? = nil) {
+public func TerminalView(
+    _ history: TerminalHistory,
+    wraps: Bool,
+    _ modifier: Modifier,
+    onTopReached: @escaping () -> Void = {},
+    onEndReached: @escaping () -> Void = {},
+    onFollowingChanged: @escaping (Bool) -> Void = { _ in },
+    hasEndButton: Bool = true,
+    onLongPress: (() -> Void)? = nil
+) {
     let screen = history.rows, count = screen.lines.count
     let list = rememberLazyListState()
     let sideways = rememberScrollState()
@@ -21,7 +29,10 @@ public func TerminalView(_ history: TerminalHistory, wraps: Bool, _ modifier: Mo
         place.wasAway = false
     } else if history.base != place.base, !follows.value {
         let above = place.owesPage ? max(0, list.layoutInfo.visibleItemsInfo.count - 1) : 0
-        list.requestScrollToItem(max(0, list.firstVisibleItemIndex + place.base - history.base - above), scrollOffset: list.firstVisibleItemScrollOffset)
+        list.requestScrollToItem(
+            max(0, list.firstVisibleItemIndex + place.base - history.base - above),
+            scrollOffset: list.firstVisibleItemScrollOffset
+        )
         place.owesPage = false
     }
     place.base = history.base
@@ -30,13 +41,15 @@ public func TerminalView(_ history: TerminalHistory, wraps: Bool, _ modifier: Mo
     let atEndState = remember { computedStateOf { !list.canScrollForward } }
     let atTopState = remember { computedStateOf { !list.canScrollBackward } }
     let heightState = remember { computedStateOf { list.layoutInfo.viewportSize.height } }
-    let scrolling = scrollingState.value, atEnd = atEndState.value, scrolls = !atTopState.value || !atEnd
+    let scrolling = scrollingState.value, atEnd = atEndState.value,
+        scrolls = !atTopState.value || !atEnd
     // Only the reader's own scrolling says whether to stay at the end; new text must not.
     SideEffect {
         if scrolls, scrolling || place.wasScrolling {
             follows.value = atEnd
-            if !atEnd { place.wasAway = true }
-            else if place.wasAway {
+            if !atEnd {
+                place.wasAway = true
+            } else if place.wasAway {
                 place.wasAway = false
                 onEndReached()
             }
@@ -50,7 +63,12 @@ public func TerminalView(_ history: TerminalHistory, wraps: Bool, _ modifier: Mo
     LaunchedEffect(follows.value) { _ in onFollowingChanged(follows.value) }
     // Within about a screen of the top.
     let hasEarlier = history.hasEarlier
-    let nearTop = remember(hasEarlier) { computedStateOf { !follows.value && hasEarlier && list.firstVisibleItemIndex < max(1, list.layoutInfo.visibleItemsInfo.count) } }
+    let nearTop = remember(hasEarlier) {
+        computedStateOf {
+            !follows.value && hasEarlier
+                && list.firstVisibleItemIndex < max(1, list.layoutInfo.visibleItemsInfo.count)
+        }
+    }
     let isNearTop = nearTop.value
     LaunchedEffect(TerminalTop(isNear: isNearTop, rows: count, base: history.base)) { _ in
         if isNearTop { onTopReached() }
@@ -81,46 +99,107 @@ public func TerminalView(_ history: TerminalHistory, wraps: Bool, _ modifier: Mo
     let size: CGFloat = wraps ? 13 : 12
     // The font is 0.6 of its size wide.
     let columns = wraps ? Int((width.value - 24) / (size * fontScale * 0.6)) : 0
-    let longest = remember(screen.lines, wraps) { wraps ? 0 : screen.lines.reduce(0) { max($0, $1.text.unicodeScalars.count) } }
+    let longest = remember(screen.lines, wraps) {
+        wraps ? 0 : screen.lines.reduce(0) { max($0, $1.text.unicodeScalars.count) }
+    }
     let wide = max(width.value, CGFloat(longest) * size * 0.6 * fontScale + 32)
     // Room above the first row for the line that says more is coming.
     let room: CGFloat = history.isProgram || history.hasEarlier ? size * 1.32 * fontScale + 14 : 0
     let pull = remember { HistoryPull() }
     pull.notches.lineHeight = size * 1.32 * fontScale
-    pull.pulled = history.hasEarlier ? {
-        follows.value = false
-        if !list.canScrollBackward { place.owesPage = true }
-        onTopReached()
-    } : nil
-    Box(modifier.combinedClickable(indication: nil, onLongClick: onLongPress, onClick: {}).background(Color(0xFF000000 | materialTerminalBackground)).onSizeChanged { width.value = $0.width }.nestedScroll(pull)) {
+    pull.pulled = history.hasEarlier
+        ? {
+            follows.value = false
+            if !list.canScrollBackward { place.owesPage = true }
+            onTopReached()
+        } : nil
+    Box(
+        modifier
+            .combinedClickable(indication: nil, onLongClick: onLongPress, onClick: {})
+            .background(Color(0xFF000000 | materialTerminalBackground))
+            .onSizeChanged { width.value = $0.width }
+            .nestedScroll(pull)
+    ) {
         Column(Modifier.empty.fillMaxSize()) {
             for (index, line) in history.header.lines.enumerated() {
-                key(index) { TerminalRow(line, size: size, columns: columns, wraps: false, Modifier.empty.padding(horizontal: 12)) }
+                key(index) {
+                    TerminalRow(
+                        line,
+                        size: size,
+                        columns: columns,
+                        wraps: false,
+                        Modifier.empty.padding(horizontal: 12)
+                    )
+                }
             }
-            Box(Modifier.empty.weight(1).fillMaxWidth()) {
+            Box(
+                Modifier.empty
+                    .weight(1)
+                    .fillMaxWidth()
+            ) {
                 if wraps {
-                    TerminalList(screen, base: history.base, list: list, size: size, columns: columns, wraps: true, room: room, Modifier.empty.fillMaxSize())
+                    TerminalList(
+                        screen,
+                        base: history.base,
+                        list: list,
+                        size: size,
+                        columns: columns,
+                        wraps: true,
+                        room: room,
+                        Modifier.empty.fillMaxSize()
+                    )
                 } else {
-                    Box(Modifier.empty.fillMaxSize().horizontalScroll(sideways)) {
-                        TerminalList(screen, base: history.base, list: list, size: size, columns: 0, wraps: false, room: room, Modifier.empty.width(wide).fillMaxHeight())
+                    Box(
+                        Modifier.empty
+                            .fillMaxSize()
+                            .horizontalScroll(sideways)
+                    ) {
+                        TerminalList(
+                            screen,
+                            base: history.base,
+                            list: list,
+                            size: size,
+                            columns: 0,
+                            wraps: false,
+                            room: room,
+                            Modifier.empty
+                                .width(wide)
+                                .fillMaxHeight()
+                        )
                     }
                 }
                 if history.isLoadingEarlier && atTopState.value {
-                    Row(Modifier.empty.align(.topCenter).padding(top: 12), horizontalArrangement: .spacedBy(8), verticalAlignment: .center) {
-                        CircularProgressIndicator(modifier: Modifier.empty.size(14), color: Color(0xFFA9AFBC))
+                    Row(
+                        Modifier.empty
+                            .align(.topCenter)
+                            .padding(top: 12),
+                        horizontalArrangement: .spacedBy(8),
+                        verticalAlignment: .center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier: Modifier.empty.size(14),
+                            color: Color(0xFFA9AFBC)
+                        )
                         Text("Loading earlier…", size: 12, color: Color(0xFFA9AFBC))
                     }
                 }
             }
         }
         if hasEndButton, !follows.value, !atEnd {
-            SmallFloatingActionButton(onClick: {
-                follows.value = true
-                place.wasAway = false
-                list.scrollToItem(max(0, count - 1), scrollOffset: 100_000)
-                onEndReached()
-            }, modifier: Modifier.empty.align(.bottomEnd).padding(12), shape: .circle,
-                                      containerColor: Color(0xFF33353A), contentColor: Color(0xFFE6E6E6)) {
+            SmallFloatingActionButton(
+                onClick: {
+                    follows.value = true
+                    place.wasAway = false
+                    list.scrollToItem(max(0, count - 1), scrollOffset: 100_000)
+                    onEndReached()
+                },
+                modifier: Modifier.empty
+                    .align(.bottomEnd)
+                    .padding(12),
+                shape: .circle,
+                containerColor: Color(0xFF33353A),
+                contentColor: Color(0xFFE6E6E6)
+            ) {
                 Icon(imageVector: downIcon, contentDescription: "To the end")
             }
         }
@@ -128,8 +207,21 @@ public func TerminalView(_ history: TerminalHistory, wraps: Bool, _ modifier: Mo
 }
 
 @Composable
-private func TerminalList(_ screen: TerminalScreen, base: Int, list: LazyListState, size: CGFloat, columns: Int, wraps: Bool, room: CGFloat, _ modifier: Modifier) {
-    LazyColumn(modifier, state: list, contentPadding: EdgeInsets(start: 12, top: 8 + room, end: 12, bottom: 8)) { scope in
+private func TerminalList(
+    _ screen: TerminalScreen,
+    base: Int,
+    list: LazyListState,
+    size: CGFloat,
+    columns: Int,
+    wraps: Bool,
+    room: CGFloat,
+    _ modifier: Modifier
+) {
+    LazyColumn(
+        modifier,
+        state: list,
+        contentPadding: EdgeInsets(start: 12, top: 8 + room, end: 12, bottom: 8)
+    ) { scope in
         scope.items(count: screen.lines.count, key: { AnyHashable(base + $0) }) { index in
             TerminalRow(screen.lines[index], size: size, columns: columns, wraps: wraps, .empty)
         }
@@ -138,10 +230,30 @@ private func TerminalList(_ screen: TerminalScreen, base: Int, list: LazyListSta
 
 /// One line, fitted and styled when it first shows and again only when it changes.
 @Composable
-private func TerminalRow(_ line: TerminalLine, size: CGFloat, columns: Int, wraps: Bool, _ modifier: Modifier) {
+private func TerminalRow(
+    _ line: TerminalLine,
+    size: CGFloat,
+    columns: Int,
+    wraps: Bool,
+    _ modifier: Modifier
+) {
     let measurer = rememberTextMeasurer(), density = LocalDensity.current
-    let text = remember(line, columns) { terminalString(line, columns: columns, cells: CellSigns(measurer, size: size, fontScale: density.fontScale)) }
-    Text(text, modifier: modifier, size: size, color: Color(0xFF000000 | materialTerminalText), fontFamily: terminalFont, lineHeight: .sp(size * 1.32), softWrap: wraps)
+    let text = remember(line, columns) {
+        terminalString(
+            line,
+            columns: columns,
+            cells: CellSigns(measurer, size: size, fontScale: density.fontScale)
+        )
+    }
+    Text(
+        text,
+        modifier: modifier,
+        size: size,
+        color: Color(0xFF000000 | materialTerminalText),
+        fontFamily: terminalFont,
+        lineHeight: .sp(size * 1.32),
+        softWrap: wraps
+    )
 }
 
 /// What the view keeps between one drawing and the next, which draws nothing by itself.
@@ -172,16 +284,23 @@ private struct TerminalTop: Hashable {
     var rows, base: Int
 }
 
-private func terminalString(_ line: TerminalLine, columns: Int, cells: CellSigns) -> AnnotatedString {
-    let fitted = columns > 0 ? materialFit(TerminalScreen(lines: [line]), columns: columns).lines.first ?? line : line
+private func terminalString(_ line: TerminalLine, columns: Int, cells: CellSigns) -> AnnotatedString
+{
+    let fitted = columns > 0
+        ? materialFit(TerminalScreen(lines: [line]), columns: columns).lines.first ?? line : line
     if fitted.runs.isEmpty { return AnnotatedString(" ") }
     let builder = AnnotatedString.Builder()
     for run in fitted.runs {
         for piece in materialCellPieces(run.text) {
             var style = run.style == .plain ? nil : spanStyle(run.style)
-            if piece.count == 1, let character = piece.first, materialIsCellSign(character) { style = cells.style(piece, over: style ?? SpanStyle()) }
-            if let style { builder.withStyle(style) { $0.append(piece) } }
-            else { builder.append(piece) }
+            if piece.count == 1, let character = piece.first, materialIsCellSign(character) {
+                style = cells.style(piece, over: style ?? SpanStyle())
+            }
+            if let style {
+                builder.withStyle(style) { $0.append(piece) }
+            } else {
+                builder.append(piece)
+            }
         }
     }
     return builder.toAnnotatedString()
@@ -200,8 +319,15 @@ private struct CellSigns {
 
     func style(_ sign: String, over base: SpanStyle) -> SpanStyle {
         // Ten of them, so that rounding hardly counts. The measurer answers in points, not pixels.
-        let wide = measurer.measure(String(repeating: sign, count: 10), style: TextStyle(fontSize: .sp(size), fontFamily: terminalFont), softWrap: false).size.width
-        let fit = materialCellFit(advance: Double(wide) / 10 / Double(fontScale), cell: Double(size) * 0.6)
+        let wide = measurer.measure(
+            String(repeating: sign, count: 10),
+            style: TextStyle(fontSize: .sp(size), fontFamily: terminalFont),
+            softWrap: false
+        ).size.width
+        let fit = materialCellFit(
+            advance: Double(wide) / 10 / Double(fontScale),
+            cell: Double(size) * 0.6
+        )
         var style = base
         style.textGeometricTransform = TextGeometricTransform(scaleX: CGFloat(fit.scaleX))
         style.letterSpacing = .sp(CGFloat(fit.spacing))
@@ -214,8 +340,11 @@ private func spanStyle(_ style: TerminalStyle) -> SpanStyle {
     var decorations: [TextDecoration] = []
     if style.isUnderlined { decorations.append(.underline) }
     if style.isStruck { decorations.append(.lineThrough) }
-    return SpanStyle(color: Color(0xFF000000 | colors.foreground).copy(alpha: Float(colors.opacity)),
-                     fontWeight: style.isBold ? .bold : nil, fontStyle: style.isItalic ? .italic : nil,
-                     background: colors.background.map { Color(0xFF000000 | $0) },
-                     textDecoration: decorations.isEmpty ? nil : TextDecoration.combine(decorations))
+    return SpanStyle(
+        color: Color(0xFF000000 | colors.foreground).copy(alpha: Float(colors.opacity)),
+        fontWeight: style.isBold ? .bold : nil,
+        fontStyle: style.isItalic ? .italic : nil,
+        background: colors.background.map { Color(0xFF000000 | $0) },
+        textDecoration: decorations.isEmpty ? nil : TextDecoration.combine(decorations)
+    )
 }

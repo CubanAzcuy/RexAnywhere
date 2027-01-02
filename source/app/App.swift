@@ -48,11 +48,22 @@ public final class AppComponent: Instantiable {
     /// Holds what the screens on the back stack keep (`rememberRetained`). It is here because the app lives longer than an Android activity.
     let retained = SimpleViewModelStoreOwner()
 
-    public init(webSockets: any WebSocketDialer, rexClient: RexClient, rex: any RexRepository, servers: any ServersRepository, toaster: Toaster, copier: Copier, sender: TerminalSender,
-                alertSystem: any AlertSystem, alerts: AlertWatcher,
-                serversPresenter: Instantiator<ServersPresenter>, sessionsPresenter: Instantiator<SessionsPresenter>, panePresenter: Instantiator<PanePresenter>,
-                newTerminalPresenter: Instantiator<NewTerminalPresenter>,
-                paneTextPresenter: Instantiator<PaneTextPresenter>) {
+    public init(
+        webSockets: any WebSocketDialer,
+        rexClient: RexClient,
+        rex: any RexRepository,
+        servers: any ServersRepository,
+        toaster: Toaster,
+        copier: Copier,
+        sender: TerminalSender,
+        alertSystem: any AlertSystem,
+        alerts: AlertWatcher,
+        serversPresenter: Instantiator<ServersPresenter>,
+        sessionsPresenter: Instantiator<SessionsPresenter>,
+        panePresenter: Instantiator<PanePresenter>,
+        newTerminalPresenter: Instantiator<NewTerminalPresenter>,
+        paneTextPresenter: Instantiator<PaneTextPresenter>
+    ) {
         self.webSockets = webSockets
         self.rexClient = rexClient
         self.rex = rex
@@ -81,7 +92,7 @@ public final class AppComponent: Instantiable {
 @Composable
 public func App(_ component: AppComponent) {
     let keys = remember {
-        let keys = NavKeyRegistry()             // to read a saved back stack
+        let keys = NavKeyRegistry()  // to read a saved back stack
         keys.register(Servers.self)
         keys.register(Sessions.self)
         keys.register(Pane.self)
@@ -89,20 +100,64 @@ public func App(_ component: AppComponent) {
         keys.register(PaneText.self)
         return keys
     }
-    let first: AnyNavKey = component.servers.current == nil ? AnyNavKey(Servers()) : AnyNavKey(Sessions())
+    let first: AnyNavKey =
+        component.servers.current == nil ? AnyNavKey(Servers()) : AnyNavKey(Sessions())
     let backStack = rememberNavBackStack(keys: [first], registry: keys)
     let retained = rememberViewModelStoreNavEntryDecorator(viewModelStoreOwner: component.retained)
     let twoColumns = hasTwoColumns()
 
     AppTheme {
         Box(Modifier.empty.fillMaxSize()) {
-            AppNavigation(backStack, decorators: [rememberSaveableStateHolderNavEntryDecorator(), retained], entry: entryProvider {
-                $0.entry(Servers.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.list] }) { ServersRoute(component.serversPresenter, navigator: navigator(backStack, for: $0, twoColumns)) }
-                $0.entry(Sessions.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.sidebar] }) { SessionsRoute(component.sessionsPresenter, navigator: navigator(backStack, for: $0, twoColumns)) }
-                $0.entry(Pane.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }) { PaneRoute(component.panePresenter, key: $0, navigator: navigator(backStack, for: $0, twoColumns)) }
-                $0.entry(NewTerminal.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }) { NewTerminalRoute(component.newTerminalPresenter, key: $0, navigator: navigator(backStack, for: $0, twoColumns)) }
-                $0.entry(PaneText.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }) { PaneTextRoute(component.paneTextPresenter, key: $0, navigator: navigator(backStack, for: $0, twoColumns)) }
-            })
+            AppNavigation(
+                backStack,
+                decorators: [rememberSaveableStateHolderNavEntryDecorator(), retained],
+                entry: entryProvider {
+                    $0.entry(Servers.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.list] })
+                    {
+                        ServersRoute(
+                            component.serversPresenter,
+                            navigator: navigator(backStack, for: $0, twoColumns)
+                        )
+                    }
+                    $0.entry(
+                        Sessions.self,
+                        metadata: { _ in [NavMetadata.paneRole: PaneRole.sidebar] }
+                    ) {
+                        SessionsRoute(
+                            component.sessionsPresenter,
+                            navigator: navigator(backStack, for: $0, twoColumns)
+                        )
+                    }
+                    $0.entry(Pane.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] })
+                    {
+                        PaneRoute(
+                            component.panePresenter,
+                            key: $0,
+                            navigator: navigator(backStack, for: $0, twoColumns)
+                        )
+                    }
+                    $0.entry(
+                        NewTerminal.self,
+                        metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }
+                    ) {
+                        NewTerminalRoute(
+                            component.newTerminalPresenter,
+                            key: $0,
+                            navigator: navigator(backStack, for: $0, twoColumns)
+                        )
+                    }
+                    $0.entry(
+                        PaneText.self,
+                        metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }
+                    ) {
+                        PaneTextRoute(
+                            component.paneTextPresenter,
+                            key: $0,
+                            navigator: navigator(backStack, for: $0, twoColumns)
+                        )
+                    }
+                }
+            )
             CopyHost(component.copier, component.toaster)
             ToastHost(component.toaster)
             AlertEffects(component, backStack)
@@ -118,7 +173,9 @@ private func AlertEffects(_ component: AppComponent, _ backStack: NavBackStack) 
     LifecycleStartEffect(true) {
         component.alerts.start()
         // After the notification's "Disconnect" the app connects again once it is looked at.
-        if component.rex.link == .none, let address = component.servers.current { component.rex.connect(to: address) }
+        if component.rex.link == .none, let address = component.servers.current {
+            component.rex.connect(to: address)
+        }
         component.alerts.retryConnection()
         return {}
     }
@@ -134,16 +191,24 @@ private func AlertEffects(_ component: AppComponent, _ backStack: NavBackStack) 
     }
     let permission = rememberPermissionState(.notifications) { status in
         // Only an answer counts. A request that failed says nothing here, and one put away unanswered leaves `denied`: both are asked again.
-        if status != .denied && status != .unavailable { component.servers.setAskedForNotifications() }
+        if status != .denied && status != .unavailable {
+            component.servers.setAskedForNotifications()
+        }
         component.alerts.retryConnection()
     }
     if let status = permission.status {
-        SideEffect { component.servers.setNotificationsBlocked([.denied, .shouldShowRationale, .permanentlyDenied].contains(status)) }
+        SideEffect {
+            component.servers.setNotificationsBlocked(
+                [.denied, .shouldShowRationale, .permanentlyDenied].contains(status)
+            )
+        }
     }
     var isConnected = false
     if case .connected = component.rex.link { isConnected = true }
     // Asked the first time a server has answered, until there is an answer. A no is not asked about again.
-    if isConnected && permission.status == .denied && component.servers.notifiesWhenWaiting && !component.servers.askedForNotifications {
+    if isConnected && permission.status == .denied && component.servers.notifiesWhenWaiting
+        && !component.servers.askedForNotifications
+    {
         LaunchedEffect(true) { _ in
             permission.launchPermissionRequest()
         }
@@ -154,16 +219,28 @@ private func AlertEffects(_ component: AppComponent, _ backStack: NavBackStack) 
 /// side. It is the window that counts, not the device: a narrow window has one column.
 @Composable
 func hasTwoColumns() -> Bool {
-    currentWindowAdaptiveInfoV2().windowSizeClass.isAtLeastBreakpoint(widthDpBreakpoint: WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
-                                                                      heightDpBreakpoint: WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
+    currentWindowAdaptiveInfoV2().windowSizeClass.isAtLeastBreakpoint(
+        widthDpBreakpoint: WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
+        heightDpBreakpoint: WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND
+    )
 }
 
 /// Each route gets a navigator of its own; its presenter decides where to go. A terminal and the form for a new one are the details.
-private func navigator(_ backStack: NavBackStack, for screen: some NavKey, _ hasTwoColumns: Bool) -> BackStackNavigator {
-    BackStackNavigator(backStack, screen: AnyNavKey(screen), hasTwoColumns: hasTwoColumns,
-                       isDetail: { $0.as(Pane.self) != nil || $0.as(NewTerminal.self) != nil || $0.as(PaneText.self) != nil },
-                       isOnTop: { $0.as(PaneText.self) != nil })
+private func navigator(_ backStack: NavBackStack, for screen: some NavKey, _ hasTwoColumns: Bool)
+    -> BackStackNavigator
+{
+    BackStackNavigator(
+        backStack,
+        screen: AnyNavKey(screen),
+        hasTwoColumns: hasTwoColumns,
+        isDetail: {
+            $0.as(Pane.self) != nil || $0.as(NewTerminal.self) != nil || $0.as(PaneText.self) != nil
+        },
+        isOnTop: { $0.as(PaneText.self) != nil }
+    )
 }
 
 /// The terminal a screen shows, as itself or as its text.
-func openTerminalId(_ key: AnyNavKey?) -> String? { key?.as(Pane.self)?.terminalId ?? key?.as(PaneText.self)?.terminalId }
+func openTerminalId(_ key: AnyNavKey?) -> String? {
+    key?.as(Pane.self)?.terminalId ?? key?.as(PaneText.self)?.terminalId
+}

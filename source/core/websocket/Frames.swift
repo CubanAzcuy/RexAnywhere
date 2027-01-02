@@ -1,6 +1,8 @@
 /// The frames of RFC 6455, as bytes. Nothing here touches a socket, so all of it is tested with plain arrays.
 struct Frame: Equatable {
-    enum Opcode: UInt8 { case continuation = 0, text = 1, binary = 2, close = 8, ping = 9, pong = 10 }
+    enum Opcode: UInt8 {
+        case continuation = 0, text = 1, binary = 2, close = 8, ping = 9, pong = 10
+    }
 
     var isFinal = true
     var opcode: Opcode
@@ -19,8 +21,14 @@ struct Frame: Equatable {
         case .text(let text): (opcode, payload) = (.text, Array(text.utf8))
         case .binary(let bytes): (opcode, payload) = (.binary, bytes)
         }
-        guard compressing, payload.count >= compressionThreshold else { return Frame(opcode: opcode, payload: payload) }
-        return Frame(opcode: opcode, payload: try PerMessageDeflate.compress(payload), isCompressed: true)
+        guard compressing, payload.count >= compressionThreshold else {
+            return Frame(opcode: opcode, payload: payload)
+        }
+        return Frame(
+            opcode: opcode,
+            payload: try PerMessageDeflate.compress(payload),
+            isCompressed: true
+        )
     }
 
     /// As a client sends it: masked with `key`, which must be new for each frame.
@@ -28,8 +36,12 @@ struct Frame: Equatable {
         var bytes: [UInt8] = [(isFinal ? 0x80 : 0) | (isCompressed ? 0x40 : 0) | opcode.rawValue]
         switch payload.count {
         case 0..<126: bytes.append(0x80 | UInt8(payload.count))
-        case 126..<65536: bytes += [0x80 | 126, UInt8(payload.count >> 8), UInt8(payload.count & 0xFF)]
-        default: bytes += [0x80 | 127] + (0..<8).map { UInt8(truncatingIfNeeded: payload.count >> (56 - 8 * $0)) }
+        case 126..<65536:
+            bytes += [0x80 | 126, UInt8(payload.count >> 8), UInt8(payload.count & 0xFF)]
+        default:
+            bytes +=
+                [0x80 | 127]
+                + (0..<8).map { UInt8(truncatingIfNeeded: payload.count >> (56 - 8 * $0)) }
         }
         bytes += key
         let start = bytes.count
@@ -50,8 +62,12 @@ struct Frame: Equatable {
         let available = buffer.count - start
         guard available >= 2 else { return nil }
         let first = buffer[start], second = buffer[start + 1]
-        guard first & 0x30 == 0 else { throw WebSocketClosed(code: 1002, reason: "a frame with an extension nobody asked for") }
-        guard let opcode = Opcode(rawValue: first & 0x0F) else { throw WebSocketClosed(code: 1002, reason: "an unknown kind of frame") }
+        guard first & 0x30 == 0 else {
+            throw WebSocketClosed(code: 1002, reason: "a frame with an extension nobody asked for")
+        }
+        guard let opcode = Opcode(rawValue: first & 0x0F) else {
+            throw WebSocketClosed(code: 1002, reason: "an unknown kind of frame")
+        }
         var header = 2, length = Int(second & 0x7F)
         if length == 126 {
             guard available >= 4 else { return nil }
@@ -59,7 +75,9 @@ struct Frame: Equatable {
             header = 4
         } else if length == 127 {
             guard available >= 10 else { return nil }
-            guard buffer[start + 2] == 0, buffer[start + 3] == 0, buffer[start + 4] == 0 else { throw WebSocketClosed(code: 1009, reason: "a frame too large to hold") }
+            guard buffer[start + 2] == 0, buffer[start + 3] == 0, buffer[start + 4] == 0 else {
+                throw WebSocketClosed(code: 1009, reason: "a frame too large to hold")
+            }
             length = (3..<10).reduce(0) { $0 << 8 | Int(buffer[start + $1]) }
             header = 10
         }
@@ -70,7 +88,14 @@ struct Frame: Equatable {
             let key = Array(buffer[start + header..<start + header + 4])
             for index in payload.indices { payload[index] ^= key[index & 3] }
         }
-        return (Frame(isFinal: first & 0x80 != 0, opcode: opcode, payload: payload, isCompressed: first & 0x40 != 0), payloadStart + length - start)
+        return (
+            Frame(
+                isFinal: first & 0x80 != 0,
+                opcode: opcode,
+                payload: payload,
+                isCompressed: first & 0x40 != 0
+            ), payloadStart + length - start
+        )
     }
 }
 
@@ -99,26 +124,58 @@ struct MessageAssembler {
         while let (frame, length) = try Frame.decode(buffer, from: used) {
             used += length
             // Only the first frame of a message says it is compressed, and only if that was agreed.
-            if frame.isCompressed, !acceptsCompressed || !(frame.opcode == .text || frame.opcode == .binary) || fragments != nil {
-                throw WebSocketClosed(code: 1002, reason: "a frame marked as compressed that may not be")
+            if frame.isCompressed,
+                !acceptsCompressed || !(frame.opcode == .text || frame.opcode == .binary)
+                    || fragments != nil
+            {
+                throw WebSocketClosed(
+                    code: 1002,
+                    reason: "a frame marked as compressed that may not be"
+                )
             }
             switch frame.opcode {
             case .ping: outputs.append(.reply(Frame(opcode: .pong, payload: frame.payload)))
             case .pong: break
             case .close:
-                let code = frame.payload.count >= 2 ? Int(frame.payload[0]) << 8 | Int(frame.payload[1]) : 1005
-                outputs.append(.reply(Frame(opcode: .close, payload: Array(frame.payload.prefix(2)))))
-                outputs.append(.closed(WebSocketClosed(code: code, reason: String(decoding: frame.payload.dropFirst(2), as: UTF8.self))))
+                let code = frame.payload.count >= 2
+                    ? Int(frame.payload[0]) << 8 | Int(frame.payload[1]) : 1005
+                outputs.append(
+                    .reply(Frame(opcode: .close, payload: Array(frame.payload.prefix(2))))
+                )
+                outputs.append(
+                    .closed(
+                        WebSocketClosed(
+                            code: code,
+                            reason: String(decoding: frame.payload.dropFirst(2), as: UTF8.self)
+                        )
+                    )
+                )
                 buffer.removeFirst(used)
                 return outputs
             case .text, .binary, .continuation:
                 var whole = fragments ?? (frame.opcode, [], frame.isCompressed)
-                if frame.opcode == .continuation, fragments == nil { throw WebSocketClosed(code: 1002, reason: "the rest of a message that never began") }
+                if frame.opcode == .continuation, fragments == nil {
+                    throw WebSocketClosed(
+                        code: 1002,
+                        reason: "the rest of a message that never began"
+                    )
+                }
                 whole.payload += frame.payload
                 if frame.isFinal {
                     fragments = nil
-                    if whole.isCompressed { whole.payload = try PerMessageDeflate.inflate(whole.payload, limit: largestInflated) }
-                    outputs.append(.message(whole.opcode == .text ? .text(String(decoding: whole.payload, as: UTF8.self)) : .binary(whole.payload)))
+                    if whole.isCompressed {
+                        whole.payload = try PerMessageDeflate.inflate(
+                            whole.payload,
+                            limit: largestInflated
+                        )
+                    }
+                    outputs.append(
+                        .message(
+                            whole.opcode == .text
+                                ? .text(String(decoding: whole.payload, as: UTF8.self))
+                                : .binary(whole.payload)
+                        )
+                    )
                 } else {
                     fragments = whole
                 }
@@ -142,16 +199,30 @@ struct Handshake {
         var isCompressed: Bool
     }
 
-    init(_ address: WebSocketAddress, subprotocol: String, keyBytes: [UInt8], offersCompression: Bool = false) {
+    init(
+        _ address: WebSocketAddress,
+        subprotocol: String,
+        keyBytes: [UInt8],
+        offersCompression: Bool = false
+    ) {
         key = Base64.encode(keyBytes)
         self.subprotocol = subprotocol
         self.offersCompression = offersCompression
-        var lines = ["GET \(address.path) HTTP/1.1", "Host: \(address.host)", "Upgrade: websocket", "Connection: Upgrade", "Sec-WebSocket-Key: \(key)",
-                     "Sec-WebSocket-Version: 13"]
-        if let authorization = address.authorization { lines.append("Authorization: \(authorization)") }
+        var lines = [
+            "GET \(address.path) HTTP/1.1", "Host: \(address.host)", "Upgrade: websocket",
+            "Connection: Upgrade", "Sec-WebSocket-Key: \(key)",
+            "Sec-WebSocket-Version: 13"
+        ]
+        if let authorization = address.authorization {
+            lines.append("Authorization: \(authorization)")
+        }
         if !subprotocol.isEmpty { lines.append("Sec-WebSocket-Protocol: \(subprotocol)") }
         // As Rex's own client offers it: each message compressed by itself.
-        if offersCompression { lines.append("Sec-WebSocket-Extensions: permessage-deflate; client_no_context_takeover; server_no_context_takeover") }
+        if offersCompression {
+            lines.append(
+                "Sec-WebSocket-Extensions: permessage-deflate; client_no_context_takeover; server_no_context_takeover"
+            )
+        }
         lines += ["", ""]
         request = Array(lines.joined(separator: "\r\n").utf8)
     }
@@ -159,48 +230,99 @@ struct Handshake {
     /// Nil while the answer's head isn't all there.
     func answer(in received: [UInt8]) throws -> Answer? {
         let end: [UInt8] = [13, 10, 13, 10]
-        guard received.count >= 4, let headEnd = (0...(received.count - 4)).first(where: { Array(received[$0..<$0 + 4]) == end }) else { return nil }
-        let lines = String(decoding: received[..<headEnd], as: UTF8.self).split(separator: "\r\n", omittingEmptySubsequences: false).map(String.init)
-        let status = lines.first.flatMap { $0.split(separator: " ").dropFirst().first }.flatMap { Int($0) } ?? 0
+        guard received.count >= 4,
+            let headEnd = (0...(received.count - 4)).first(where: {
+                Array(received[$0..<$0 + 4]) == end
+            })
+        else { return nil }
+        let lines = String(decoding: received[..<headEnd], as: UTF8.self)
+            .split(separator: "\r\n", omittingEmptySubsequences: false)
+            .map(String.init)
+        let status = lines.first
+            .flatMap {
+                $0
+                    .split(separator: " ")
+                    .dropFirst().first
+            }
+            .flatMap { Int($0) } ?? 0
         let rest = Array(received[(headEnd + 4)...])
-        guard status == 101 else { throw WebSocketError.refused(status: status, body: String(decoding: rest.prefix(500), as: UTF8.self)) }
+        guard status == 101 else {
+            throw WebSocketError.refused(
+                status: status,
+                body: String(decoding: rest.prefix(500), as: UTF8.self)
+            )
+        }
         var headers: [String: String] = [:]
         for line in lines.dropFirst() {
             guard let colon = line.firstIndex(of: ":") else { continue }
-            let name = line[..<colon].lowercased(), value = line[line.index(after: colon)...].trimmingSpaces()
+            let name = line[..<colon].lowercased(),
+                value = line[line.index(after: colon)...].trimmingSpaces()
             // A list may be spread over several headers of one name.
             headers[name] = headers[name].map { "\($0), \(value)" } ?? value
         }
-        let proof = Base64.encode(Sha1.hash(Array((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").utf8)))
-        guard headers["sec-websocket-accept"] == proof else { throw WebSocketError.notAWebSocket("the server's answer doesn't match our key") }
-        guard subprotocol.isEmpty || headers["sec-websocket-protocol"] == subprotocol else { throw WebSocketError.notAWebSocket("the server doesn't speak \(subprotocol)") }
-        return Answer(rest: rest, isCompressed: try acceptsCompression(headers["sec-websocket-extensions"]))
+        let proof = Base64.encode(
+            Sha1.hash(Array((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").utf8))
+        )
+        guard headers["sec-websocket-accept"] == proof else {
+            throw WebSocketError.notAWebSocket("the server's answer doesn't match our key")
+        }
+        guard subprotocol.isEmpty || headers["sec-websocket-protocol"] == subprotocol else {
+            throw WebSocketError.notAWebSocket("the server doesn't speak \(subprotocol)")
+        }
+        return Answer(
+            rest: rest,
+            isCompressed: try acceptsCompression(headers["sec-websocket-extensions"])
+        )
     }
 
     /// Whether `Sec-WebSocket-Extensions` of the answer accepts our offer (RFC 7692, section 7.1). An answer we can't work with ends the
     /// connection, as the server would go on as if we had agreed.
     private func acceptsCompression(_ header: String?) throws -> Bool {
         guard let header else { return false }
-        let extensions = header.split(separator: ",").map { $0.split(separator: ";", omittingEmptySubsequences: false).map { $0.trimmingSpaces() } }
-        guard offersCompression, extensions.count == 1, let parts = extensions.first, parts.first?.lowercased() == "permessage-deflate" else {
-            throw WebSocketError.notAWebSocket("the server uses an extension nobody asked for: \(header)")
+        let extensions = header
+            .split(separator: ",")
+            .map {
+                $0
+                    .split(separator: ";", omittingEmptySubsequences: false)
+                    .map { $0.trimmingSpaces() }
+            }
+        guard offersCompression, extensions.count == 1, let parts = extensions.first,
+            parts.first?.lowercased() == "permessage-deflate"
+        else {
+            throw WebSocketError.notAWebSocket(
+                "the server uses an extension nobody asked for: \(header)"
+            )
         }
         var seen: Set<String> = []
         for part in parts.dropFirst() {
-            let sides = part.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map { $0.trimmingSpaces() }
+            let sides = part
+                .split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                .map { $0.trimmingSpaces() }
             let name = sides[0].lowercased()
             let value = sides.count > 1 ? sides[1].filter { $0 != "\"" } : nil
-            let isUnderstood = switch name {
-            case "server_no_context_takeover", "client_no_context_takeover": value == nil
-            // We inflate with the largest window, which reads what a smaller one wrote.
-            case "server_max_window_bits": value.flatMap { Int($0) }.map { (8...15).contains($0) } ?? false
-            // `client_max_window_bits` may only answer an offer of it, and ours has none.
-            default: false
+            let isUnderstood =
+                switch name {
+                case "server_no_context_takeover", "client_no_context_takeover": value == nil
+                // We inflate with the largest window, which reads what a smaller one wrote.
+                case "server_max_window_bits":
+                    value
+                        .flatMap { Int($0) }
+                        .map { (8...15).contains($0) } ?? false
+                // `client_max_window_bits` may only answer an offer of it, and ours has none.
+                default: false
+                }
+            guard isUnderstood, seen.insert(name).inserted else {
+                throw WebSocketError.notAWebSocket(
+                    "the server's compression is one we can't use: \(header)"
+                )
             }
-            guard isUnderstood, seen.insert(name).inserted else { throw WebSocketError.notAWebSocket("the server's compression is one we can't use: \(header)") }
         }
         // We keep nothing from one message to the next, so the server must not either.
-        guard seen.contains("server_no_context_takeover") else { throw WebSocketError.notAWebSocket("the server's compression is one we can't use: \(header)") }
+        guard seen.contains("server_no_context_takeover") else {
+            throw WebSocketError.notAWebSocket(
+                "the server's compression is one we can't use: \(header)"
+            )
+        }
         return true
     }
 }

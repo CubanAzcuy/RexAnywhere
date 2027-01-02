@@ -17,7 +17,13 @@ public struct PanePresenter: Presenter, Instantiable {
     @Received private let copier: Copier
     @Received private let sender: TerminalSender
 
-    public init(key: Pane, rex: any RexRepository, toaster: Toaster, copier: Copier, sender: TerminalSender) {
+    public init(
+        key: Pane,
+        rex: any RexRepository,
+        toaster: Toaster,
+        copier: Copier,
+        sender: TerminalSender
+    ) {
         self.copier = copier
         self.sender = sender
         self.key = key
@@ -42,7 +48,12 @@ public struct PanePresenter: Presenter, Instantiable {
         // Only this terminal and its session's name are watched: another terminal's change does not run the page again.
         let id = key.terminalId
         let own = remember(id) { computedStateOf { rex.snapshot.terminal(id) } }
-        let ownLabel = remember(id) { computedStateOf { let session = rex.snapshot.terminal(id)?.sessionId; return rex.snapshot.sessions.first { $0.id == session }?.label ?? "" } }
+        let ownLabel = remember(id) {
+            computedStateOf {
+                let session = rex.snapshot.terminal(id)?.sessionId;
+                return rex.snapshot.sessions.first { $0.id == session }?.label ?? ""
+            }
+        }
         let terminal = own.value, link = rex.link
         let outbox = sender.waiting(for: key.terminalId), upload = sender.upload(to: key.terminalId)
 
@@ -50,18 +61,24 @@ public struct PanePresenter: Presenter, Instantiable {
         if let terminal, case .connected = link {
             StartedEffect(terminal.id) {
                 while !Task.isCancelled {
-                    if let read = try? await rex.modes(of: terminal), !Task.isCancelled, read != modes.value {
+                    if let read = try? await rex.modes(of: terminal), !Task.isCancelled,
+                        read != modes.value
+                    {
                         let was = modes.value
                         modes.value = read
                         // Another kind of screen, another history.
-                        if was.scrollsItsHistory != read.scrollsItsHistory || was.isAlternateScreen != read.isAlternateScreen {
+                        if was.scrollsItsHistory != read.scrollsItsHistory
+                            || was.isAlternateScreen != read.isAlternateScreen
+                        {
                             scrolledBack.value = 0
                             scrollback.value = scrollback.value.startingOver()
                         }
                     }
                     let back = scrolledBack.value
                     // A screen read while the place changed belongs to neither place.
-                    if let read = try? await rex.screen(of: terminal), !Task.isCancelled, back == scrolledBack.value {
+                    if let read = try? await rex.screen(of: terminal), !Task.isCancelled,
+                        back == scrolledBack.value
+                    {
                         took(read, of: terminal, behind: sender.waiting(for: terminal.id), reading)
                     }
                     try? await Task.sleep(nanoseconds: 700_000_000)
@@ -70,21 +87,36 @@ public struct PanePresenter: Presenter, Instantiable {
         }
 
         if let terminal {
-            StartedEffect(terminal.id) { await copyWhatProgramsCopy(in: terminal, from: rex, to: copier) }
+            StartedEffect(terminal.id) {
+                await copyWhatProgramsCopy(in: terminal, from: rex, to: copier)
+            }
         }
 
         // A terminal that was here and is closed, from this app or another, has nothing more to show: leave its page.
         let wasHere = rememberRetained { mutableStateOf(false) }
         if terminal != nil { StartedEffect("here") { wasHere.value = true } }
-        if terminal == nil, wasHere.value, case .connected = link { StartedEffect("closed") { navigator.back() } }
+        if terminal == nil, wasHere.value, case .connected = link {
+            StartedEffect("closed") { navigator.back() }
+        }
 
         // Sending goes on without this page; only what reads the screen after it, and the scrolls that wait, are the page's.
         if let terminal {
             LifecycleStartEffect(terminal.id) {
                 // What was just sent is still first in the line while this reads.
-                let leave = sender.show(terminal.id) { if let read = try? await rex.screen(of: terminal) {
-                    took(read, of: terminal, behind: Array(sender.waiting(for: terminal.id).dropFirst()), reading)
-                } }
+                let leave = sender.show(terminal.id) {
+                    if let read = try? await rex.screen(of: terminal) {
+                        took(
+                            read,
+                            of: terminal,
+                            behind: Array(
+                                sender
+                                    .waiting(for: terminal.id)
+                                    .dropFirst()
+                            ),
+                            reading
+                        )
+                    }
+                }
                 return {
                     let dropped = leave()
                     if dropped != 0 {
@@ -108,16 +140,25 @@ public struct PanePresenter: Presenter, Instantiable {
                 addReply(reply, to: terminal, draft, reading)
                 tray.value = PaneTray.none
             case .typed(let text):
-                if text.contains(where: { $0.isNewline || ("1"..."9").contains($0) }) { markAnswered(shown.value, of: terminal) }
+                if text.contains(where: { $0.isNewline || ("1"..."9").contains($0) }) {
+                    markAnswered(shown.value, of: terminal)
+                }
                 add(.typed(text), to: terminal, reading)
             case .pasted(let text): add(.pasted(text), to: terminal, reading)
             case .wrapToggled: wraps.value.toggle()
-            case .trayClicked(let clicked): tray.value = tray.value == clicked ? PaneTray.none : clicked
+            case .trayClicked(let clicked):
+                tray.value = tray.value == clicked ? PaneTray.none : clicked
             case .keyClicked(let key):
-                if [TerminalKey(.enter), TerminalKey(.escape), TerminalKey("c")].contains(key) { markAnswered(shown.value, of: terminal) }
-                if modes.value.scrollsItsHistory, key == TerminalKey(.pageUp) { ask(.pageUp, command) }
-                else if modes.value.scrollsItsHistory, key == TerminalKey(.pageDown) { ask(.pageDown, command) }
-                else { add(.key(key), to: terminal, reading) }
+                if [TerminalKey(.enter), TerminalKey(.escape), TerminalKey("c")].contains(key) {
+                    markAnswered(shown.value, of: terminal)
+                }
+                if modes.value.scrollsItsHistory, key == TerminalKey(.pageUp) {
+                    ask(.pageUp, command)
+                } else if modes.value.scrollsItsHistory, key == TerminalKey(.pageDown) {
+                    ask(.pageDown, command)
+                } else {
+                    add(.key(key), to: terminal, reading)
+                }
             case .topReached:
                 if let terminal { fetchEarlier(of: terminal, reading) }
             case .endReached: jumpToLatest(of: terminal, reading)
@@ -130,25 +171,37 @@ public struct PanePresenter: Presenter, Instantiable {
                 ask(.end, command)
                 // A program can be scrolled back from before this page or from elsewhere, where nothing was counted. Asked for, the wheel
                 // is turned also then; not for one that hears arrow keys, whose cursor would move.
-                if let terminal, scrolledBack.value == 0, modes.value.scrollsItsHistory, modes.value.reportsMouse {
+                if let terminal, scrolledBack.value == 0, modes.value.scrollsItsHistory,
+                    modes.value.reportsMouse
+                {
                     sender.add(.latest(notchesToAnyLatest), to: terminal)
                 } else {
                     jumpToLatest(of: terminal, reading)
                 }
             case .optionClicked(let option):
                 markAnswered(shown.value, of: terminal)
-                if option.keys.isEmpty { add(.key(TerminalKey(Character(String(option.number)), ctrl: false)), to: terminal, reading) }
-                else if let letter = option.answerLetter { add(.letter(letter), to: terminal, reading) }
-                else { add(.typed(option.keys), to: terminal, reading) }
+                if option.keys.isEmpty {
+                    add(
+                        .key(TerminalKey(Character(String(option.number)), ctrl: false)),
+                        to: terminal,
+                        reading
+                    )
+                } else if let letter = option.answerLetter {
+                    add(.letter(letter), to: terminal, reading)
+                } else {
+                    add(.typed(option.keys), to: terminal, reading)
+                }
             case .filesPicked(let files):
                 if let terminal, !files.isEmpty {
-                    jumpToLatest(of: terminal, reading)              // their paths are typed in, at the program's end
+                    jumpToLatest(of: terminal, reading)  // their paths are typed in, at the program's end
                     ask(.end, command)
                     sender.upload(files, to: terminal)
+                } else if !files.isEmpty {
+                    toaster.show("The files weren't sent: the terminal isn't there.")
                 }
-                else if !files.isEmpty { toaster.show("The files weren't sent: the terminal isn't there.") }
             case .pickFailed(let why): toaster.show(why)
-            case .selectTextClicked: if terminal != nil { navigator.push(PaneText(terminalId: key.terminalId)) }
+            case .selectTextClicked:
+                if terminal != nil { navigator.push(PaneText(terminalId: key.terminalId)) }
             case .copyScreenClicked:
                 let text = shown.value.text
                 if text.isEmpty { toaster.show("Nothing to copy yet.") } else { copier.copy(text) }
@@ -177,11 +230,14 @@ public struct PanePresenter: Presenter, Instantiable {
         state.header = TerminalScreen(lines: history.header, palette: history.palette)
         state.rowBase = history.base
         state.generation = history.generation
-        state.hasEarlier = modes.value.scrollsItsHistory ? !scrollback.value.reachedStart && !history.isEmpty : history.start > 0 && !history.isFull
+        state.hasEarlier = modes.value.scrollsItsHistory
+            ? !scrollback.value.reachedStart && !history.isEmpty
+            : history.start > 0 && !history.isFull
         state.isLoadingEarlier = scrollback.value.isLoading
         state.command = command.value
         // A prompt is only looked for at the end, so the whole screen need not be joined each time. Scrolled back, the end isn't on it.
-        state.prompt = scrolledBack.value > 0 ? nil : sender.unanswered(Prompt(in: shown.value.last(60).text), of: key.terminalId)
+        state.prompt = scrolledBack.value > 0
+            ? nil : sender.unanswered(Prompt(in: shown.value.last(60).text), of: key.terminalId)
         state.draft = draft.value
         state.isSending = outbox.contains { !$0.what.isScroll }
         state.wraps = wraps.value
@@ -209,7 +265,12 @@ public struct PanePresenter: Presenter, Instantiable {
     }
 
     /// The field is emptied once the reply has arrived, unless something else is in it by then.
-    private func addReply(_ reply: String, to terminal: RexTerminal?, _ draft: MutableState<String>, _ reading: Reading) {
+    private func addReply(
+        _ reply: String,
+        to terminal: RexTerminal?,
+        _ draft: MutableState<String>,
+        _ reading: Reading
+    ) {
         guard let terminal else { return }
         jumpToLatest(of: terminal, reading)
         ask(.end, reading.command)
@@ -222,8 +283,14 @@ public struct PanePresenter: Presenter, Instantiable {
 
     /// The program that was scrolled back is sent to its newest text.
     private func jumpToLatest(of terminal: RexTerminal?, _ reading: Reading) {
-        guard let terminal, reading.modes.value.scrollsItsHistory, reading.scrolledBack.value > 0 else { return }
-        sender.add(.latest(min(reading.scrolledBack.value + notchesBeyondLatest, TerminalModes.mostNotches)), to: terminal)
+        guard let terminal, reading.modes.value.scrollsItsHistory, reading.scrolledBack.value > 0
+        else { return }
+        sender.add(
+            .latest(
+                min(reading.scrolledBack.value + notchesBeyondLatest, TerminalModes.mostNotches)
+            ),
+            to: terminal
+        )
         reading.scrolledBack.value = 0
         reading.scrollback.value = reading.scrollback.value.ending()
     }
@@ -233,9 +300,15 @@ public struct PanePresenter: Presenter, Instantiable {
         if reading.modes.value.scrollsItsHistory {
             // On its way to the newest text the list is short and its top shows: that is not a wish for older text, and a scroll
             // behind the jump would end it (`LatestChase`).
-            guard !sender.waiting(for: terminal.id).contains(where: \.what.isJump) else { return }
+            guard
+                !sender
+                    .waiting(for: terminal.id)
+                    .contains(where: \.what.isJump)
+            else { return }
             let modes = reading.modes.value
-            let next = reading.scrollback.value.asking(byArrows: !modes.reportsMouse && modes.alternateScroll)
+            let next = reading.scrollback.value.asking(
+                byArrows: !modes.reportsMouse && modes.alternateScroll
+            )
             reading.scrollback.value = next
             scroll(next.notches, terminal, reading)
         } else {
@@ -261,12 +334,19 @@ public struct PanePresenter: Presenter, Instantiable {
     }
 
     /// A screen that was read. With scrolls still to go it is a place on the way, and says nothing yet.
-    private func took(_ read: TerminalScreen, of terminal: RexTerminal, behind waiting: [Sending], _ reading: Reading) {
+    private func took(
+        _ read: TerminalScreen,
+        of terminal: RexTerminal,
+        behind waiting: [Sending],
+        _ reading: Reading
+    ) {
         if !waiting.contains(where: \.what.isScroll) {
             if read != reading.shown.value { reading.shown.value = read }
             reading.isRead.value = true
             let isProgram = reading.modes.value.scrollsItsHistory, before = reading.scrollback.value
-            let next = isProgram ? before.readingProgram(read, isAtEnd: reading.scrolledBack.value == 0) : before.readingShell(read)
+            let next = isProgram
+                ? before.readingProgram(read, isAtEnd: reading.scrolledBack.value == 0)
+                : before.readingShell(read)
             if next != before { reading.scrollback.value = next }
             if isProgram { scroll(next.notches, terminal, reading) }
         }
@@ -275,7 +355,9 @@ public struct PanePresenter: Presenter, Instantiable {
 
     private func close(_ terminal: RexTerminal) {
         Task { @MainActor in
-            do { try await rex.close(terminal) } catch { if let problem = problem(error) { toaster.show(problem) } }
+            do { try await rex.close(terminal) } catch {
+                if let problem = problem(error) { toaster.show(problem) }
+            }
         }
     }
 }
@@ -289,8 +371,14 @@ struct Reading {
     var modes: MutableState<TerminalModes>
     var command: MutableState<TerminalCommand?>
 
-    init(_ shown: MutableState<TerminalScreen>, _ isRead: MutableState<Bool>, _ scrollback: MutableState<Scrollback>, _ scrolledBack: MutableState<Int>, _ modes: MutableState<TerminalModes>,
-         _ command: MutableState<TerminalCommand?>) {
+    init(
+        _ shown: MutableState<TerminalScreen>,
+        _ isRead: MutableState<Bool>,
+        _ scrollback: MutableState<Scrollback>,
+        _ scrolledBack: MutableState<Int>,
+        _ modes: MutableState<TerminalModes>,
+        _ command: MutableState<TerminalCommand?>
+    ) {
         self.shown = shown
         self.isRead = isRead
         self.scrollback = scrollback

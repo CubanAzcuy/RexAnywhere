@@ -33,7 +33,9 @@ public struct PaneTextPresenter: Presenter, Instantiable {
         let terminal = own.value, wanted = mode.value
 
         if let terminal {
-            StartedEffect(terminal.id) { await copyWhatProgramsCopy(in: terminal, from: rex, to: copier) }
+            StartedEffect(terminal.id) {
+                await copyWhatProgramsCopy(in: terminal, from: rex, to: copier)
+            }
             if case .connected = rex.link {
                 StartedEffect(wanted) {
                     guard read.value?.mode != wanted else { return }
@@ -41,8 +43,15 @@ public struct PaneTextPresenter: Presenter, Instantiable {
                     do {
                         // Links are looked for in the unwrapped text, where one that was wrapped is whole.
                         let unwrapped = try await rex.text(of: terminal, unwrapped: true)
-                        let text = wanted == .unwrapped ? unwrapped : try await rex.text(of: terminal, unwrapped: false)
-                        if !Task.isCancelled { read.value = ReadText(mode: wanted, text: text, links: findLinks(in: unwrapped)) }
+                        let text = wanted == .unwrapped
+                            ? unwrapped : try await rex.text(of: terminal, unwrapped: false)
+                        if !Task.isCancelled {
+                            read.value = ReadText(
+                                mode: wanted,
+                                text: text,
+                                links: findLinks(in: unwrapped)
+                            )
+                        }
                     } catch {
                         if let why = problem(error) { failure.value = why }
                     }
@@ -51,19 +60,22 @@ public struct PaneTextPresenter: Presenter, Instantiable {
         }
 
         // Without a link or without the terminal nothing is read, so the page says why instead of waiting.
-        let unreadable = switch rex.link {
-        case .none: "Not connected"
-        case .connecting(let address): "Connecting to \(withoutPassword(address))…"
-        case .failed(_, let reason): reason
-        case .connected: terminal == nil ? "This terminal is closed." : failure.value
-        }
+        let unreadable =
+            switch rex.link {
+            case .none: "Not connected"
+            case .connecting(let address): "Connecting to \(withoutPassword(address))…"
+            case .failed(_, let reason): reason
+            case .connected: terminal == nil ? "This terminal is closed." : failure.value
+            }
 
         let current = read.value?.mode == wanted ? read.value : nil
         let eventSink = rememberEventSink { (event: PaneTextEvent) in
             switch event {
             case .modeClicked(let new): mode.value = new
             case .copyAllClicked:
-                guard let text = current?.text, !text.isEmpty else { return toaster.show("Nothing to copy yet.") }
+                guard let text = current?.text, !text.isEmpty else {
+                    return toaster.show("Nothing to copy yet.")
+                }
                 copier.copy(text)
             case .linksClicked: showsLinks.value = true
             case .linksDismissed: showsLinks.value = false
@@ -73,7 +85,16 @@ public struct PaneTextPresenter: Presenter, Instantiable {
             case .backClicked: navigator.back()
             }
         }
-        return Screen(PaneTextState(mode: wanted, text: current?.text, links: current?.links ?? [], showsLinks: showsLinks.value, problem: unreadable), eventSink)
+        return Screen(
+            PaneTextState(
+                mode: wanted,
+                text: current?.text,
+                links: current?.links ?? [],
+                showsLinks: showsLinks.value,
+                problem: unreadable
+            ),
+            eventSink
+        )
     }
 }
 

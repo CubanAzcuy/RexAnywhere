@@ -6,17 +6,33 @@ import SwiftMultiplatformRuntime
 /// it, so it paints past its own top and bottom.
 @Composable
 public func PageGround(_ color: Color) {
-    Box(Modifier.empty.fillMaxSize().drawBehind { scope in
-        scope.drawRect(color, topLeft: CGPoint(x: 0, y: -200), size: CGSize(width: scope.size.width, height: scope.size.height + 400))
-    }) {}
+    Box(
+        Modifier.empty
+            .fillMaxSize()
+            .drawBehind { scope in
+                scope.drawRect(
+                    color,
+                    topLeft: CGPoint(x: 0, y: -200),
+                    size: CGSize(width: scope.size.width, height: scope.size.height + 400)
+                )
+            }
+    ) {}
 }
 
 /// Paints what is above a page, behind the status bar.
 @Composable
 public func AbovePageGround(_ color: Color) {
-    Box(Modifier.empty.fillMaxWidth().drawBehind { scope in
-        scope.drawRect(color, topLeft: CGPoint(x: 0, y: -200), size: CGSize(width: scope.size.width, height: 200))
-    }) {}
+    Box(
+        Modifier.empty
+            .fillMaxWidth()
+            .drawBehind { scope in
+                scope.drawRect(
+                    color,
+                    topLeft: CGPoint(x: 0, y: -200),
+                    size: CGSize(width: scope.size.width, height: 200)
+                )
+            }
+    ) {}
 }
 
 /// A pushed page keeps the room of the navigation bar even when the bar is hidden (the library's `NavigationStack`), which leaves a gap
@@ -26,12 +42,28 @@ public func FillHiddenBar(_ content: @escaping () -> Void) {
     let gap = remember { mutableStateOf(CGFloat(0)) }
     let status = topKept(LocalAppColumn.current)
     let taken = gap.value
-    Box(Modifier.empty.fillMaxSize().onGloballyPositioned { gap.value = max(0, $0.positionInRoot.y - status) }) {
-        Box(Modifier.empty.fillMaxSize().layout { measurable, constraints in
-            let placeable = measurable.measure(Constraints(minW: constraints.maxW, maxW: constraints.maxW, minH: constraints.maxH + taken,
-                                                           maxH: constraints.maxH + taken))
-            return layout(constraints.maxW, constraints.maxH) { _ in placeable.place(x: 0, y: -taken) }
-        }) { content() }
+    Box(
+        Modifier.empty
+            .fillMaxSize()
+            .onGloballyPositioned { gap.value = max(0, $0.positionInRoot.y - status) }
+    ) {
+        Box(
+            Modifier.empty
+                .fillMaxSize()
+                .layout { measurable, constraints in
+                    let placeable = measurable.measure(
+                        Constraints(
+                            minW: constraints.maxW,
+                            maxW: constraints.maxW,
+                            minH: constraints.maxH + taken,
+                            maxH: constraints.maxH + taken
+                        )
+                    )
+                    return layout(constraints.maxW, constraints.maxH) { _ in
+                        placeable.place(x: 0, y: -taken)
+                    }
+                }
+        ) { content() }
     }
 }
 
@@ -39,8 +71,8 @@ public func FillHiddenBar(_ content: @escaping () -> Void) {
 private func topKept(_ column: AppColumn) -> CGFloat {
     let statusBar = WindowInsets.statusBars.top, titleBar = WindowInsets.systemBars.top
     #if targetEnvironment(macCatalyst)
-    return column == .only ? max(statusBar, titleBar) : statusBar
+        return column == .only ? max(statusBar, titleBar) : statusBar
     #else
-    return statusBar
+        return statusBar
     #endif
 }

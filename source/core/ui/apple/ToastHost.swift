@@ -7,10 +7,13 @@ import SwiftMultiplatformRuntime
 @Composable
 public func ToastHost(_ toaster: Toaster) {
     // The text stays while it goes away, so that it can still be read.
-    let text = remember { mutableStateOf("") }, isShown = remember { mutableStateOf(false) }, count = remember { mutableStateOf(0) }
+    let text = remember { mutableStateOf("") }, isShown = remember { mutableStateOf(false) },
+        count = remember { mutableStateOf(0) }
     DisposableEffect(ObjectIdentifier(toaster)) {
         toaster.attach {
-            text.value = $0.prefix(1).uppercased() + $0.dropFirst()
+            text.value = $0
+                .prefix(1)
+                .uppercased() + $0.dropFirst()
             isShown.value = true
             count.value += 1
         }
@@ -21,9 +24,24 @@ public func ToastHost(_ toaster: Toaster) {
             if !Task.isCancelled { isShown.value = false }
         }
     }
-    Box(Modifier.empty.fillMaxSize().safeDrawingPadding().padding(bottom: 16), contentAlignment: .bottomCenter) {
-        AnimatedVisibility(isShown.value, modifier: Modifier.empty.sensoryFeedback(.success, trigger: count.value), enter: fadeIn(), exit: fadeOut()) { _ in
-            Box(Modifier.empty.glassEffect(.regular, in: .capsule).padding(horizontal: 20, vertical: 12)) {
+    Box(
+        Modifier.empty
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(bottom: 16),
+        contentAlignment: .bottomCenter
+    ) {
+        AnimatedVisibility(
+            isShown.value,
+            modifier: Modifier.empty.sensoryFeedback(.success, trigger: count.value),
+            enter: fadeIn(),
+            exit: fadeOut()
+        ) { _ in
+            Box(
+                Modifier.empty
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(horizontal: 20, vertical: 12)
+            ) {
                 Text(text.value, style: LocalTypography.current.subheadline, fontWeight: .semiBold)
             }
         }

@@ -11,13 +11,36 @@ public func ProgramBadge(_ terminal: RexTerminal, size: CGFloat = 36, behind: Co
     let ring = behind ?? MaterialThemeValues.colorScheme.surfaceContainer
     let glyph = materialPlainSymbols(look.glyph)
     Box(Modifier.empty.size(size + 4)) {
-        Box(Modifier.empty.size(size).align(.center).background(Color(look.background), shape: .rounded(size * 0.28))
-            .border(1, Color(0xFFFFFFFF).copy(alpha: 0.14), shape: .rounded(size * 0.28)), contentAlignment: .center) {
-            Text(glyph, size: max(13, look.glyph.count > 1 ? size * 0.38 : size * 0.52), fontWeight: .bold, fontDesign: .monospaced, color: Color(look.foreground), maxLines: 1)
+        Box(
+            Modifier.empty
+                .size(size)
+                .align(.center)
+                .background(Color(look.background), shape: .rounded(size * 0.28))
+                .border(1, Color(0xFFFFFFFF).copy(alpha: 0.14), shape: .rounded(size * 0.28)),
+            contentAlignment: .center
+        ) {
+            Text(
+                glyph,
+                size: max(13, look.glyph.count > 1 ? size * 0.38 : size * 0.52),
+                fontWeight: .bold,
+                fontDesign: .monospaced,
+                color: Color(look.foreground),
+                maxLines: 1
+            )
         }
         if let dot {
-            Box(Modifier.empty.align(.topEnd).size(size * 0.34).background(ring, shape: .circle), contentAlignment: .center) {
-                Box(Modifier.empty.size(size * 0.24).background(dot, shape: .circle))
+            Box(
+                Modifier.empty
+                    .align(.topEnd)
+                    .size(size * 0.34)
+                    .background(ring, shape: .circle),
+                contentAlignment: .center
+            ) {
+                Box(
+                    Modifier.empty
+                        .size(size * 0.24)
+                        .background(dot, shape: .circle)
+                )
             }
         }
     }

@@ -15,8 +15,19 @@ public func ProgramBadge(_ terminal: RexTerminal, size: CGFloat = 30, ring: Colo
     Box(Modifier.empty.size(size), contentAlignment: .center) {
         ProgramGlyph(look, size: size)
         if showsDot {
-            Box(Modifier.empty.align(.topEnd).offset(x: 3, y: -3).size(size * 0.36).background(behind, shape: .circle), contentAlignment: .center) {
-                Box(Modifier.empty.size(size * 0.36 - 3).background(dot, shape: .circle))
+            Box(
+                Modifier.empty
+                    .align(.topEnd)
+                    .offset(x: 3, y: -3)
+                    .size(size * 0.36)
+                    .background(behind, shape: .circle),
+                contentAlignment: .center
+            ) {
+                Box(
+                    Modifier.empty
+                        .size(size * 0.36 - 3)
+                        .background(dot, shape: .circle)
+                )
             }
         }
     }
@@ -26,9 +37,21 @@ public func ProgramBadge(_ terminal: RexTerminal, size: CGFloat = 30, ring: Colo
 @Composable
 public func ProgramGlyph(_ look: ProgramLook, size: CGFloat = 30) {
     let isPrompt = look.glyph == ">_"
-    Box(Modifier.empty.size(size).background(Color(look.background), shape: .continuous(size * 0.27)), contentAlignment: .center) {
-        Text(textPresentation(look.glyph), size: size * (isPrompt ? 0.4 : 0.56), fontWeight: .bold, fontDesign: isPrompt ? .monospaced : .default,
-             color: Color(look.foreground), softWrap: false, maxLines: 1)
+    Box(
+        Modifier.empty
+            .size(size)
+            .background(Color(look.background), shape: .continuous(size * 0.27)),
+        contentAlignment: .center
+    ) {
+        Text(
+            textPresentation(look.glyph),
+            size: size * (isPrompt ? 0.4 : 0.56),
+            fontWeight: .bold,
+            fontDesign: isPrompt ? .monospaced : .default,
+            color: Color(look.foreground),
+            softWrap: false,
+            maxLines: 1
+        )
     }
 }
 

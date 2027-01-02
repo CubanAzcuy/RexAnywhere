@@ -23,12 +23,24 @@ public struct ServersPresenter: Presenter, Instantiable {
 
         let eventSink = rememberEventSink { (event: ServersEvent) in
             switch event {
-            case .addressChanged(let text): state.update { $0.address = text; $0.problem = ""; if text.isEmpty { $0.editing = nil } }
-            case .userChanged(let text): state.update { $0.user = text; $0.problem = "" }
-            case .passwordChanged(let text): state.update { $0.password = text; $0.problem = "" }
+            case .addressChanged(let text):
+                state.update {
+                    $0.address = text; $0.problem = ""; if text.isEmpty { $0.editing = nil }
+                }
+            case .userChanged(let text):
+                state.update {
+                    $0.user = text; $0.problem = ""
+                }
+            case .passwordChanged(let text):
+                state.update {
+                    $0.password = text; $0.problem = ""
+                }
             case .connectClicked:
                 guard let typed = RexEndpoint(state.value.address) else {
-                    state.update { $0.problem = "Type the server's address, such as https://rex.my-tailnet.ts.net or 100.64.0.7:7777." }
+                    state.update {
+                        $0.problem =
+                            "Type the server's address, such as https://rex.my-tailnet.ts.net or 100.64.0.7:7777."
+                    }
                     return
                 }
                 guard !state.value.user.isEmpty || state.value.password.isEmpty else {
@@ -36,15 +48,21 @@ public struct ServersPresenter: Presenter, Instantiable {
                     return
                 }
                 // The fields win over a sign-in typed into the address; without them that one stays.
-                let endpoint = state.value.user.isEmpty ? typed : typed.signingIn(user: state.value.user, password: state.value.password)
+                let endpoint = state.value.user.isEmpty
+                    ? typed
+                    : typed.signingIn(user: state.value.user, password: state.value.password)
                 // A changed server takes the place of what it was, with its name.
-                let was = servers.all.first { $0.address == state.value.editing && $0.address != endpoint.text }
+                let was = servers.all.first {
+                    $0.address == state.value.editing && $0.address != endpoint.text
+                }
                 if let was {
                     if rex.link.address == was.address { rex.disconnect() }
                     servers.remove(was)
                 }
                 servers.save(SavedServer(address: endpoint.text, name: was?.name ?? ""))
-                state.update { $0.address = ""; $0.user = ""; $0.password = ""; $0.editing = nil }
+                state.update {
+                    $0.address = ""; $0.user = ""; $0.password = ""; $0.editing = nil
+                }
                 open(endpoint.text, navigator)
             case .serverClicked(let server): open(server.address, navigator)
             // With its password, in the field that hides it: a wrong one is what there is to change.
@@ -63,18 +81,25 @@ public struct ServersPresenter: Presenter, Instantiable {
             case .notifiesChanged(let notifies): servers.setNotifiesWhenWaiting(notifies)
             }
         }
-        return Screen(state.value.copy {
-            $0.servers = servers.all
-            $0.link = rex.link
-            $0.notifies = servers.notifiesWhenWaiting
-            $0.notificationsOff = servers.notifiesWhenWaiting && servers.areNotificationsBlocked
-        }, eventSink)
+        return Screen(
+            state.value.copy {
+                $0.servers = servers.all
+                $0.link = rex.link
+                $0.notifies = servers.notifiesWhenWaiting
+                $0.notificationsOff = servers.notifiesWhenWaiting && servers.areNotificationsBlocked
+            },
+            eventSink
+        )
     }
 
     private func open(_ address: String, _ navigator: any Navigator) {
         servers.setCurrent(address)
         // Choosing a server that failed tries it again: some failures are not retried by themselves.
-        if case .failed = rex.link { rex.connect(to: address) } else if rex.link.address != address { rex.connect(to: address) }
+        if case .failed = rex.link {
+            rex.connect(to: address)
+        } else if rex.link.address != address {
+            rex.connect(to: address)
+        }
         navigator.goTo(Sessions())
     }
 }

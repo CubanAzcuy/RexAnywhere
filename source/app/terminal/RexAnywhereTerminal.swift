@@ -14,15 +14,23 @@ private let listColumns = 40
 @Composable
 public func RexAnywhereTerminal(_ wiring: TerminalWiring) {
     let terminal = LocalTerminal.current
-    let backStack = remember { NavBackStack(initial: [wiring.servers.current == nil ? AnyNavKey(Servers()) : AnyNavKey(Sessions())]) }
+    let backStack = remember {
+        NavBackStack(initial: [
+            wiring.servers.current == nil ? AnyNavKey(Servers()) : AnyNavKey(Sessions())
+        ])
+    }
     let retained = remember { RetainedEntries() }
     let keys = backStack.keys
     SideEffect { retained.keep(keys) }
     DisposableEffect(0) {
         // What a presenter says in passing is the line at the bottom; a terminal has no clipboard of its own to copy to.
         let stopToasts = wiring.toaster.attach { wiring.notices.show($0) }
-        let stopCopies = wiring.copier.attach { _, _ in wiring.notices.show("Copying is not in the terminal yet.") }
-        return { stopToasts(); stopCopies(); retained.clear() }
+        let stopCopies = wiring.copier.attach { _, _ in
+            wiring.notices.show("Copying is not in the terminal yet.")
+        }
+        return {
+            stopToasts(); stopCopies(); retained.clear()
+        }
     }
 
     let lists = keys.filter { !isDetail($0) }
@@ -35,19 +43,72 @@ public func RexAnywhereTerminal(_ wiring: TerminalWiring) {
     if detail == nil, focus.side == .detail { SideEffect { focus.toList() } }
     let side = detail == nil ? PanelFocus.Side.list : focus.side
 
-    CompositionLocalProvider(LocalNotices.provides(wiring.notices), LocalPanelFocus.provides(focus), LocalOwnTerminalId.provides(wiring.ownTerminalId),
-                             LocalReadOnly.provides(wiring.readOnly)) {
+    CompositionLocalProvider(
+        LocalNotices.provides(wiring.notices),
+        LocalPanelFocus.provides(focus),
+        LocalOwnTerminalId.provides(wiring.ownTerminalId),
+        LocalReadOnly.provides(wiring.readOnly)
+    ) {
         Column(Modifier.fillMaxSize()) {
             QuitsOnSecondEscape()
             if showsServers || (form == .narrow && side == .list) {
-                Box(Modifier.weight(1).fillMaxWidth()) { Entry(wiring, backStack, list, canLeave: lists.count > 1, detail: detail, retained) }
+                Box(
+                    Modifier
+                        .weight(1)
+                        .fillMaxWidth()
+                ) {
+                    Entry(
+                        wiring,
+                        backStack,
+                        list,
+                        canLeave: lists.count > 1,
+                        detail: detail,
+                        retained
+                    )
+                }
             } else if form == .narrow, let detail {
-                Box(Modifier.weight(1).fillMaxWidth()) { Entry(wiring, backStack, detail, canLeave: true, detail: detail, retained) }
+                Box(
+                    Modifier
+                        .weight(1)
+                        .fillMaxWidth()
+                ) { Entry(wiring, backStack, detail, canLeave: true, detail: detail, retained) }
             } else {
-                Row(Modifier.weight(1).fillMaxWidth()) {
-                    Box(Modifier.width(listColumns).fillMaxHeight()) { Entry(wiring, backStack, list, canLeave: lists.count > 1, detail: detail, retained) }
-                    Box(Modifier.weight(1).fillMaxHeight()) {
-                        if let detail { Entry(wiring, backStack, detail, canLeave: true, detail: detail, retained) } else { NothingOpen() }
+                Row(
+                    Modifier
+                        .weight(1)
+                        .fillMaxWidth()
+                ) {
+                    Box(
+                        Modifier
+                            .width(listColumns)
+                            .fillMaxHeight()
+                    ) {
+                        Entry(
+                            wiring,
+                            backStack,
+                            list,
+                            canLeave: lists.count > 1,
+                            detail: detail,
+                            retained
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .weight(1)
+                            .fillMaxHeight()
+                    ) {
+                        if let detail {
+                            Entry(
+                                wiring,
+                                backStack,
+                                detail,
+                                canLeave: true,
+                                detail: detail,
+                                retained
+                            )
+                        } else {
+                            NothingOpen()
+                        }
                     }
                 }
             }
@@ -58,11 +119,26 @@ public func RexAnywhereTerminal(_ wiring: TerminalWiring) {
 
 /// One screen of the back stack, with what it keeps while it is there and a navigator of its own.
 @Composable
-private func Entry(_ wiring: TerminalWiring, _ backStack: NavBackStack, _ entry: AnyNavKey, canLeave: Bool, detail: AnyNavKey?, _ retained: RetainedEntries) {
+private func Entry(
+    _ wiring: TerminalWiring,
+    _ backStack: NavBackStack,
+    _ entry: AnyNavKey,
+    canLeave: Bool,
+    detail: AnyNavKey?,
+    _ retained: RetainedEntries
+) {
     key(entry) {
-        let navigator = remember { BackStackNavigator(backStack, screen: entry, hasTwoColumns: true, isDetail: isDetail) }
+        let navigator = remember {
+            BackStackNavigator(backStack, screen: entry, hasTwoColumns: true, isDetail: isDetail)
+        }
         CompositionLocalProvider(LocalViewModelStoreOwner.provides(retained.owner(for: entry))) {
-            TerminalEntry(wiring, key: entry, navigator: navigator, canLeave: canLeave, detail: detail)
+            TerminalEntry(
+                wiring,
+                key: entry,
+                navigator: navigator,
+                canLeave: canLeave,
+                detail: detail
+            )
         }
     }
 }
