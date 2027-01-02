@@ -269,7 +269,7 @@ public struct PanePresenter: Presenter, Instantiable {
         }
     }
 
-    private func choose(_ option: PromptOption, in terminal: RexTerminal?, _ reading: Reading) {
+    private func choose(_ option: Prompt.Option, in terminal: RexTerminal?, _ reading: Reading) {
         markAnswered(reading.shown.value, of: terminal)
         if option.keys.isEmpty {
             add(
@@ -313,7 +313,7 @@ public struct PanePresenter: Presenter, Instantiable {
         }
     }
 
-    private func upload(_ files: [RexFile], to terminal: RexTerminal?, _ reading: Reading) {
+    private func upload(_ files: [OutgoingFile], to terminal: RexTerminal?, _ reading: Reading) {
         if let terminal, !files.isEmpty {
             jumpToLatest(of: terminal, reading)  // their paths are typed in, at the program's end
             ask(.end, reading.command)
