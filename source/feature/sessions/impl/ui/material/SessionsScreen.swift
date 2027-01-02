@@ -16,12 +16,17 @@ func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
     let isListed = !state.sessions.isEmpty
     Scaffold(topBar: { SessionsBar(state.serverName, isListed ? state.link : nil, send) },
              floatingActionButton: { if !state.needingYou.isEmpty { NeedsYouButton(state.needingYou.count, send) } }) { bars in
-        LazyColumn(Modifier.empty.fillMaxSize().padding(bars).wrapContentWidth().widthIn(max: 640), spacing: 8, contentPadding: EdgeInsets(left: 16, top: 4, right: 16, bottom: 104)) { list in
+        LazyColumn(Modifier.empty.fillMaxSize().padding(bars).wrapContentWidth().widthIn(max: 640), contentPadding: EdgeInsets(left: 16, top: 4, right: 16, bottom: 104)) { list in
             if !problem.isEmpty, !isListed {
                 list.item(key: "link") { ProblemBanner(problem) }
             }
-            for session in state.sessions {
-                list.item(key: session.id) { SessionGroup(session, send) }
+            // Each terminal is an item of its own: as one item, a session composed all its terminals to show one, which held up the way back.
+            for (index, session) in state.sessions.enumerated() {
+                let terminals = session.terminals
+                list.item(key: session.id, contentType: "heading") { SessionHeader(session, isFirst: index == 0, send) }
+                list.items(terminals, key: { $0.id }, contentType: { _ in "terminal" }) { terminal in
+                    CardRow(terminal, isFirst: terminal.id == terminals.first?.id, isLast: terminal.id == terminals.last?.id, send)
+                }
             }
             if state.sessions.isEmpty, problem.isEmpty {
                 list.item(key: "empty") {
@@ -106,40 +111,40 @@ private func NeedsYouButton(_ count: Int, _ send: EventSink<SessionsEvent>) {
     }
 }
 
-/// The session's heading, with a new tab and a menu that closes the session at its right, and its terminals on a card.
+/// The session's heading, with a new tab and a menu that closes the session at its right.
 @Composable
-private func SessionGroup(_ session: RexSession, _ send: EventSink<SessionsEvent>) {
+private func SessionHeader(_ session: RexSession, isFirst: Bool, _ send: EventSink<SessionsEvent>) {
     let open = remember { mutableStateOf(false) }
     let colors = MaterialThemeValues.colorScheme
-    let terminals = session.terminals
-    Column(Modifier.empty.fillMaxWidth()) {
-        Box {
-            Row(Modifier.empty.fillMaxWidth().combinedClickable(onLongClick: { open.value = true }) {}.padding(start: 16), verticalAlignment: .center) {
-                SectionHeading(session.label, Modifier.empty.weight(1))
-                IconButton(onClick: { send(.newClicked(sessionId: session.id)) }) {
-                    Icon(imageVector: addCircleIcon, contentDescription: "New tab in \(session.label)", tint: colors.onSurfaceVariant)
+    Box(Modifier.empty.padding(top: isFirst ? 0 : 8)) {
+        Row(Modifier.empty.fillMaxWidth().combinedClickable(onLongClick: { open.value = true }) {}.padding(start: 16), verticalAlignment: .center) {
+            SectionHeading(session.label, Modifier.empty.weight(1))
+            IconButton(onClick: { send(.newClicked(sessionId: session.id)) }) {
+                Icon(imageVector: addCircleIcon, contentDescription: "New tab in \(session.label)", tint: colors.onSurfaceVariant)
+            }
+            Box {
+                IconButton(onClick: { open.value = true }) {
+                    Icon(imageVector: moreIcon, contentDescription: "More for \(session.label)", tint: colors.onSurfaceVariant)
                 }
-                Box {
-                    IconButton(onClick: { open.value = true }) {
-                        Icon(imageVector: moreIcon, contentDescription: "More for \(session.label)", tint: colors.onSurfaceVariant)
-                    }
-                    DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
-                        DropdownMenuItem(text: { Text("Close Session", size: 16, color: MaterialThemeValues.colorScheme.error) },
-                                         onClick: { open.value = false; send(.closeSessionClicked(session)) },
-                                         leadingIcon: { Icon(imageVector: closeIcon, contentDescription: nil, tint: MaterialThemeValues.colorScheme.error) })
-                    }
+                DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
+                    DropdownMenuItem(text: { Text("Close Session", size: 16, color: MaterialThemeValues.colorScheme.error) },
+                                     onClick: { open.value = false; send(.closeSessionClicked(session)) },
+                                     leadingIcon: { Icon(imageVector: closeIcon, contentDescription: nil, tint: MaterialThemeValues.colorScheme.error) })
                 }
             }
         }
-        if !terminals.isEmpty {
-            GroupCard {
-                for (index, terminal) in terminals.enumerated() {
-                    key(terminal.id) {
-                        if index > 0 { HorizontalDivider(Modifier.empty.padding(start: 64), color: MaterialThemeValues.colorScheme.outlineVariant) }
-                        TerminalRow(terminal, send)
-                    }
-                }
-            }
+    }
+}
+
+/// A terminal's part of its session's card, which is rounded at the first and the last.
+@Composable
+private func CardRow(_ terminal: RexTerminal, isFirst: Bool, isLast: Bool, _ send: EventSink<SessionsEvent>) {
+    let top: CGFloat = isFirst ? 20 : 0, bottom: CGFloat = isLast ? 20 : 0
+    Surface(Modifier.empty.fillMaxWidth(), shape: .rounded(topStart: top, topEnd: top, bottomEnd: bottom, bottomStart: bottom),
+            color: MaterialThemeValues.colorScheme.surfaceContainer) {
+        Column(Modifier.empty.fillMaxWidth()) {
+            if !isFirst { HorizontalDivider(Modifier.empty.padding(start: 64), color: MaterialThemeValues.colorScheme.outlineVariant) }
+            TerminalRow(terminal, send)
         }
     }
 }
