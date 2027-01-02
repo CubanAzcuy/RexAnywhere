@@ -15,6 +15,12 @@ concurrency:
 
 # The libraries are the ones Package.resolved names, as someone who clones the app gets them.
 jobs:
+  # The shared lint, format and repo checks: lint/check.sh in swift-multiplatform-tools.
+  checks:
+    uses: CubanAzcuy/swift-multiplatform-tools/.github/workflows/library-checks.yml@main
+    with:
+      lint: true
+
   apple:
     name: Tests on macOS, build for iOS
     runs-on: xcode-27
