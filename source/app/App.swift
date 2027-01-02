@@ -18,6 +18,7 @@ import FeatureSessionsApi
 import FeatureSessionsImpl
 import SafeDI
 import SwiftMultiplatform
+import SwiftMultiplatformMaterial3
 import SwiftMultiplatformNavigation
 import SwiftMultiplatformNavigationUI
 import SwiftMultiplatformPlatformBridge

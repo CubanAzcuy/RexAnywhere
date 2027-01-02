@@ -5,6 +5,7 @@ import FeatureServersApi
 import FeatureSessionsApi
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformNavigation
 import SwiftMultiplatformNavigationUI
 import SwiftMultiplatformRuntime

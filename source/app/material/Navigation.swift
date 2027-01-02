@@ -2,6 +2,7 @@ import CoreUI
 import FeatureServersApi
 import FeatureSessionsApi
 import SwiftMultiplatform
+import SwiftMultiplatformMaterial3
 import SwiftMultiplatformNavigation
 import SwiftMultiplatformNavigationUI
 import SwiftMultiplatformRuntime

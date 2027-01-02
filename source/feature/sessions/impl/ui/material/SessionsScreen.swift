@@ -2,6 +2,7 @@ import CorePresenter
 import CoreUI
 import DataRexApi
 import SwiftMultiplatform
+import SwiftMultiplatformMaterial3
 import SwiftMultiplatformRuntime
 
 /// Android and Linux: Material 3. The server's name on top, with what is wrong with the link under it, then a heading and a card of terminals for each session. Nothing moves when one needs

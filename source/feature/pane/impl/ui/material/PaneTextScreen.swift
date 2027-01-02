@@ -1,6 +1,7 @@
 import CorePresenter
 import CoreUI
 import SwiftMultiplatform
+import SwiftMultiplatformMaterial3
 import SwiftMultiplatformRuntime
 
 private let ground = Color(0xFF000000 | materialTerminalBackground)

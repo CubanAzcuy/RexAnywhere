@@ -59,8 +59,14 @@ func feature(_ name: String, _ path: String, api: [Target.Dependency] = [], impl
 
 let ui = Target.Dependency.product(name: "SwiftMultiplatform", package: "swift-multiplatform")
 let terminal = Target.Dependency.product(name: "SwiftMultiplatformTerminal", package: "swift-multiplatform-terminal")
+// The design libraries, each a product of its own. Cupertino draws the Apple screens; Material 3 those of Android and Linux.
+let material3 = Target.Dependency.product(name: "SwiftMultiplatformMaterial3", package: "swift-multiplatform", condition: .when(platforms: [.android, .linux]))
+let cupertino = Target.Dependency.product(name: "SwiftMultiplatformCupertino", package: "swift-multiplatform",
+                                          condition: .when(platforms: [.iOS, .tvOS, .macOS, .macCatalyst]))
+// The app asks Material 3 for the window's size class, which it has on Apple platforms too.
+let material3Adaptive = Target.Dependency.product(name: "SwiftMultiplatformMaterial3", package: "swift-multiplatform")
 /// What a feature's screens are drawn with, by render.
-let renderDependencies: [Target.Dependency] = isTerminal ? ["CoreTerminalUI", "CoreUI", terminal] : isTestingLogic ? [] : ["CoreUI", ui]
+let renderDependencies: [Target.Dependency] = isTerminal ? ["CoreTerminalUI", "CoreUI", terminal] : isTestingLogic ? [] : ["CoreUI", ui, cupertino, material3]
 let runtime = Target.Dependency.product(name: "SwiftMultiplatformRuntime", package: "swift-multiplatform")
 let headless = Target.Dependency.product(name: "SwiftMultiplatformMolecule", package: "swift-multiplatform")       // a presenter without a screen, for tests
 let storage = Target.Dependency.product(name: "SwiftMultiplatformStorage", package: "swift-multiplatform-storage")
@@ -116,7 +122,7 @@ let package = Package(
         module("CorePrompts", "source/core/prompts", di: false),
         // For the tests of the logic only the plain files of its folder, without the screens' library.
         hasNoNativeScreens ? .target(name: "CoreUI", dependencies: ["DataRexApi"], path: "source/core/ui", exclude: ["android", "apple", "linux", "material"])
-                       : module("CoreUI", "source/core/ui", ["CorePresenter", "DataRexApi", ui, runtime]),
+                       : module("CoreUI", "source/core/ui", ["CorePresenter", "DataRexApi", ui, cupertino, material3, runtime]),
         module("DataRexApi", "source/data/rex/api", ["CoreRex"], di: false),
         module("DataRexImpl", "source/data/rex/impl", ["DataRexApi", "CoreRex", "CoreWebSocket", runtime, safeDI]),
         module("DataServersApi", "source/data/servers/api", di: false),
@@ -128,7 +134,7 @@ let package = Package(
       + feature("Pane", "source/feature/pane", api: ["DataRexApi"], impl: ["CorePrompts"] + (isTestingLogic ? ["CoreUI"] : isTerminal ? [] : [platformBridge]))
       + feature("NewTerminal", "source/feature/newterminal", impl: ["FeaturePaneApi"]) + terminalModules + [
         // swift-multiplatform module: new ones come above this line
-        isTerminal ? terminalApp : module("SharedApp", "source/app", everything + ["CoreUI", ui, runtime, safeDI, navigation, navigationUI, platformBridge]),
+        isTerminal ? terminalApp : module("SharedApp", "source/app", everything + ["CoreUI", ui, cupertino, material3Adaptive, runtime, safeDI, navigation, navigationUI, platformBridge]),
         .testTarget(name: "LogicTests", dependencies: everything + ["CoreUI", storage, runtime, headless, navigation], path: "tests/logic"),
     ],
     swiftLanguageModes: [.v5]

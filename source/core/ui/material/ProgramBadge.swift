@@ -1,5 +1,6 @@
 import DataRexApi
 import SwiftMultiplatform
+import SwiftMultiplatformMaterial3
 import SwiftMultiplatformRuntime
 
 /// A program's sign in a rounded square of its colour, with a dot when its status wants a look.

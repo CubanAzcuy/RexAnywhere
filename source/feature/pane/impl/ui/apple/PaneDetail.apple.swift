@@ -3,6 +3,7 @@ import CoreUI
 import DataRexApi
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
 /// The terminal beside the list (iPad): a title line, the text, and one line below for the trays and the reply. The keys are only

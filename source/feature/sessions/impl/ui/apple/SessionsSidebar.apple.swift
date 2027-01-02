@@ -3,6 +3,7 @@ import CoreUI
 import DataRexApi
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
 /// The narrow list beside the open terminal (iPad; the Mac has `MacSidebar`): small headings, a line for each terminal, the open one marked, and a bar below.

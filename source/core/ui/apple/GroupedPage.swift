@@ -1,5 +1,6 @@
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
 /// The sizes of the grouped pages: a finger's on iPhone and iPad, a pointer's on the Mac, whose own type is 13 pt.

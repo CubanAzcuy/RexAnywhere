@@ -4,6 +4,7 @@ import CoreUI
 import DataRexApi
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
 /// The Mac's sidebar, as Rex's own: the row of the window's buttons with the sidebar's switch and a menu, a grey heading for each session,

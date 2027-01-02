@@ -5,6 +5,7 @@ import CoreUI
 import DataRexApi
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
 /// The Mac's panel: a low title line, and the terminal filling the rest. There is no reply field: what is typed goes to the terminal while

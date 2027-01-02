@@ -3,6 +3,7 @@ import CorePrompts
 import CoreUI
 import DataRexApi
 import SwiftMultiplatform
+import SwiftMultiplatformMaterial3
 import SwiftMultiplatformPlatformBridge
 import SwiftMultiplatformRuntime
 

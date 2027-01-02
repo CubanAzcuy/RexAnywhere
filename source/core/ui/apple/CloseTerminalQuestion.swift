@@ -1,5 +1,6 @@
 import DataRexApi
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
 /// Asks before a terminal and its program are ended. The last terminal asked about is kept, so that the words stay while the alert fades.

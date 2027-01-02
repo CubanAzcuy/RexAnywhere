@@ -1,5 +1,6 @@
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
 /// A symbol in a circle: back, more, send. It is the face only; give it a click or put it in a menu.

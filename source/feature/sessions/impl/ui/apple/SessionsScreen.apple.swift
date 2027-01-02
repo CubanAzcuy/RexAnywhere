@@ -3,6 +3,7 @@ import CoreUI
 import DataRexApi
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
 /// iPhone, iPad and Mac: the server's name, then a card of terminals for each session. Nothing moves when a terminal needs you: a round

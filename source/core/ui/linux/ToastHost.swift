@@ -1,5 +1,6 @@
 import CorePresenter
 import SwiftMultiplatform
+import SwiftMultiplatformMaterial3
 import SwiftMultiplatformRuntime
 
 /// Material's colours the other way round, as a snackbar's: a message at the bottom that leaves by itself.

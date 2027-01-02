@@ -3,6 +3,7 @@ import CoreUI
 import DataRexApi
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformPlatformBridge
 import SwiftMultiplatformRuntime
 

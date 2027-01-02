@@ -3,6 +3,7 @@ import CoreUI
 import DataRexApi
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
 /// iPhone, iPad and Mac: a short grouped form and a large Start button.

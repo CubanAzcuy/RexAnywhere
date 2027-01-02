@@ -3,6 +3,7 @@ import CoreUI
 import DataRexApi
 import DataServersApi
 import SwiftMultiplatform
+import SwiftMultiplatformMaterial3
 import SwiftMultiplatformRuntime
 
 /// Android and Linux: Material 3. What this is for, the field with its button, and the known servers on a card.

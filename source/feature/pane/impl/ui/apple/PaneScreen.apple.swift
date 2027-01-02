@@ -4,6 +4,7 @@ import CoreUI
 import DataRexApi
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
 /// iPhone, iPad and Mac: the terminal, dark and edge to edge, under a small title bar; below it the program's question, then the keys and a

@@ -1,5 +1,6 @@
 import DataRexApi
 import SwiftMultiplatform
+import SwiftMultiplatformMaterial3
 import SwiftMultiplatformRuntime
 
 /// Asks before a terminal and its program are ended.

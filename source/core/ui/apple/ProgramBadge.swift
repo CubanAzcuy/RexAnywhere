@@ -1,6 +1,7 @@
 import DataRexApi
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
 /// A rounded square in the program's colour with its sign, and a dot when the program is blocked, working or failed.

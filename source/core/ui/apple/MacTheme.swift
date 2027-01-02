@@ -2,6 +2,7 @@
 import DataRexApi
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
 /// The colours of the Mac's window, sampled from Rex's own. The sidebar follows the appearance; the panel is the

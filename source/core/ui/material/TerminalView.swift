@@ -1,5 +1,6 @@
 import DataRexApi
 import SwiftMultiplatform
+import SwiftMultiplatformMaterial3
 import SwiftMultiplatformRuntime
 
 /// The terminal's history as styled monospaced text on the terminal's dark: one list of rows, which are only made while they show. It stays

@@ -1,6 +1,7 @@
 import DataRexApi
 import Foundation
 import SwiftMultiplatform
+import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
 /// A terminal's row: badge, name and place or task, what it is doing below, and a capsule when it needs a look.
