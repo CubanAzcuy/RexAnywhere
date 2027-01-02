@@ -152,7 +152,8 @@ public final class LiveRexRepository: RexRepository, Instantiable, @unchecked Se
         let (newStatus, newTitle, newProcess) = await (status, title, process)
         change { $0.updating(terminal: terminal.id) {
             if let newStatus { $0.status = ProgramStatus(records: newStatus["records"]) }
-            if let newTitle { $0.title = newTitle["title"].string ?? "" }
+            // Kept without the sign: a spinner turning in it would change the snapshot many times a second and show nothing new.
+            if let newTitle { $0.title = withoutStatusSymbol(newTitle["title"].string ?? "") }
             if let front = newProcess?["foreground"] ?? newProcess?["child"], !front.isNull {
                 $0.program = front["name"].string ?? ""
                 $0.directory = shortened(front["cwd"].string ?? "", home: newProcess?["home"].string ?? "")

@@ -27,7 +27,10 @@ public struct PaneTextPresenter: Presenter, Instantiable {
         let showsLinks = rememberRetained { mutableStateOf(false) }
         let read = rememberRetained { mutableStateOf(ReadText?.none) }
         let failure = remember { mutableStateOf("") }
-        let terminal = rex.snapshot.terminal(key.terminalId), wanted = mode.value
+        // Only this terminal is watched, not the whole snapshot.
+        let id = key.terminalId
+        let own = remember(id) { computedStateOf { rex.snapshot.terminal(id) } }
+        let terminal = own.value, wanted = mode.value
 
         if let terminal {
             StartedEffect(terminal.id) { await copyWhatProgramsCopy(in: terminal, from: rex, to: copier) }

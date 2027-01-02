@@ -24,7 +24,12 @@ public func TerminalView(_ history: TerminalHistory, wraps: Bool, _ modifier: Mo
         place.owesPage = false
     }
     place.base = history.base
-    let scrolling = list.isScrollInProgress, atEnd = !list.canScrollForward, scrolls = list.canScrollBackward || list.canScrollForward
+    // The list's layout changes in every frame of a scroll; each of these runs the view again only when its answer changes.
+    let scrollingState = remember { computedStateOf { list.isScrollInProgress } }
+    let atEndState = remember { computedStateOf { !list.canScrollForward } }
+    let atTopState = remember { computedStateOf { !list.canScrollBackward } }
+    let heightState = remember { computedStateOf { list.layoutInfo.viewportSize.height } }
+    let scrolling = scrollingState.value, atEnd = atEndState.value, scrolls = !atTopState.value || !atEnd
     // Only the reader's own scrolling says whether to stay at the end; new text must not.
     SideEffect {
         if scrolls, scrolling || place.wasScrolling {
@@ -38,12 +43,14 @@ public func TerminalView(_ history: TerminalHistory, wraps: Bool, _ modifier: Mo
         place.wasScrolling = scrolling
     }
     // Text that came, or a smaller room as when the keyboard opens, moves the end away: go after it.
-    LaunchedEffect(TerminalEnd(lines: screen.lines, height: list.layoutInfo.viewportSize.height, wraps: wraps)) { _ in
+    LaunchedEffect(TerminalEnd(lines: screen.lines, height: heightState.value, wraps: wraps)) { _ in
         if follows.value, count > 0 { list.scrollToItem(count - 1, scrollOffset: 100_000) }
     }
     LaunchedEffect(follows.value) { _ in onFollowingChanged(follows.value) }
     // Within about a screen of the top.
-    let isNearTop = !follows.value && history.hasEarlier && list.firstVisibleItemIndex < max(1, list.layoutInfo.visibleItemsInfo.count)
+    let hasEarlier = history.hasEarlier
+    let nearTop = remember(hasEarlier) { computedStateOf { !follows.value && hasEarlier && list.firstVisibleItemIndex < max(1, list.layoutInfo.visibleItemsInfo.count) } }
+    let isNearTop = nearTop.value
     LaunchedEffect(TerminalTop(isNear: isNearTop, rows: count, base: history.base)) { _ in
         if isNearTop { onTopReached() }
     }
@@ -97,7 +104,7 @@ public func TerminalView(_ history: TerminalHistory, wraps: Bool, _ modifier: Mo
                         TerminalList(screen, base: history.base, list: list, size: size, columns: 0, wraps: false, room: room, Modifier.empty.width(wide).fillMaxHeight())
                     }
                 }
-                if history.isLoadingEarlier && !list.canScrollBackward {
+                if history.isLoadingEarlier && atTopState.value {
                     Row(Modifier.empty.align(.topCenter).padding(top: 12), horizontalArrangement: .spacedBy(8), verticalAlignment: .center) {
                         CircularProgressIndicator(modifier: Modifier.empty.size(14), color: Color(0xFFA9AFBC))
                         Text("Loading earlier…", size: 12, color: Color(0xFFA9AFBC))

@@ -31,6 +31,14 @@ public struct ProgramStatus: Hashable, Sendable, Codable {
     }
 }
 
+/// Without the sign an agent puts before its title to show that it works or waits, such as "✳ " or a spinner.
+public func withoutStatusSymbol(_ title: String) -> String {
+    guard let first = title.first?.unicodeScalars.first, title.dropFirst().first == " " else { return title }
+    let category = first.properties.generalCategory
+    let isSymbol = category == .otherSymbol || (category == .mathSymbol && first != "~") || "*·•".unicodeScalars.contains(first)
+    return isSymbol ? String(title.dropFirst(2)) : title
+}
+
 /// One terminal: a block in a window. Rex.app shows it as a pane.
 public struct RexTerminal: Hashable, Sendable, Codable, Identifiable {
     public var id: String

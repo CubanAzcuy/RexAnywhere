@@ -39,7 +39,11 @@ public struct PanePresenter: Presenter, Instantiable {
         let isRead = rememberRetained { mutableStateOf(false) }
         let isAskingToClose = rememberRetained { mutableStateOf(false) }
         let reading = Reading(shown, isRead, scrollback, scrolledBack, modes, command)
-        let terminal = rex.snapshot.terminal(key.terminalId), link = rex.link
+        // Only this terminal and its session's name are watched: another terminal's change does not run the page again.
+        let id = key.terminalId
+        let own = remember(id) { computedStateOf { rex.snapshot.terminal(id) } }
+        let ownLabel = remember(id) { computedStateOf { let session = rex.snapshot.terminal(id)?.sessionId; return rex.snapshot.sessions.first { $0.id == session }?.label ?? "" } }
+        let terminal = own.value, link = rex.link
         let outbox = sender.waiting(for: key.terminalId), upload = sender.upload(to: key.terminalId)
 
         // Reads while there is something to read from. A lost link stops it, a new one starts it again.
@@ -161,7 +165,7 @@ public struct PanePresenter: Presenter, Instantiable {
             case .backClicked: navigator.back()
             }
         }
-        let sessionLabel = rex.snapshot.sessions.first { $0.id == terminal?.sessionId }?.label ?? ""
+        let sessionLabel = ownLabel.value
         let history = scrollback.value.history
         var state = PaneState()
         state.terminal = terminal

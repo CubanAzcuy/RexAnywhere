@@ -75,14 +75,6 @@ private func blockName(_ terminal: RexTerminal) -> String? {
     return label.isEmpty || label == "shell" || isProgram ? nil : label
 }
 
-/// Without the sign an agent puts before its title to show that it works or waits, such as "✳ " or a spinner.
-private func withoutStatusSymbol(_ title: String) -> String {
-    guard let first = title.first?.unicodeScalars.first, title.dropFirst().first == " " else { return title }
-    let category = first.properties.generalCategory
-    let isSymbol = category == .otherSymbol || (category == .mathSymbol && first != "~") || "*·•".unicodeScalars.contains(first)
-    return isSymbol ? String(title.dropFirst(2)) : title
-}
-
 /// The directory, short: the home folder as "~". Empty if unknown.
 public func terminalPlace(_ terminal: RexTerminal) -> String {
     let directory = terminal.directory
