@@ -106,10 +106,15 @@ public func GroupCard(_ modifier: Modifier = .empty, content: @escaping () -> Vo
 
 /// The full-width button that does what the screen is for.
 @Composable
-public func WideButton(_ text: String, enabled: Bool = true, onClick: @escaping () -> Void) {
+public func WideButton(
+    _ text: String,
+    modifier: Modifier = .empty,
+    enabled: Bool = true,
+    onClick: @escaping () -> Void
+) {
     Button(
         onClick: onClick,
-        modifier: Modifier.empty
+        modifier: modifier
             .fillMaxWidth()
             .heightIn(min: 52),
         enabled: enabled,

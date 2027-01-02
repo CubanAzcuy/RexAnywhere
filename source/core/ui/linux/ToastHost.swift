@@ -5,7 +5,10 @@ import SwiftMultiplatformRuntime
 
 /// Material's colours the other way round, as a snackbar's: a message at the bottom that leaves by itself.
 @Composable
-public func ToastHost(_ toaster: Toaster) {
+public func ToastHost(
+    _ toaster: Toaster,
+    modifier: Modifier = .empty
+) {
     let colors = MaterialThemeValues.colorScheme
     // The text stays while it goes away, so that it can still be read.
     let text = remember { mutableStateOf("") }, isShown = remember { mutableStateOf(false) },
@@ -26,7 +29,7 @@ public func ToastHost(_ toaster: Toaster) {
         }
     }
     Box(
-        Modifier.empty
+        modifier
             .fillMaxSize()
             .padding(bottom: 24),
         contentAlignment: .bottomCenter

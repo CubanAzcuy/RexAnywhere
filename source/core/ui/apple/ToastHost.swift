@@ -5,7 +5,10 @@ import SwiftMultiplatformRuntime
 
 /// Apple has no toast, so this is one: a glass capsule at the bottom that leaves by itself, with the haptic Apple's own confirmations have.
 @Composable
-public func ToastHost(_ toaster: Toaster) {
+public func ToastHost(
+    _ toaster: Toaster,
+    modifier: Modifier = .empty
+) {
     // The text stays while it goes away, so that it can still be read.
     let text = remember { mutableStateOf("") }, isShown = remember { mutableStateOf(false) },
         count = remember { mutableStateOf(0) }
@@ -25,7 +28,7 @@ public func ToastHost(_ toaster: Toaster) {
         }
     }
     Box(
-        Modifier.empty
+        modifier
             .fillMaxSize()
             .safeDrawingPadding()
             .padding(bottom: 16),

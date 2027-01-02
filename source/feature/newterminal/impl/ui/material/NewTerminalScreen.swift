@@ -37,15 +37,7 @@ func NewTerminalScreen(_ screen: Screen<NewTerminalState, NewTerminalEvent>) {
                 FormField("Program", state.command, "Leave it empty for a shell.", plain) {
                     send(.commandChanged($0))
                 }
-                FlowRow(Modifier.empty.fillMaxWidth(), horizontalArrangement: .spacedBy(8)) {
-                    for suggestion in state.suggestions {
-                        key(suggestion) {
-                            ProgramChip(suggestion, selected: state.command == suggestion) {
-                                send(.commandChanged(suggestion))
-                            }
-                        }
-                    }
-                }
+                ProgramChoices(state.suggestions, command: state.command, send)
             }
             FormField(
                 "Directory",
@@ -103,6 +95,23 @@ private func FormField(
             color: colors.onSurfaceVariant,
             lineHeight: .sp(18)
         )
+    }
+}
+
+@Composable
+private func ProgramChoices(
+    _ suggestions: [String],
+    command: String,
+    _ send: EventSink<NewTerminalEvent>
+) {
+    FlowRow(Modifier.empty.fillMaxWidth(), horizontalArrangement: .spacedBy(8)) {
+        for suggestion in suggestions {
+            key(suggestion) {
+                ProgramChip(suggestion, selected: command == suggestion) {
+                    send(.commandChanged(suggestion))
+                }
+            }
+        }
     }
 }
 

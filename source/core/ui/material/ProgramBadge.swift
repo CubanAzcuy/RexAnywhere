@@ -5,12 +5,17 @@ import SwiftMultiplatformRuntime
 
 /// A program's sign in a rounded square of its colour, with a dot when its status wants a look.
 @Composable
-public func ProgramBadge(_ terminal: RexTerminal, size: CGFloat = 36, behind: Color? = nil) {
+public func ProgramBadge(
+    _ terminal: RexTerminal,
+    modifier: Modifier = .empty,
+    size: CGFloat = 36,
+    behind: Color? = nil
+) {
     let look = programLook(terminal)
     let dot = statusDot(terminal, error: MaterialThemeValues.colorScheme.error)
     let ring = behind ?? MaterialThemeValues.colorScheme.surfaceContainer
     let glyph = materialPlainSymbols(look.glyph)
-    Box(Modifier.empty.size(size + 4)) {
+    Box(modifier.size(size + 4)) {
         Box(
             Modifier.empty
                 .size(size)

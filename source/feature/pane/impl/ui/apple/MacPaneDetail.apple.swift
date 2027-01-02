@@ -103,68 +103,75 @@
                 )
             }
             if let terminal = state.terminal { MacTitleGlyph(terminal) }
-            Row(
-                Modifier.empty
-                    .weight(1)
-                    .help(beside.isEmpty ? title : title + "\n" + beside),
-                horizontalArrangement: .spacedBy(10),
-                verticalAlignment: .center
-            ) {
+            MacTitleText(title, beside: beside, Modifier.empty.weight(1))
+            AttachButton(
+                state.terminal != nil && state.upload == nil,
+                size: 24,
+                send,
+                background: .transparent,
+                pointSize: 14
+            )
+            MacTextButton("Keys", isOn: state.tray == .keys) { send(.trayClicked(.keys)) }
+            MacTextButton("Quick", isOn: state.tray == .quick) { send(.trayClicked(.quick)) }
+            MacPaneMenu(wraps: wraps, send)
+        }
+    }
+
+    /// The title, and beside it what says more; the whole of both on hovering.
+    @Composable
+    private func MacTitleText(_ title: String, beside: String, _ modifier: Modifier = .empty) {
+        Row(
+            modifier.help(beside.isEmpty ? title : title + "\n" + beside),
+            horizontalArrangement: .spacedBy(10),
+            verticalAlignment: .center
+        ) {
+            Text(
+                title,
+                modifier: Modifier.empty.weight(1, fill: false),
+                size: 13,
+                fontWeight: .medium,
+                color: MacPanel.text,
+                overflow: .ellipsis,
+                softWrap: false,
+                maxLines: 1
+            )
+            if !beside.isEmpty {
                 Text(
-                    title,
-                    modifier: Modifier.empty.weight(1, fill: false),
-                    size: 13,
-                    fontWeight: .medium,
-                    color: MacPanel.text,
+                    beside,
+                    size: 12,
+                    color: MacPanel.dim,
                     overflow: .ellipsis,
                     softWrap: false,
                     maxLines: 1
                 )
-                if !beside.isEmpty {
-                    Text(
-                        beside,
-                        size: 12,
-                        color: MacPanel.dim,
-                        overflow: .ellipsis,
-                        softWrap: false,
-                        maxLines: 1
-                    )
-                }
             }
-            AttachButton(
-                state.terminal != nil && state.upload == nil,
-                size: 24,
-                background: .transparent,
-                pointSize: 14,
-                send
-            )
-            MacTextButton("Keys", isOn: state.tray == .keys) { send(.trayClicked(.keys)) }
-            MacTextButton("Quick", isOn: state.tray == .quick) { send(.trayClicked(.quick)) }
-            Menu(items: [
-                MenuItem("Select Text", systemImage: "selection.pin.in.out") {
-                    send(.selectTextClicked)
-                },
-                MenuItem("Copy Screen", systemImage: "doc.on.doc") { send(.copyScreenClicked) },
-                MenuItem("Wrap Lines", systemImage: wraps ? "checkmark" : nil) {
-                    send(.wrapToggled)
-                },
-                MenuItem("Close Terminal", systemImage: "trash", role: .destructive) {
-                    send(.closeClicked)
-                }
-            ]) {
-                Box(
-                    Modifier.empty
-                        .width(26)
-                        .height(22),
-                    contentAlignment: .center
-                ) {
-                    Icon(
-                        systemName: "ellipsis",
-                        contentDescription: "More",
-                        pointSize: 15,
-                        tint: MacPanel.secondary
-                    )
-                }
+        }
+    }
+
+    @Composable
+    private func MacPaneMenu(wraps: Bool, _ send: EventSink<PaneEvent>) {
+        Menu(items: [
+            MenuItem("Select Text", systemImage: "selection.pin.in.out") {
+                send(.selectTextClicked)
+            },
+            MenuItem("Copy Screen", systemImage: "doc.on.doc") { send(.copyScreenClicked) },
+            MenuItem("Wrap Lines", systemImage: wraps ? "checkmark" : nil) { send(.wrapToggled) },
+            MenuItem("Close Terminal", systemImage: "trash", role: .destructive) {
+                send(.closeClicked)
+            }
+        ]) {
+            Box(
+                Modifier.empty
+                    .width(26)
+                    .height(22),
+                contentAlignment: .center
+            ) {
+                Icon(
+                    systemName: "ellipsis",
+                    contentDescription: "More",
+                    pointSize: 15,
+                    tint: MacPanel.secondary
+                )
             }
         }
     }
@@ -196,7 +203,6 @@
         let heading = terminal?.status?.waiting == .permission ? "PERMISSION REQUIRED" : "QUESTION"
         MacPromptCard(
             heading,
-            context: prompt.context,
             question: prompt.question,
             options: prompt.options.map {
                 PromptChoice(
@@ -205,7 +211,8 @@
                     detail: $0.detail,
                     isPointed: $0.isPointed
                 )
-            }
+            },
+            context: prompt.context
         ) { number in
             if let option = prompt.options.first(where: { $0.number == number }) {
                 send(.optionClicked(option))

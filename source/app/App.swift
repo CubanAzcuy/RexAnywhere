@@ -24,6 +24,9 @@ import SwiftMultiplatformNavigationUI
 import SwiftMultiplatformPlatformBridge
 import SwiftMultiplatformRuntime
 
+/// The key of an effect that runs once.
+private let once = true
+
 /// The root of the app's dependencies: what is here, everything below can receive. SafeDI writes `init()`, which makes them all, and the build
 /// fails when something is missing. Each platform's start makes one.
 @Instantiable(isRoot: true)
@@ -90,7 +93,10 @@ public final class AppComponent: Instantiable {
 /// The whole app, the same on every platform. Each screen on the back stack has its own saved and retained state, which go when the screen does.
 /// `AppTheme` is the platform's look and `AppNavigation` shows the stack in the platform's way.
 @Composable
-public func App(_ component: AppComponent) {
+public func App(
+    _ component: AppComponent,
+    modifier: Modifier = .empty
+) {
     let keys = remember {
         let keys = NavKeyRegistry()  // to read a saved back stack
         keys.register(Servers.self)
@@ -107,60 +113,68 @@ public func App(_ component: AppComponent) {
     let twoColumns = hasTwoColumns()
 
     AppTheme {
-        Box(Modifier.empty.fillMaxSize()) {
+        Box(modifier.fillMaxSize()) {
             AppNavigation(
                 backStack,
                 decorators: [rememberSaveableStateHolderNavEntryDecorator(), retained],
-                entry: entryProvider {
-                    $0.entry(Servers.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.list] })
-                    {
-                        ServersRoute(
-                            component.serversPresenter,
-                            navigator: navigator(backStack, for: $0, twoColumns)
-                        )
-                    }
-                    $0.entry(
-                        Sessions.self,
-                        metadata: { _ in [NavMetadata.paneRole: PaneRole.sidebar] }
-                    ) {
-                        SessionsRoute(
-                            component.sessionsPresenter,
-                            navigator: navigator(backStack, for: $0, twoColumns)
-                        )
-                    }
-                    $0.entry(Pane.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] })
-                    {
-                        PaneRoute(
-                            component.panePresenter,
-                            key: $0,
-                            navigator: navigator(backStack, for: $0, twoColumns)
-                        )
-                    }
-                    $0.entry(
-                        NewTerminal.self,
-                        metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }
-                    ) {
-                        NewTerminalRoute(
-                            component.newTerminalPresenter,
-                            key: $0,
-                            navigator: navigator(backStack, for: $0, twoColumns)
-                        )
-                    }
-                    $0.entry(
-                        PaneText.self,
-                        metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }
-                    ) {
-                        PaneTextRoute(
-                            component.paneTextPresenter,
-                            key: $0,
-                            navigator: navigator(backStack, for: $0, twoColumns)
-                        )
-                    }
-                }
+                entry: entries(component, backStack, twoColumns)
             )
             CopyHost(component.copier, component.toaster)
             ToastHost(component.toaster)
             AlertEffects(component, backStack)
+        }
+    }
+}
+
+/// The screen each kind of key on the back stack opens.
+@Composable
+private func entries(
+    _ component: AppComponent,
+    _ backStack: NavBackStack,
+    _ twoColumns: Bool
+) -> (AnyNavKey) -> NavEntry {
+    entryProvider {
+        $0.entry(Servers.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.list] }) {
+            ServersRoute(
+                component.serversPresenter,
+                navigator: navigator(backStack, for: $0, twoColumns)
+            )
+        }
+        $0.entry(
+            Sessions.self,
+            metadata: { _ in [NavMetadata.paneRole: PaneRole.sidebar] }
+        ) {
+            SessionsRoute(
+                component.sessionsPresenter,
+                navigator: navigator(backStack, for: $0, twoColumns)
+            )
+        }
+        $0.entry(Pane.self, metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }) {
+            PaneRoute(
+                component.panePresenter,
+                key: $0,
+                navigator: navigator(backStack, for: $0, twoColumns)
+            )
+        }
+        $0.entry(
+            NewTerminal.self,
+            metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }
+        ) {
+            NewTerminalRoute(
+                component.newTerminalPresenter,
+                key: $0,
+                navigator: navigator(backStack, for: $0, twoColumns)
+            )
+        }
+        $0.entry(
+            PaneText.self,
+            metadata: { _ in [NavMetadata.paneRole: PaneRole.detail] }
+        ) {
+            PaneTextRoute(
+                component.paneTextPresenter,
+                key: $0,
+                navigator: navigator(backStack, for: $0, twoColumns)
+            )
         }
     }
 }
@@ -209,7 +223,7 @@ private func AlertEffects(_ component: AppComponent, _ backStack: NavBackStack) 
     if isConnected && permission.status == .denied && component.servers.notifiesWhenWaiting
         && !component.servers.askedForNotifications
     {
-        LaunchedEffect(true) { _ in
+        LaunchedEffect(once) { _ in
             permission.launchPermissionRequest()
         }
     }

@@ -6,13 +6,16 @@ import SwiftMultiplatformRuntime
 
 /// A terminal's row: badge, name and place or task, what it is doing below, and a capsule when it needs a look.
 @Composable
-public func TerminalRowContent(_ terminal: RexTerminal) {
+public func TerminalRowContent(
+    _ terminal: RexTerminal,
+    modifier: Modifier = .empty
+) {
     let colors = LocalColorScheme.current
     let detail = terminalDetail(terminal), word = statusWord(terminal),
         task = terminalTask(terminal)
     let showsWord = terminal.status?.state == .blocked || terminal.status?.state == .error
     Row(
-        Modifier.empty
+        modifier
             .fillMaxWidth()
             .heightIn(min: detail.isEmpty && task.isEmpty ? 48 : 60)
             .padding(start: 14, top: 8, end: 12, bottom: 8),
@@ -61,6 +64,7 @@ public func TerminalTitleText(
     _ terminal: RexTerminal,
     titleSize: CGFloat,
     placeSize: CGFloat,
+    modifier: Modifier = .empty,
     weight: FontWeight = .semiBold
 ) {
     let colors = LocalColorScheme.current
@@ -68,6 +72,7 @@ public func TerminalTitleText(
         place = terminalTask(terminal).isEmpty ? terminalPlace(terminal) : ""
     Text(
         titleAndPlace(title, place, placeColor: colors.secondaryLabel, placeSize: placeSize),
+        modifier: modifier,
         size: titleSize,
         fontWeight: weight,
         color: colors.label,
@@ -79,13 +84,18 @@ public func TerminalTitleText(
 
 /// The line below a name that was given: the task, then where it runs while there is room.
 @Composable
-public func TerminalTaskText(_ terminal: RexTerminal, size: CGFloat) {
+public func TerminalTaskText(
+    _ terminal: RexTerminal,
+    size: CGFloat,
+    modifier: Modifier = .empty
+) {
     let colors = LocalColorScheme.current
     let line = [textPresentation(terminalTask(terminal)), terminalPlace(terminal)]
         .filter { !$0.isEmpty }
         .joined(separator: "  ·  ")
     Text(
         line,
+        modifier: modifier,
         size: size,
         color: colors.secondaryLabel,
         overflow: .ellipsis,
@@ -109,10 +119,11 @@ private func titleAndPlace(_ title: String, _ place: String, placeColor: Color, 
 @Composable
 public func SessionCard(
     _ terminals: [RexTerminal],
+    modifier: Modifier = .empty,
     onClick: @escaping (RexTerminal) -> Void,
     onClose: @escaping (RexTerminal) -> Void
 ) {
-    Card {
+    Card(modifier) {
         for (index, terminal) in terminals.enumerated() {
             key(terminal.id) {
                 if index > 0 { Hairline(inset: 56) }
@@ -148,10 +159,13 @@ public func Card(_ modifier: Modifier = .empty, _ content: @escaping () -> Void)
 }
 
 @Composable
-public func Hairline(inset: CGFloat = 16) {
+public func Hairline(
+    modifier: Modifier = .empty,
+    inset: CGFloat = 16
+) {
     let colors = LocalColorScheme.current
     Box(
-        Modifier.empty
+        modifier
             .fillMaxWidth()
             .padding(start: inset)
             .height(0.5)

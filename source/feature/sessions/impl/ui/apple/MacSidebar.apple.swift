@@ -198,26 +198,31 @@
                         color: isOpen ? colors.titleOn : colors.title,
                         dim: colors.place
                     )
-                    if isHovered {
-                        Menu(items: [
-                            MenuItem("Open", systemImage: "terminal") {
-                                send(.terminalClicked(terminal))
-                            },
-                            MenuItem("New Tab in This Session", systemImage: "plus") {
-                                send(.newClicked(sessionId: terminal.sessionId))
-                            }
-                        ]) {
-                            Box(Modifier.empty.size(18), contentAlignment: .center) {
-                                Icon(
-                                    systemName: "ellipsis",
-                                    contentDescription: "More",
-                                    pointSize: 12,
-                                    tint: colors.title
-                                )
-                            }
-                        }
-                    }
+                    if isHovered { MacRowMenu(terminal, color: colors.title, send) }
                 }
+            }
+        }
+    }
+
+    @Composable
+    private func MacRowMenu(
+        _ terminal: RexTerminal,
+        color: Color,
+        _ send: EventSink<SessionsEvent>
+    ) {
+        Menu(items: [
+            MenuItem("Open", systemImage: "terminal") { send(.terminalClicked(terminal)) },
+            MenuItem("New Tab in This Session", systemImage: "plus") {
+                send(.newClicked(sessionId: terminal.sessionId))
+            }
+        ]) {
+            Box(Modifier.empty.size(18), contentAlignment: .center) {
+                Icon(
+                    systemName: "ellipsis",
+                    contentDescription: "More",
+                    pointSize: 12,
+                    tint: color
+                )
             }
         }
     }

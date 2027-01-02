@@ -9,6 +9,8 @@ import SwiftMultiplatformRuntime
 
 private let paneColor = Color(0xFF000000 | materialTerminalBackground)
 private let barColor = Color(0xFF1A1D23)
+/// The key of an effect that runs once.
+private let once = true
 
 /// Android and Linux: Material 3, always dark. The terminal is the screen: a slim bar above it, and below it a question's answers as buttons, a row of
 /// the keys a phone lacks, and a field for the reply, which rise with the keyboard.
@@ -49,106 +51,93 @@ private func PaneContent(_ screen: Screen<PaneState, PaneEvent>) {
                     .weight(1)
                     .fillMaxWidth()
             ) { space in
-                Column(Modifier.empty.fillMaxSize()) {
-                    Box(
-                        Modifier.empty
-                            .weight(1)
-                            .fillMaxWidth()
-                    ) {
-                        TerminalView(
-                            terminalHistory(state),
-                            wraps: state.wraps,
-                            Modifier.empty.fillMaxSize(),
-                            onTopReached: { send(.topReached) },
-                            onEndReached: { send(.endReached) },
-                            onFollowingChanged: { send(.followingChanged($0)) },
-                            hasEndButton: !state.scrollsHistory,
-                            onLongPress: { send(.selectTextClicked) }
-                        )
-                        // A terminal that was read and has no text says so, so that it does not look broken.
-                        if state.isBlank {
-                            Text(
-                                "Nothing here yet",
-                                modifier: Modifier.empty.align(.center),
-                                size: 15,
-                                color: Color(0xFFA9AFBC)
-                            )
-                        }
-                        if state.scrollsHistory && !isNarrow {
-                            ScrollControl(state, send, Modifier.empty.align(.bottomEnd))
-                        }
-                    }
-                    if let prompt = state.prompt {
-                        PromptCard(
-                            prompt,
-                            isPermission: state.terminal?.status?.waiting == .permission,
-                            maxHeight: min(330, space.maxH * 0.7),
-                            send
-                        )
-                    }
-                }
+                PaneMiddle(state, isNarrow: isNarrow, maxPrompt: min(330, space.maxH * 0.7), send)
             }
-            Column(
-                Modifier.empty
-                    .fillMaxWidth()
-                    .background(barColor)
-                    .navigationBarsPadding()
-                    .imePadding()
-            ) {
-                if let upload = state.upload { UploadLine(upload) }
-                TrayToggles(chrome, showsScroll: isNarrow && state.scrollsHistory, send)
-                switch state.tray {
-                case .keys: KeyGrid(state.keys, send)
-                case .quick: QuickTray(state.quickGroups, send)
-                case .none: KeyRow(state.keys, send)
-                }
-                ReplyRow(reply, send)
+            PaneInputArea(chrome, reply: reply, isNarrow: isNarrow, send)
+        }
+    }
+}
+
+/// The terminal's text, and under it the program's question.
+@Composable
+private func PaneMiddle(
+    _ state: PaneState,
+    isNarrow: Bool,
+    maxPrompt: CGFloat,
+    _ send: EventSink<PaneEvent>
+) {
+    Column(Modifier.empty.fillMaxSize()) {
+        Box(
+            Modifier.empty
+                .weight(1)
+                .fillMaxWidth()
+        ) {
+            TerminalView(
+                terminalHistory(state),
+                wraps: state.wraps,
+                Modifier.empty.fillMaxSize(),
+                onTopReached: { send(.topReached) },
+                onEndReached: { send(.endReached) },
+                onFollowingChanged: { send(.followingChanged($0)) },
+                hasEndButton: !state.scrollsHistory,
+                onLongPress: { send(.selectTextClicked) }
+            )
+            // A terminal that was read and has no text says so, so that it does not look broken.
+            if state.isBlank {
+                Text(
+                    "Nothing here yet",
+                    modifier: Modifier.empty.align(.center),
+                    size: 15,
+                    color: Color(0xFFA9AFBC)
+                )
+            }
+            if state.scrollsHistory && !isNarrow {
+                ScrollControl(state, send, Modifier.empty.align(.bottomEnd))
             }
         }
+        if let prompt = state.prompt {
+            PromptCard(
+                prompt,
+                isPermission: state.terminal?.status?.waiting == .permission,
+                maxHeight: maxPrompt,
+                send
+            )
+        }
+    }
+}
+
+/// What is below the terminal and rises with the keyboard: the toggles, the keys or ready-made replies, and the reply.
+@Composable
+private func PaneInputArea(
+    _ chrome: PaneState,
+    reply: PaneState,
+    isNarrow: Bool,
+    _ send: EventSink<PaneEvent>
+) {
+    Column(
+        Modifier.empty
+            .fillMaxWidth()
+            .background(barColor)
+            .navigationBarsPadding()
+            .imePadding()
+    ) {
+        if let upload = chrome.upload { UploadLine(upload) }
+        TrayToggles(chrome, showsScroll: isNarrow && chrome.scrollsHistory, send)
+        switch chrome.tray {
+        case .keys: KeyGrid(chrome.keys, send)
+        case .quick: QuickTray(chrome.quickGroups, send)
+        case .none: KeyRow(chrome.keys, send)
+        }
+        ReplyRow(reply, send)
     }
 }
 
 @Composable
 private func PaneBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
-    let open = remember { mutableStateOf(false) }
     let terminal = state.terminal
     let inColumns = LocalInColumns.current
     TopAppBar(
-        title: {
-            Row(horizontalArrangement: .spacedBy(8), verticalAlignment: .center) {
-                if let terminal { ProgramBadge(terminal, size: 28, behind: paneColor) }
-                Column {
-                    let title = terminal.map(terminalTitle) ?? "Terminal",
-                        task = terminal.map(terminalTask) ?? ""
-                    let place = task.isEmpty ? terminal.map(terminalPlace) ?? "" : ""
-                    Text(
-                        barTitle(title, place),
-                        size: 16,
-                        lineHeight: .sp(21),
-                        overflow: .ellipsis,
-                        maxLines: 1
-                    )
-                    // A lost link is said here too: the terminal stands still until it is back.
-                    let problem = linkText(state.link)
-                    let below = [
-                        problem.isEmpty ? materialPlainSymbols(task) : "", state.sessionLabel,
-                        problem
-                    ]
-                    .filter { !$0.isEmpty }
-                    .joined(separator: "  ·  ")
-                    if !below.isEmpty {
-                        Text(
-                            below,
-                            size: 13,
-                            color: Color(0xFFA9AFBC),
-                            lineHeight: .sp(17),
-                            overflow: .ellipsis,
-                            maxLines: 1
-                        )
-                    }
-                }
-            }
-        },
+        title: { PaneTitle(terminal, sessionLabel: state.sessionLabel, link: state.link) },
         navigationIcon: {
             // Beside the list there is nothing to go back to see.
             if !inColumns {
@@ -157,61 +146,101 @@ private func PaneBar(_ state: PaneState, _ send: EventSink<PaneEvent>) {
                 }
             }
         },
-        actions: {
-            Box {
-                IconButton(onClick: { open.value = true }) {
-                    Icon(imageVector: moreIcon, contentDescription: "More")
-                }
-                DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
-                    DropdownMenuItem(
-                        text: { Text("Select Text", size: 16) },
-                        onClick: {
-                            open.value = false; send(.selectTextClicked)
-                        },
-                        leadingIcon: { Icon(imageVector: selectIcon, contentDescription: nil) }
-                    )
-                    DropdownMenuItem(
-                        text: { Text("Copy Screen", size: 16) },
-                        onClick: {
-                            open.value = false; send(.copyScreenClicked)
-                        },
-                        leadingIcon: { Icon(imageVector: copyIcon, contentDescription: nil) }
-                    )
-                    DropdownMenuItem(
-                        text: { Text("Wrap Lines", size: 16) },
-                        onClick: {
-                            open.value = false; send(.wrapToggled)
-                        },
-                        leadingIcon: { Icon(imageVector: wrapIcon, contentDescription: nil) },
-                        trailingIcon: state.wraps
-                            ? { Icon(imageVector: checkIcon, contentDescription: "On") } : nil
-                    )
-                    DropdownMenuItem(
-                        text: {
-                            Text(
-                                "Close Terminal",
-                                size: 16,
-                                color: MaterialThemeValues.colorScheme.error
-                            )
-                        },
-                        onClick: {
-                            open.value = false; send(.closeClicked)
-                        },
-                        leadingIcon: {
-                            Icon(
-                                imageVector: closeIcon,
-                                contentDescription: nil,
-                                tint: MaterialThemeValues.colorScheme.error
-                            )
-                        }
-                    )
-                }
-            }
-        },
+        actions: { PaneMenu(wraps: state.wraps, send) },
         colors: TopAppBarDefaults.topAppBarColors(
             containerColor: paneColor,
             scrolledContainerColor: paneColor
         )
+    )
+}
+
+@Composable
+private func PaneTitle(_ terminal: RexTerminal?, sessionLabel: String, link: RexLink) {
+    Row(horizontalArrangement: .spacedBy(8), verticalAlignment: .center) {
+        if let terminal { ProgramBadge(terminal, size: 28, behind: paneColor) }
+        Column {
+            let title = terminal.map(terminalTitle) ?? "Terminal",
+                task = terminal.map(terminalTask) ?? ""
+            let place = task.isEmpty ? terminal.map(terminalPlace) ?? "" : ""
+            Text(
+                barTitle(title, place),
+                size: 16,
+                lineHeight: .sp(21),
+                overflow: .ellipsis,
+                maxLines: 1
+            )
+            // A lost link is said here too: the terminal stands still until it is back.
+            let problem = linkText(link)
+            let below = [problem.isEmpty ? materialPlainSymbols(task) : "", sessionLabel, problem]
+                .filter { !$0.isEmpty }
+                .joined(separator: "  ·  ")
+            if !below.isEmpty {
+                Text(
+                    below,
+                    size: 13,
+                    color: Color(0xFFA9AFBC),
+                    lineHeight: .sp(17),
+                    overflow: .ellipsis,
+                    maxLines: 1
+                )
+            }
+        }
+    }
+}
+
+/// The bar's button for what is done with the whole terminal.
+@Composable
+private func PaneMenu(wraps: Bool, _ send: EventSink<PaneEvent>) {
+    let open = remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick: { open.value = true }) {
+            Icon(imageVector: moreIcon, contentDescription: "More")
+        }
+        DropdownMenu(expanded: open.value, onDismissRequest: { open.value = false }) {
+            DropdownMenuItem(
+                text: { Text("Select Text", size: 16) },
+                onClick: {
+                    open.value = false; send(.selectTextClicked)
+                },
+                leadingIcon: { Icon(imageVector: selectIcon, contentDescription: nil) }
+            )
+            DropdownMenuItem(
+                text: { Text("Copy Screen", size: 16) },
+                onClick: {
+                    open.value = false; send(.copyScreenClicked)
+                },
+                leadingIcon: { Icon(imageVector: copyIcon, contentDescription: nil) }
+            )
+            DropdownMenuItem(
+                text: { Text("Wrap Lines", size: 16) },
+                onClick: {
+                    open.value = false; send(.wrapToggled)
+                },
+                leadingIcon: { Icon(imageVector: wrapIcon, contentDescription: nil) },
+                trailingIcon: wraps
+                    ? { Icon(imageVector: checkIcon, contentDescription: "On") } : nil
+            )
+            CloseMenuItem {
+                open.value = false; send(.closeClicked)
+            }
+        }
+    }
+}
+
+@Composable
+private func CloseMenuItem(onClick: @escaping () -> Void) {
+    DropdownMenuItem(
+        text: {
+            Text("Close Terminal", size: 16, color: MaterialThemeValues.colorScheme.error)
+        },
+        onClick: onClick,
+        leadingIcon: {
+            Icon(
+                imageVector: closeIcon,
+                contentDescription: nil,
+                tint: MaterialThemeValues.colorScheme.error
+            )
+        }
     )
 }
 
@@ -229,7 +258,11 @@ private func barTitle(_ title: String, _ place: String) -> AnnotatedString {
 /// For a program that scrolls its own history: a screenful up and down, and while it is back from the end, how far and the way there.
 /// The two arrows stay where they are; the rest comes above them.
 @Composable
-private func ScrollControl(_ state: PaneState, _ send: EventSink<PaneEvent>, _ modifier: Modifier) {
+private func ScrollControl(
+    _ state: PaneState,
+    _ send: EventSink<PaneEvent>,
+    _ modifier: Modifier = .empty
+) {
     Column(
         modifier.padding(end: 8, bottom: 8),
         verticalArrangement: .spacedBy(8),
@@ -259,7 +292,11 @@ private func ScrollControl(_ state: PaneState, _ send: EventSink<PaneEvent>, _ m
 
 /// The scroll control in one line, the arrows at the end where they stay; how far back and the way to the end come before them.
 @Composable
-private func ScrollRow(_ state: PaneState, _ send: EventSink<PaneEvent>, _ modifier: Modifier) {
+private func ScrollRow(
+    _ state: PaneState,
+    _ send: EventSink<PaneEvent>,
+    _ modifier: Modifier = .empty
+) {
     Row(
         modifier.padding(vertical: 2),
         horizontalArrangement: .spacedBy(6, alignment: .end),
@@ -367,50 +404,53 @@ private func PromptCard(
                 Text(materialPlainSymbols(prompt.question), size: 16, lineHeight: .sp(22))
             }
             for option in prompt.options {
-                key(option.number) {
-                    Surface(
-                        onClick: { send(.optionClicked(option)) },
-                        modifier: Modifier.empty.fillMaxWidth(),
-                        shape: .rounded(12),
-                        color: Color(0xFF262A33),
-                        border: BorderStroke(
-                            option.isPointed ? 2 : 1,
-                            option.isPointed ? colors.primary : Color(0xFF3A3F4B)
-                        )
-                    ) {
-                        Row(
-                            Modifier.empty
-                                .fillMaxWidth()
-                                .heightIn(min: 50)
-                                .padding(horizontal: 12, vertical: 8),
-                            horizontalArrangement: .spacedBy(12),
-                            verticalAlignment: .center
-                        ) {
-                            Box(
-                                Modifier.empty
-                                    .size(28)
-                                    .background(paneColor, shape: .rounded(6)),
-                                contentAlignment: .center
-                            ) {
-                                Text("\(option.number)", size: 15, fontFamily: terminalFont)
-                            }
-                            Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(2)) {
-                                Text(
-                                    materialPlainSymbols(option.text),
-                                    size: 16,
-                                    lineHeight: .sp(21)
-                                )
-                                if !option.detail.isEmpty {
-                                    Text(
-                                        materialPlainSymbols(option.detail),
-                                        size: 13,
-                                        color: Color(0xFFC4C6D0),
-                                        lineHeight: .sp(18)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                key(option.number) { PromptOptionRow(option, primary: colors.primary, send) }
+            }
+        }
+    }
+}
+
+@Composable
+private func PromptOptionRow(
+    _ option: Prompt.Option,
+    primary: Color,
+    _ send: EventSink<PaneEvent>
+) {
+    Surface(
+        onClick: { send(.optionClicked(option)) },
+        modifier: Modifier.empty.fillMaxWidth(),
+        shape: .rounded(12),
+        color: Color(0xFF262A33),
+        border: BorderStroke(
+            option.isPointed ? 2 : 1,
+            option.isPointed ? primary : Color(0xFF3A3F4B)
+        )
+    ) {
+        Row(
+            Modifier.empty
+                .fillMaxWidth()
+                .heightIn(min: 50)
+                .padding(horizontal: 12, vertical: 8),
+            horizontalArrangement: .spacedBy(12),
+            verticalAlignment: .center
+        ) {
+            Box(
+                Modifier.empty
+                    .size(28)
+                    .background(paneColor, shape: .rounded(6)),
+                contentAlignment: .center
+            ) {
+                Text("\(option.number)", size: 15, fontFamily: terminalFont)
+            }
+            Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(2)) {
+                Text(materialPlainSymbols(option.text), size: 16, lineHeight: .sp(21))
+                if !option.detail.isEmpty {
+                    Text(
+                        materialPlainSymbols(option.detail),
+                        size: 13,
+                        color: Color(0xFFC4C6D0),
+                        lineHeight: .sp(18)
+                    )
                 }
             }
         }
@@ -462,7 +502,11 @@ private func TrayToggle(
 }
 
 @Composable
-private func KeyCap(_ key: TerminalKey, _ modifier: Modifier, _ send: EventSink<PaneEvent>) {
+private func KeyCap(
+    _ key: TerminalKey,
+    _ send: EventSink<PaneEvent>,
+    _ modifier: Modifier = .empty
+) {
     let label = materialKeyLabel(key)
     Surface(
         onClick: { send(.keyClicked(key)) },
@@ -500,7 +544,7 @@ private func KeyRow(_ keys: [TerminalKey], _ send: EventSink<PaneEvent>) {
         horizontalArrangement: .spacedBy(6)
     ) {
         for terminalKey in materialKeyRow(keys) {
-            key(terminalKey) { KeyCap(terminalKey, Modifier.empty.widthIn(min: 52), send) }
+            key(terminalKey) { KeyCap(terminalKey, send, Modifier.empty.widthIn(min: 52)) }
         }
     }
 }
@@ -520,7 +564,7 @@ private func KeyGrid(_ keys: [TerminalKey], _ send: EventSink<PaneEvent>) {
                     for (column, terminalKey) in row.enumerated() {
                         key(column) {
                             if let terminalKey {
-                                KeyCap(terminalKey, Modifier.empty.weight(1), send)
+                                KeyCap(terminalKey, send, Modifier.empty.weight(1))
                             } else {
                                 Spacer(Modifier.empty.weight(1))
                             }
@@ -555,12 +599,12 @@ private func QuickTray(_ groups: [QuickGroup], _ send: EventSink<PaneEvent>) {
                 for start in stride(from: 0, to: group.replies.count, by: 2) {
                     key(start) {
                         Row(Modifier.empty.fillMaxWidth(), horizontalArrangement: .spacedBy(8)) {
-                            QuickButton(group.replies[start], Modifier.empty.weight(1), send)
+                            QuickButton(group.replies[start], send, Modifier.empty.weight(1))
                             if start + 1 < group.replies.count {
                                 QuickButton(
                                     group.replies[start + 1],
-                                    Modifier.empty.weight(1),
-                                    send
+                                    send,
+                                    Modifier.empty.weight(1)
                                 )
                             } else {
                                 Spacer(Modifier.empty.weight(1))
@@ -574,7 +618,11 @@ private func QuickTray(_ groups: [QuickGroup], _ send: EventSink<PaneEvent>) {
 }
 
 @Composable
-private func QuickButton(_ reply: String, _ modifier: Modifier, _ send: EventSink<PaneEvent>) {
+private func QuickButton(
+    _ reply: String,
+    _ send: EventSink<PaneEvent>,
+    _ modifier: Modifier = .empty
+) {
     OutlinedButton(
         onClick: { send(.quickReplyClicked(reply)) },
         modifier: modifier.heightIn(min: 48),
@@ -658,7 +706,7 @@ private func AttachButton(_ isEnabled: Bool, _ send: EventSink<PaneEvent>) {
     ) { if $0 { sendPicked([place.value], to: send) } }
     // Linux has no camera of this kind.
     let takesPhotos = remember { mutableStateOf(false) }
-    LaunchedEffect(true) { _ in
+    LaunchedEffect(once) { _ in
         takesPhotos.value = await PlatformBridge.shared.isAvailable("camera.takePicture")
     }
     Box {

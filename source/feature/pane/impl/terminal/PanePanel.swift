@@ -14,6 +14,10 @@ private enum PaneInput: Hashable {
     case readOnly, choices, reply, keys
 }
 
+private func paneInput(readOnly: Bool, showsKeys: Bool, asks: Bool) -> PaneInput {
+    readOnly ? .readOnly : showsKeys ? .keys : asks ? .choices : .reply
+}
+
 @Composable
 func PanePanel(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     let focus = LocalPanelFocus.current, readOnly = LocalReadOnly.current
@@ -25,38 +29,24 @@ func PanePanel(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     let terminal = state.terminal
     let text = state.rows.isEmpty ? state.screen : state.rows
     let prompt = state.prompt
-    let input: PaneInput = readOnly
-        ? .readOnly
-        : showsKeys.value ? .keys : prompt != nil && !repliesAnyway.value ? .choices : .reply
-
-    /// PageUp and PageDown read back and forth; at the top, earlier text is asked for. Tab goes back to the tree.
-    let reading: (KeyEvent) -> Bool = { event in
-        switch event.key {
-        case .pageUp:
-            if scroll.isAtTop, state.hasEarlier, !state.isLoadingEarlier { send(.topReached) }
-            scroll.handle(.pageUp)
-        case .pageDown: scroll.handle(.pageDown)
-        case .tab, .backTab: focus.toList()
-        default: return false
-        }
-        return true
-    }
+    let input = paneInput(
+        readOnly: readOnly,
+        showsKeys: showsKeys.value,
+        asks: prompt != nil && !repliesAnyway.value
+    )
+    let reading = readingKeys(
+        scroll,
+        focus,
+        hasEarlier: state.hasEarlier,
+        isLoadingEarlier: state.isLoadingEarlier,
+        send
+    )
 
     // While the reader is back in the text, no row is taken from above them.
     LaunchedEffect(scroll.back == 0) { _ in send(.followingChanged(scroll.back == 0)) }
 
-    BackHandler(enabled: isActive) {
-        if showsKeys.value {
-            showsKeys.value = false
-        } else if repliesAnyway.value, prompt != nil {
-            repliesAnyway.value = false
-        } else {
-            focus.toList()
-        }
-    }
-    if isActive, !readOnly, terminal != nil {
-        Shortcut(.control("k"), "keys") { showsKeys.value = true }
-    }
+    PaneBack(isActive: isActive, hasPrompt: prompt != nil, focus, showsKeys, repliesAnyway)
+    if isActive, !readOnly, terminal != nil { KeysShortcut(showsKeys) }
 
     Panel(
         terminal.map(terminalTitle) ?? "Terminal",
@@ -65,96 +55,230 @@ func PanePanel(_ state: PaneState, _ send: EventSink<PaneEvent>) {
     ) {
         Column(Modifier.fillMaxSize()) {
             PaneHeading(state)
-            if terminal == nil {
-                Text(
-                    state.link == .none || linkWords(state.link).isEmpty
-                        ? "This terminal is closed." : linkWords(state.link),
-                    modifier: Modifier.weight(1),
-                    style: .dim
-                )
-            } else {
-                if !state.header.isEmpty {
-                    TerminalTextView(
-                        state.header,
-                        scroll: remember { TerminalTextScroll() },
-                        modifier: Modifier
-                            .fillMaxWidth()
-                            .height(min(mostHeaderRows, state.header.lines.count))
-                    )
-                }
-                TerminalTextView(
-                    text,
-                    scroll: scroll,
-                    modifier: Modifier
-                        .weight(1)
-                        .fillMaxWidth()
-                )
-            }
-            if scroll.back > 0 {
-                Text("↑ \(scroll.back) rows back · PgDn", color: .yellow, maxLines: 1)
-            }
-            // A new node takes the keys when the panel gets them, and when what is asked changes.
-            key(isActive, input) {
-                if !isActive {
-                    if !state.draft.isEmpty { Text("› " + state.draft, style: .dim, maxLines: 1) }
-                } else {
-                    switch input {
-                    case .readOnly:
-                        Text(
-                            "Read only: replies are off.  PgUp PgDn read  esc back",
-                            modifier: Modifier
-                                .focusable(highlight: false)
-                                .focusedWhenShown()
-                                .onKeyEvent(reading),
-                            style: .dim,
-                            maxLines: 1
-                        )
-                    case .choices:
-                        if let prompt {
-                            PromptChoices(
-                                prompt,
-                                isSending: state.isSending,
-                                reading: reading,
-                                onReply: { repliesAnyway.value = true }
-                            ) { send(.optionClicked($0)) }
-                        }
-                    case .reply, .keys:
-                        Row(spacing: 1) {
-                            Text(state.isSending ? "…" : "›", color: .cyan)
-                            if input == .reply {
-                                TextField(
-                                    state.draft,
-                                    onValueChange: { send(.draftChanged($0)) },
-                                    modifier: Modifier
-                                        .weight(1)
-                                        .focusedWhenShown(),
-                                    placeholder: "Reply, then Enter",
-                                    onPreviewKey: reading,
-                                    onSubmit: { send(.sendClicked) }
-                                )
-                            } else {
-                                Text(
-                                    state.draft,
-                                    modifier: Modifier.weight(1),
-                                    style: .dim,
-                                    maxLines: 1
-                                )
-                            }
-                        }
-                        Text(
-                            "enter send  ^K keys  PgUp PgDn read  esc back",
-                            style: .dim,
-                            maxLines: 1
-                        )
-                    }
-                }
-            }
+            PaneBody(
+                isClosed: terminal == nil,
+                link: state.link,
+                header: state.header,
+                text: text,
+                scroll: scroll
+            )
+            if scroll.back > 0 { RowsBack(scroll.back) }
+            PaneFoot(
+                input,
+                isActive: isActive,
+                prompt: prompt,
+                draft: state.draft,
+                isSending: state.isSending,
+                reading: reading,
+                onReplyAnyway: { repliesAnyway.value = true },
+                send
+            )
         }
-        if input == .keys, isActive {
-            KeyChoices(state.keys) { key in
-                showsKeys.value = false
-                if let key { send(.keyClicked(key)) }
-            }
+        if input == .keys, isActive { KeysAsked(state.keys, showsKeys, send) }
+    }
+}
+
+@Composable
+private func KeysShortcut(_ showsKeys: MutableState<Bool>) {
+    Shortcut(.control("k"), "keys") { showsKeys.value = true }
+}
+
+/// The dialog of keys to send; it closes with the answer.
+@Composable
+private func KeysAsked(
+    _ keys: [TerminalKey],
+    _ showsKeys: MutableState<Bool>,
+    _ send: EventSink<PaneEvent>
+) {
+    KeyChoices(keys) { key in
+        showsKeys.value = false
+        if let key { send(.keyClicked(key)) }
+    }
+}
+
+@Composable
+private func RowsBack(_ rows: Int) {
+    Text("↑ \(rows) rows back · PgDn", color: .yellow, maxLines: 1)
+}
+
+/// What is typed, while the keys are elsewhere.
+@Composable
+private func DraftLine(_ draft: String) {
+    if !draft.isEmpty { Text("› " + draft, style: .dim, maxLines: 1) }
+}
+
+/// PageUp and PageDown read back and forth; at the top, earlier text is asked for. Tab goes back to the tree.
+private func readingKeys(
+    _ scroll: TerminalTextScroll,
+    _ focus: PanelFocus,
+    hasEarlier: Bool,
+    isLoadingEarlier: Bool,
+    _ send: EventSink<PaneEvent>
+) -> (KeyEvent) -> Bool {
+    { event in
+        switch event.key {
+        case .pageUp:
+            if scroll.isAtTop, hasEarlier, !isLoadingEarlier { send(.topReached) }
+            scroll.handle(.pageUp)
+        case .pageDown: scroll.handle(.pageDown)
+        case .tab, .backTab: focus.toList()
+        default: return false
+        }
+        return true
+    }
+}
+
+/// Back closes the keys, then gives the question back, then goes to the tree.
+@Composable
+private func PaneBack(
+    isActive: Bool,
+    hasPrompt: Bool,
+    _ focus: PanelFocus,
+    _ showsKeys: MutableState<Bool>,
+    _ repliesAnyway: MutableState<Bool>
+) {
+    BackHandler(enabled: isActive) {
+        if showsKeys.value {
+            showsKeys.value = false
+        } else if repliesAnyway.value, hasPrompt {
+            repliesAnyway.value = false
+        } else {
+            focus.toList()
+        }
+    }
+}
+
+/// The terminal's text, under the program's own header; a closed terminal says so.
+@Composable
+private func PaneBody(
+    isClosed: Bool,
+    link: RexLink,
+    header: TerminalScreen,
+    text: TerminalScreen,
+    scroll: TerminalTextScroll
+) {
+    if isClosed {
+        Text(
+            link == .none || linkWords(link).isEmpty ? "This terminal is closed." : linkWords(link),
+            modifier: Modifier.weight(1),
+            style: .dim
+        )
+    } else {
+        if !header.isEmpty {
+            TerminalTextView(
+                header,
+                scroll: remember { TerminalTextScroll() },
+                modifier: Modifier
+                    .fillMaxWidth()
+                    .height(min(mostHeaderRows, header.lines.count))
+            )
+        }
+        TerminalTextView(
+            text,
+            scroll: scroll,
+            modifier: Modifier
+                .weight(1)
+                .fillMaxWidth()
+        )
+    }
+}
+
+/// What is below the text: what takes the keys while the panel has them, else what is typed.
+@Composable
+private func PaneFoot(
+    _ input: PaneInput,
+    isActive: Bool,
+    prompt: Prompt?,
+    draft: String,
+    isSending: Bool,
+    reading: @escaping (KeyEvent) -> Bool,
+    onReplyAnyway: @escaping () -> Void,
+    _ send: EventSink<PaneEvent>
+) {
+    // A new node takes the keys when the panel gets them, and when what is asked changes.
+    key(isActive, input) {
+        if !isActive {
+            DraftLine(draft)
+        } else {
+            PaneBottom(
+                input,
+                prompt: prompt,
+                draft: draft,
+                isSending: isSending,
+                reading: reading,
+                onReplyAnyway: onReplyAnyway,
+                send
+            )
+        }
+    }
+}
+
+/// What takes the keys at the bottom while the panel has them.
+@Composable
+private func PaneBottom(
+    _ input: PaneInput,
+    prompt: Prompt?,
+    draft: String,
+    isSending: Bool,
+    reading: @escaping (KeyEvent) -> Bool,
+    onReplyAnyway: @escaping () -> Void,
+    _ send: EventSink<PaneEvent>
+) {
+    switch input {
+    case .readOnly:
+        Text(
+            "Read only: replies are off.  PgUp PgDn read  esc back",
+            modifier: Modifier
+                .focusable(highlight: false)
+                .focusedWhenShown()
+                .onKeyEvent(reading),
+            style: .dim,
+            maxLines: 1
+        )
+    case .choices:
+        if let prompt {
+            PromptChoices(
+                prompt,
+                isSending: isSending,
+                reading: reading,
+                onReply: onReplyAnyway
+            ) { send(.optionClicked($0)) }
+        }
+    case .reply, .keys:
+        ReplyLine(
+            draft: draft,
+            isSending: isSending,
+            isField: input == .reply,
+            reading: reading,
+            send
+        )
+        Text("enter send  ^K keys  PgUp PgDn read  esc back", style: .dim, maxLines: 1)
+    }
+}
+
+@Composable
+private func ReplyLine(
+    draft: String,
+    isSending: Bool,
+    isField: Bool,
+    reading: @escaping (KeyEvent) -> Bool,
+    _ send: EventSink<PaneEvent>
+) {
+    Row(spacing: 1) {
+        Text(isSending ? "…" : "›", color: .cyan)
+        if isField {
+            TextField(
+                draft,
+                onValueChange: { send(.draftChanged($0)) },
+                modifier: Modifier
+                    .weight(1)
+                    .focusedWhenShown(),
+                placeholder: "Reply, then Enter",
+                onPreviewKey: reading,
+                onSubmit: { send(.sendClicked) }
+            )
+        } else {
+            Text(draft, modifier: Modifier.weight(1), style: .dim, maxLines: 1)
         }
     }
 }

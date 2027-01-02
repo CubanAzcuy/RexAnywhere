@@ -7,7 +7,8 @@ import SwiftMultiplatformRuntime
 /// For a program that scrolls its own history: a screenful up and down, and while it is back from the end, how far and the way there.
 /// The two arrows stay where they are; the rest comes above them.
 @Composable
-func ScrollControl(_ state: PaneState, _ send: EventSink<PaneEvent>, _ modifier: Modifier) {
+func ScrollControl(_ state: PaneState, _ send: EventSink<PaneEvent>, _ modifier: Modifier = .empty)
+{
     Column(
         modifier.padding(end: 8, bottom: 8),
         verticalArrangement: .spacedBy(8),

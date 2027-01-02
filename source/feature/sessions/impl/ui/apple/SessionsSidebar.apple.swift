@@ -34,31 +34,7 @@ private func SidebarColumn(_ state: SessionsState, _ send: EventSink<SessionsEve
     let colors = LocalColorScheme.current
     let problem = linkText(state.link), openId = LocalOpenTerminalId.current
     Column(Modifier.empty.fillMaxSize()) {
-        Row(
-            Modifier.empty
-                .fillMaxWidth()
-                .padding(start: 16, top: 2, end: 12, bottom: 4),
-            horizontalArrangement: .spacedBy(8),
-            verticalAlignment: .center
-        ) {
-            Icon(
-                systemName: "server.rack",
-                contentDescription: nil,
-                pointSize: 13,
-                weight: .semibold,
-                tint: colors.label
-            )
-            Text(
-                state.serverName.isEmpty ? "Rex" : state.serverName,
-                modifier: Modifier.empty.weight(1),
-                size: 14,
-                fontWeight: .semiBold,
-                color: colors.label,
-                overflow: .ellipsis,
-                softWrap: false,
-                maxLines: 1
-            )
-        }
+        SidebarServerName(state.serverName)
         LazyColumn(
             Modifier.empty
                 .weight(1)
@@ -81,17 +57,7 @@ private func SidebarColumn(_ state: SessionsState, _ send: EventSink<SessionsEve
                 }
             }
             if state.sessions.isEmpty, problem.isEmpty {
-                scope.item(key: "empty") {
-                    Text(
-                        "No sessions yet",
-                        modifier: Modifier.empty
-                            .fillMaxWidth()
-                            .padding(top: 24),
-                        size: 13,
-                        color: colors.secondaryLabel,
-                        textAlign: .center
-                    )
-                }
+                scope.item(key: "empty") { SidebarEmpty() }
             }
         }
         SidebarBar(
@@ -100,6 +66,49 @@ private func SidebarColumn(_ state: SessionsState, _ send: EventSink<SessionsEve
             send
         )
     }
+}
+
+@Composable
+private func SidebarServerName(_ name: String) {
+    let colors = LocalColorScheme.current
+    Row(
+        Modifier.empty
+            .fillMaxWidth()
+            .padding(start: 16, top: 2, end: 12, bottom: 4),
+        horizontalArrangement: .spacedBy(8),
+        verticalAlignment: .center
+    ) {
+        Icon(
+            systemName: "server.rack",
+            contentDescription: nil,
+            pointSize: 13,
+            weight: .semibold,
+            tint: colors.label
+        )
+        Text(
+            name.isEmpty ? "Rex" : name,
+            modifier: Modifier.empty.weight(1),
+            size: 14,
+            fontWeight: .semiBold,
+            color: colors.label,
+            overflow: .ellipsis,
+            softWrap: false,
+            maxLines: 1
+        )
+    }
+}
+
+@Composable
+private func SidebarEmpty() {
+    Text(
+        "No sessions yet",
+        modifier: Modifier.empty
+            .fillMaxWidth()
+            .padding(top: 24),
+        size: 13,
+        color: LocalColorScheme.current.secondaryLabel,
+        textAlign: .center
+    )
 }
 
 @Composable

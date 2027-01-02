@@ -134,7 +134,11 @@ private func SelectableText(_ text: String) {
 
 /// Over the lower part of the text. A panel in the page rather than a sheet in a window of its own, which crashes the app as it opens.
 @Composable
-private func LinksPanel(_ links: [String], _ send: EventSink<PaneTextEvent>, _ modifier: Modifier) {
+private func LinksPanel(
+    _ links: [String],
+    _ send: EventSink<PaneTextEvent>,
+    _ modifier: Modifier = .empty
+) {
     Surface(
         modifier
             .fillMaxWidth()
@@ -173,31 +177,34 @@ private func LinksPanel(_ links: [String], _ send: EventSink<PaneTextEvent>, _ m
                 )
             }
             for link in links {
-                key(link) {
-                    Row(
-                        Modifier.empty
-                            .fillMaxWidth()
-                            .clickable { send(.linkClicked(link)) }
-                            .heightIn(min: 48)
-                            .padding(horizontal: 20, vertical: 10),
-                        horizontalArrangement: .spacedBy(14),
-                        verticalAlignment: .center
-                    ) {
-                        Icon(
-                            imageVector: copyIcon,
-                            contentDescription: "Copy",
-                            modifier: Modifier.empty.size(20)
-                        )
-                        Text(
-                            link,
-                            modifier: Modifier.empty.weight(1),
-                            size: 14,
-                            fontFamily: terminalFont,
-                            lineHeight: .sp(19)
-                        )
-                    }
-                }
+                key(link) { LinkRow(link, send) }
             }
         }
+    }
+}
+
+@Composable
+private func LinkRow(_ link: String, _ send: EventSink<PaneTextEvent>) {
+    Row(
+        Modifier.empty
+            .fillMaxWidth()
+            .clickable { send(.linkClicked(link)) }
+            .heightIn(min: 48)
+            .padding(horizontal: 20, vertical: 10),
+        horizontalArrangement: .spacedBy(14),
+        verticalAlignment: .center
+    ) {
+        Icon(
+            imageVector: copyIcon,
+            contentDescription: "Copy",
+            modifier: Modifier.empty.size(20)
+        )
+        Text(
+            link,
+            modifier: Modifier.empty.weight(1),
+            size: 14,
+            fontFamily: terminalFont,
+            lineHeight: .sp(19)
+        )
     }
 }

@@ -65,7 +65,10 @@
 
     /// A terminal's program as a small wide tile, with a dot when it is blocked, working or failed.
     @Composable
-    public func MacBadge(_ terminal: RexTerminal) {
+    public func MacBadge(
+        _ terminal: RexTerminal,
+        modifier: Modifier = .empty
+    ) {
         let look = programLook(terminal)
         let isPrompt = look.glyph == ">_"
         let ground = isPrompt
@@ -76,7 +79,7 @@
         let dot = statusColor(terminal), showsDot = macIsMarked(terminal)
         let shape = Shape.continuous(4.5)
         Box(
-            Modifier.empty
+            modifier
                 .width(20)
                 .height(16),
             contentAlignment: .center
@@ -123,6 +126,7 @@
         _ systemName: String,
         label: String,
         tint: Color,
+        modifier: Modifier = .empty,
         size: CGFloat = 24,
         pointSize: CGFloat = 14,
         onClick: @escaping () -> Void
@@ -131,7 +135,7 @@
         let isHovered = source.collectIsHoveredAsState().value
         let shape = Shape.continuous(6)
         Box(
-            Modifier.empty
+            modifier
                 .size(size)
                 .clip(shape)
                 .background(isHovered ? tint.copy(alpha: 0.16) : .transparent, shape: shape)
@@ -154,6 +158,7 @@
     @Composable
     public func MacTextButton(
         _ title: String,
+        modifier: Modifier = .empty,
         isOn: Bool = false,
         width: CGFloat? = nil,
         height: CGFloat = 22,
@@ -163,7 +168,7 @@
         let source = remember { MutableInteractionSource() }
         let isHovered = source.collectIsHoveredAsState().value
         let shape = Shape.continuous(6)
-        let sized = width.map { Modifier.empty.width($0) } ?? .empty
+        let sized = width.map { modifier.width($0) } ?? modifier
         Box(
             sized
                 .height(height)
@@ -190,9 +195,13 @@
 
     /// The keys as a small block, in the rows a keyboard has them.
     @Composable
-    public func MacKeysTray(_ keys: [TerminalKey], onKey: @escaping (TerminalKey) -> Void) {
+    public func MacKeysTray(
+        _ keys: [TerminalKey],
+        modifier: Modifier = .empty,
+        onKey: @escaping (TerminalKey) -> Void
+    ) {
         Column(
-            Modifier.empty.padding(horizontal: 10, vertical: 8),
+            modifier.padding(horizontal: 10, vertical: 8),
             verticalArrangement: .spacedBy(4)
         ) {
             for (index, row) in keyTrayRows(keys).enumerated() {
@@ -226,10 +235,11 @@
     @Composable
     public func MacQuickTray(
         _ groups: [(title: String, replies: [String])],
+        modifier: Modifier = .empty,
         onReply: @escaping (String) -> Void
     ) {
         Column(
-            Modifier.empty.padding(horizontal: 10, vertical: 8),
+            modifier.padding(horizontal: 10, vertical: 8),
             verticalArrangement: .spacedBy(6)
         ) {
             for group in groups {
@@ -266,14 +276,15 @@
     @Composable
     public func MacPromptCard(
         _ heading: String,
-        context: [String] = [],
         question: String,
         options: [PromptChoice],
+        modifier: Modifier = .empty,
+        context: [String] = [],
         onSelect: @escaping (Int) -> Void
     ) {
         let shape = Shape.continuous(10)
         Column(
-            Modifier.empty
+            modifier
                 .padding(horizontal: 10, vertical: 8)
                 .widthIn(max: 520)
                 .fillMaxWidth()

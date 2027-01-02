@@ -5,9 +5,12 @@ import SwiftMultiplatformRuntime
 /// A page's ground up to the screen's edges. Only a `List` tells the navigation what is behind the status bar; a page of our own lies below
 /// it, so it paints past its own top and bottom.
 @Composable
-public func PageGround(_ color: Color) {
+public func PageGround(
+    _ color: Color,
+    modifier: Modifier = .empty
+) {
     Box(
-        Modifier.empty
+        modifier
             .fillMaxSize()
             .drawBehind { scope in
                 scope.drawRect(
@@ -21,9 +24,12 @@ public func PageGround(_ color: Color) {
 
 /// Paints what is above a page, behind the status bar.
 @Composable
-public func AbovePageGround(_ color: Color) {
+public func AbovePageGround(
+    _ color: Color,
+    modifier: Modifier = .empty
+) {
     Box(
-        Modifier.empty
+        modifier
             .fillMaxWidth()
             .drawBehind { scope in
                 scope.drawRect(
@@ -38,12 +44,15 @@ public func AbovePageGround(_ color: Color) {
 /// A pushed page keeps the room of the navigation bar even when the bar is hidden (the library's `NavigationStack`), which leaves a gap
 /// above a bar of our own. This measures the gap under the status bar (in a Mac window of one column, under the title bar) and takes it back.
 @Composable
-public func FillHiddenBar(_ content: @escaping () -> Void) {
+public func FillHiddenBar(
+    modifier: Modifier = .empty,
+    _ content: @escaping () -> Void
+) {
     let gap = remember { mutableStateOf(CGFloat(0)) }
     let status = topKept(LocalAppColumn.current)
     let taken = gap.value
     Box(
-        Modifier.empty
+        modifier
             .fillMaxSize()
             .onGloballyPositioned { gap.value = max(0, $0.positionInRoot.y - status) }
     ) {

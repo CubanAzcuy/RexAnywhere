@@ -78,7 +78,8 @@ public func keyTrayRows(_ keys: [TerminalKey]) -> [[TerminalKey?]] {
 
 /// A rounded key cap. `modifier` sizes it.
 @Composable
-public func KeyCapButton(_ cap: KeyCap, modifier: Modifier, onClick: @escaping () -> Void) {
+public func KeyCapButton(_ cap: KeyCap, modifier: Modifier = .empty, onClick: @escaping () -> Void)
+{
     let shape = Shape.continuous(10)
     Box(
         modifier
@@ -112,9 +113,13 @@ public func KeyCapButton(_ cap: KeyCap, modifier: Modifier, onClick: @escaping (
 
 /// One sideways-scrolling row of keys.
 @Composable
-public func KeyRow(_ keys: [TerminalKey], onKey: @escaping (TerminalKey) -> Void) {
+public func KeyRow(
+    _ keys: [TerminalKey],
+    modifier: Modifier = .empty,
+    onKey: @escaping (TerminalKey) -> Void
+) {
     Row(
-        Modifier.empty
+        modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
             .padding(horizontal: 10),
@@ -132,9 +137,13 @@ public func KeyRow(_ keys: [TerminalKey], onKey: @escaping (TerminalKey) -> Void
 
 /// Every key, as a grid.
 @Composable
-public func KeysTray(_ keys: [TerminalKey], onKey: @escaping (TerminalKey) -> Void) {
+public func KeysTray(
+    _ keys: [TerminalKey],
+    modifier: Modifier = .empty,
+    onKey: @escaping (TerminalKey) -> Void
+) {
     Column(
-        Modifier.empty
+        modifier
             .fillMaxWidth()
             .padding(horizontal: 10),
         verticalArrangement: .spacedBy(6)
@@ -166,10 +175,14 @@ private func KeyTrayRow(_ row: [TerminalKey?], onKey: @escaping (TerminalKey) ->
 
 /// A heading and its ready-made replies, two beside each other.
 @Composable
-public func QuickReplies(_ title: String, _ replies: [String], onReply: @escaping (String) -> Void)
-{
+public func QuickReplies(
+    _ title: String,
+    _ replies: [String],
+    modifier: Modifier = .empty,
+    onReply: @escaping (String) -> Void
+) {
     Column(
-        Modifier.empty
+        modifier
             .fillMaxWidth()
             .padding(horizontal: 10),
         verticalArrangement: .spacedBy(8)
@@ -202,7 +215,11 @@ public func QuickReplies(_ title: String, _ replies: [String], onReply: @escapin
 }
 
 @Composable
-public func OutlineButton(_ title: String, modifier: Modifier, onClick: @escaping () -> Void) {
+public func OutlineButton(
+    _ title: String,
+    modifier: Modifier = .empty,
+    onClick: @escaping () -> Void
+) {
     let shape = Shape.continuous(10)
     Box(
         modifier
@@ -229,13 +246,14 @@ public func TrayToggle(
     _ title: String,
     systemImage: String,
     isOn: Bool,
+    modifier: Modifier = .empty,
     padding: CGFloat = 14,
     onClick: @escaping () -> Void
 ) {
     let shape = Shape.continuous(10)
     let tint = isOn ? TerminalChrome.accent : TerminalChrome.secondary
     Row(
-        Modifier.empty
+        modifier
             .height(40)
             .clip(shape)
             .background(isOn ? Color(0xFF1D3353) : .transparent, shape: shape)
@@ -262,12 +280,13 @@ public func ReplyBar(
     _ draft: String,
     isSending: Bool,
     isEnabled: Bool,
+    modifier: Modifier = .empty,
     height: CGFloat = 44,
     onChange: @escaping (String) -> Void,
     onSend: @escaping () -> Void
 ) {
     Row(
-        Modifier.empty
+        modifier
             .fillMaxWidth()
             .padding(horizontal: 10),
         horizontalArrangement: .spacedBy(8),
@@ -353,14 +372,15 @@ private func SendButton(
 @Composable
 public func PromptCard(
     _ heading: String,
-    context: [String] = [],
     question: String,
     options: [PromptChoice],
+    modifier: Modifier = .empty,
+    context: [String] = [],
     onSelect: @escaping (Int) -> Void
 ) {
     let shape = Shape.continuous(16)
     Column(
-        Modifier.empty
+        modifier
             .fillMaxWidth()
             .padding(horizontal: 10, vertical: 8)
             .clip(shape)

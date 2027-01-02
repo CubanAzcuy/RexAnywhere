@@ -11,6 +11,9 @@ import SwiftMultiplatformNavigationUI
 import SwiftMultiplatformRuntime
 import UIKit
 
+/// The key of an effect that runs once.
+private let once = true
+
 #if targetEnvironment(macCatalyst)
     let rexPlatformName = "macos"
 #else
@@ -109,17 +112,12 @@ private func Details(_ details: NavEntry?) {
             MacTitlebarClaim()
             Row(Modifier.empty.fillMaxSize()) {
                 if isShown, let list = lists.first {
-                    Box(
-                        Modifier.empty
-                            .width(side)
-                            .fillMaxHeight()
-                    ) {
-                        CompositionLocalProvider(
-                            LocalAppColumn.provides(.list),
-                            LocalOpenTerminalId.provides(openTerminalId(details?.key)),
-                            LocalHideList.provides(ShowList { columns.value = .detailOnly })
-                        ) { Entry(list) }
-                    }
+                    MacListColumn(
+                        list,
+                        openId: openTerminalId(details?.key),
+                        columns,
+                        Modifier.empty.width(side)
+                    )
                 }
                 Box(
                     Modifier.empty
@@ -143,15 +141,35 @@ private func Details(_ details: NavEntry?) {
                     }
                 }
             }
-            if isShown {
-                Box(
-                    Modifier.empty
-                        .offset(x: side - 5, y: 0)
-                        .width(8)
-                        .fillMaxHeight()
-                        .draggable(drag, orientation: .horizontal)
-                )
-            }
+            if isShown { MacSidebarEdge(drag, side: side) }
+        }
+    }
+
+    /// The strip the sidebar's width is dragged by.
+    @Composable
+    private func MacSidebarEdge(_ drag: any DraggableState, side: CGFloat) {
+        Box(
+            Modifier.empty
+                .offset(x: side - 5, y: 0)
+                .width(8)
+                .fillMaxHeight()
+                .draggable(drag, orientation: .horizontal)
+        )
+    }
+
+    @Composable
+    private func MacListColumn(
+        _ list: NavEntry,
+        openId: String?,
+        _ columns: MutableState<NavigationSplitViewVisibility>,
+        _ modifier: Modifier = .empty
+    ) {
+        Box(modifier.fillMaxHeight()) {
+            CompositionLocalProvider(
+                LocalAppColumn.provides(.list),
+                LocalOpenTerminalId.provides(openId),
+                LocalHideList.provides(ShowList { columns.value = .detailOnly })
+            ) { Entry(list) }
         }
     }
 
@@ -166,7 +184,7 @@ private func Details(_ details: NavEntry?) {
                 .clipToBounds()
         ) { NavigationStack(root: { MacNothing() }) }
         // The library asks for the tall toolbar as it takes the row.
-        LaunchedEffect(true) { _ in
+        LaunchedEffect(once) { _ in
             try? await Task.sleep(nanoseconds: 300_000_000)
             macScene()?.titlebar?.toolbarStyle = .unifiedCompact
         }
@@ -350,7 +368,7 @@ private func Details(_ details: NavEntry?) {
     /// For screenshots without touching: `REX_WINDOW=500x800` holds the Mac's window at that size, `REX_APPEARANCE=light` draws the Mac's window light or dark whatever the system has, and `REX_OPEN` is `servers`, `new`, `new:<session id>`, `pane:<terminal id>` or `text:<terminal id>`, shown once at the start.
     @Composable
     private func DebugStart(_ backStack: NavBackStack) {
-        LaunchedEffect(true) { _ in
+        LaunchedEffect(once) { _ in
             #if targetEnvironment(macCatalyst)
                 debugWindowSize(ProcessInfo.processInfo.environment["REX_WINDOW"] ?? "")
                 debugAppearance(ProcessInfo.processInfo.environment["REX_APPEARANCE"] ?? "")

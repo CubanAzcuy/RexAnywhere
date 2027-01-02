@@ -21,10 +21,13 @@ public enum GroupedSize {
 /// A scrolling page in the grouped look, under the system's bar: cards with headings, and buttons that stand by themselves. (A `List` puts
 /// a card around every one of those.)
 @Composable
-public func GroupedPage(_ content: @escaping () -> Void) {
+public func GroupedPage(
+    modifier: Modifier = .empty,
+    _ content: @escaping () -> Void
+) {
     let colors = LocalColorScheme.current
     let onWindow = isOnWindow(LocalAppColumn.current)
-    Box(Modifier.empty.fillMaxSize()) {
+    Box(modifier.fillMaxSize()) {
         if !onWindow { PageGround(pageColor(colors)) }
         Column(
             Modifier.empty
@@ -66,10 +69,14 @@ public func isOnWindow(_ column: AppColumn) -> Bool {
 
 /// A card with a heading above it and a note below; both are left out when empty.
 @Composable
-public func CardGroup(_ heading: String = "", footer: String = "", _ content: @escaping () -> Void)
-{
+public func CardGroup(
+    modifier: Modifier = .empty,
+    _ heading: String = "",
+    footer: String = "",
+    _ content: @escaping () -> Void
+) {
     let colors = LocalColorScheme.current
-    Column(Modifier.empty.fillMaxWidth(), verticalArrangement: .spacedBy(8)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement: .spacedBy(8)) {
         if !heading.isEmpty {
             Text(
                 heading,
@@ -98,10 +105,11 @@ public func CardField(
     text: String,
     keyboardOptions: KeyboardOptions,
     onChange: @escaping (String) -> Void,
+    modifier: Modifier = .empty,
     onGo: (() -> Void)? = nil
 ) {
     Box(
-        Modifier.empty
+        modifier
             .fillMaxWidth()
             .heightIn(min: GroupedSize.field)
             .padding(horizontal: 16, vertical: (GroupedSize.field - 24) / 2),
@@ -122,13 +130,14 @@ public func CardField(
 @Composable
 public func WideButton(
     _ title: String,
+    modifier: Modifier = .empty,
     isEnabled: Bool = true,
     isLoading: Bool = false,
     onClick: @escaping () -> Void
 ) {
     Button(
         title,
-        modifier: Modifier.empty.fillMaxWidth(),
+        modifier: modifier.fillMaxWidth(),
         style: .borderedProminent,
         controlSize: .large,
         enabled: isEnabled,

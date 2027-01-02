@@ -7,13 +7,16 @@ import SwiftMultiplatform
 import SwiftMultiplatformCupertino
 import SwiftMultiplatformRuntime
 
+/// The key of an effect that runs once.
+private let once = true
+
 /// iPhone, iPad and Mac: the terminal, dark and edge to edge, under a small title bar; below it the program's question, then the keys and a
 /// field for the reply, which rise with the keyboard.
 @Composable
 func PaneScreen(_ screen: Screen<PaneState, PaneEvent>) {
     let state = screen.state, send = screen.eventSink
     NavigationBarHidden(true)
-    let barGround = TerminalStatusBar()
+    let barGround = terminalStatusBar()
     #if DEBUG
         DebugPaneStart(send)
         DebugHistoryDump(state)
@@ -97,7 +100,7 @@ private func PanePhonePage(_ state: PaneState, _ send: EventSink<PaneEvent>) {
 
 /// Stands in the middle of a terminal that has no text, so that it does not look broken.
 @Composable
-func BlankTerminalHint(_ modifier: Modifier) {
+func BlankTerminalHint(_ modifier: Modifier = .empty) {
     Text("Nothing here yet", modifier: modifier, size: 15, color: TerminalChrome.secondary)
 }
 
@@ -107,7 +110,7 @@ func BlankTerminalHint(_ modifier: Modifier) {
     /// apart. Only for a terminal that is yours to write to.
     @Composable
     private func DebugPaneStart(_ send: EventSink<PaneEvent>) {
-        LaunchedEffect(true) { _ in
+        LaunchedEffect(once) { _ in
             let environment = ProcessInfo.processInfo.environment
             if let tray = environment["REX_TRAY"].flatMap(PaneTray.init(rawValue:)) {
                 send(.trayClicked(tray))
@@ -201,7 +204,6 @@ func QuestionCard(_ prompt: Prompt, _ terminal: RexTerminal?, _ send: EventSink<
     let heading = terminal?.status?.waiting == .permission ? "PERMISSION REQUIRED" : "QUESTION"
     PromptCard(
         heading,
-        context: prompt.context,
         question: prompt.question,
         options: prompt.options.map {
             PromptChoice(
@@ -210,7 +212,8 @@ func QuestionCard(_ prompt: Prompt, _ terminal: RexTerminal?, _ send: EventSink<
                 detail: $0.detail,
                 isPointed: $0.isPointed
             )
-        }
+        },
+        context: prompt.context
     ) { number in
         if let option = prompt.options.first(where: { $0.number == number }) {
             send(.optionClicked(option))

@@ -28,17 +28,61 @@ public func TerminalView(
     hasEndButton: Bool = true,
     onLongPress: (() -> Void)? = nil
 ) {
-    let size = textSize ?? (wraps ? 13 : 12)
-    let screen = history.rows, count = screen.lines.count
     let list = rememberLazyListState()
     let place = remember { TerminalPlace(history) }
     let follows = remember { mutableStateOf(true) }, width = remember { mutableStateOf(CGFloat(0)) }
-    // Rows were put above, or dropped there: the list is moved by as many, so that what is read stays where it is.
+    let scroll = TerminalScroll(list: list, place: place, follows: follows)
+    keepPlace(history, scroll)
+    let atEnd = !list.canScrollForward
+    FollowEnd(
+        history,
+        wraps: wraps,
+        scroll,
+        onTopReached: onTopReached,
+        onEndReached: onEndReached,
+        onFollowingChanged: onFollowingChanged
+    )
+    RunCommands(history.command, count: history.rows.lines.count, scroll, onTopReached)
+    let size = textSize ?? (wraps ? 13 : 12)
+    let look = rememberTerminalType(
+        history,
+        wraps: wraps,
+        size: size,
+        lineHeight: lineHeight ?? size * 1.3,
+        insets: insets,
+        family: family,
+        width: width.value
+    )
+    let pull = rememberPull(history.hasEarlier, look, scroll, onTopReached)
+    Box(
+        modifier
+            .combinedClickable(indication: nil, onLongClick: onLongPress, onClick: {})
+            .background(terminalGround(history.rows))
+            .onSizeChanged { width.value = $0.width }
+            .nestedScroll(pull)
+    ) {
+        TerminalContent(history, wraps: wraps, look, insets, list)
+        if hasEndButton, !follows.value, !atEnd {
+            EndButton(
+                Modifier.empty
+                    .align(.bottomEnd)
+                    .padding(12)
+            ) {
+                scroll.toEnd(history.rows.lines.count)
+                onEndReached()
+            }
+        }
+    }
+}
+
+/// Rows were put above, or dropped there: the list is moved by as many, so that what is read stays where it is.
+private func keepPlace(_ history: TerminalHistory, _ scroll: TerminalScroll) {
+    let place = scroll.place, list = scroll.list
     if history.generation != place.generation {
         place.generation = history.generation
-        follows.value = true
+        scroll.follows.value = true
         place.wasAway = false
-    } else if history.base != place.base, !follows.value {
+    } else if history.base != place.base, !scroll.follows.value {
         let above = place.owesPage ? max(0, list.layoutInfo.visibleItemsInfo.count - 1) : 0
         list.requestScrollToItem(
             max(0, list.firstVisibleItemIndex + place.base - history.base - above),
@@ -47,6 +91,20 @@ public func TerminalView(
         place.owesPage = false
     }
     place.base = history.base
+}
+
+/// Stays at the end while the reader does, tells when that changes, and asks for more near the top.
+@Composable
+private func FollowEnd(
+    _ history: TerminalHistory,
+    wraps: Bool,
+    _ scroll: TerminalScroll,
+    onTopReached: @escaping () -> Void,
+    onEndReached: @escaping () -> Void,
+    onFollowingChanged: @escaping (Bool) -> Void
+) {
+    let list = scroll.list, place = scroll.place, follows = scroll.follows
+    let screen = history.rows, count = screen.lines.count
     let scrolling = list.isScrollInProgress, atEnd = !list.canScrollForward,
         scrolls = list.canScrollBackward || list.canScrollForward
     // Only the reader's own scrolling says whether to stay at the end; new text must not.
@@ -62,21 +120,37 @@ public func TerminalView(
         }
         place.wasScrolling = scrolling
     }
-    LaunchedEffect(
-        TerminalEnd(lines: screen.lines, height: list.layoutInfo.viewportSize.height, wraps: wraps)
-    ) { _ in
+    // The list's layout changes in every frame of a scroll; each of these runs the view again only when its answer changes.
+    let heightState = remember { computedStateOf { list.layoutInfo.viewportSize.height } }
+    LaunchedEffect(TerminalEnd(lines: screen.lines, height: heightState.value, wraps: wraps)) { _ in
         if follows.value, count > 0 { list.scrollToItem(count - 1, scrollOffset: 100_000) }
     }
     LaunchedEffect(follows.value) { _ in onFollowingChanged(follows.value) }
     // Within about a screen of the top.
-    let isNearTop =
-        !follows.value && history.hasEarlier
-        && list.firstVisibleItemIndex < max(1, list.layoutInfo.visibleItemsInfo.count)
+    let hasEarlier = history.hasEarlier
+    let nearTop = remember(hasEarlier) {
+        computedStateOf {
+            !follows.value && hasEarlier
+                && list.firstVisibleItemIndex < max(1, list.layoutInfo.visibleItemsInfo.count)
+        }
+    }
+    let isNearTop = nearTop.value
     LaunchedEffect(TerminalTop(isNear: isNearTop, rows: count, base: history.base)) { _ in
         if isNearTop { onTopReached() }
     }
-    LaunchedEffect(history.command?.number) { _ in
-        guard let command = history.command, command.number != place.command else { return }
+}
+
+/// Does what the page's buttons ask of the list.
+@Composable
+private func RunCommands(
+    _ command: TerminalCommand?,
+    count: Int,
+    _ scroll: TerminalScroll,
+    _ onTopReached: @escaping () -> Void
+) {
+    let list = scroll.list, place = scroll.place, follows = scroll.follows
+    LaunchedEffect(command?.number) { _ in
+        guard let command, command.number != place.command else { return }
         place.command = command.number
         let page = list.layoutInfo.viewportSize.height * 0.85
         switch command.kind {
@@ -92,24 +166,35 @@ public func TerminalView(
             await list.animateScrollBy(page)
             if !list.canScrollForward { follows.value = true }
         case .end:
-            follows.value = true
-            place.wasAway = false
-            list.scrollToItem(max(0, count - 1), scrollOffset: 100_000)
+            scroll.toEnd(count)
         }
     }
+}
+
+/// The type and what follows from it for the room there is.
+@Composable
+private func rememberTerminalType(
+    _ history: TerminalHistory,
+    wraps: Bool,
+    size: CGFloat,
+    lineHeight height: CGFloat,
+    insets: EdgeInsets,
+    family: FontFamily?,
+    width: CGFloat
+) -> TerminalType {
+    let screen = history.rows
     // A monospaced sign is a bit over 0.6 of the type's size wide.
     let scale = LocalDensity.current.fontScale
     let columns = remember(screen.lines, wraps) {
         wraps ? 0 : screen.lines.reduce(0) { max($0, $1.text.unicodeScalars.count) }
     }
     let wide = max(
-        width.value,
+        width,
         CGFloat(columns) * size * 0.62 * scale + insets.left + insets.right + 4
     )
-    let height = lineHeight ?? size * 1.3
     // Room above the first row for the line that says more is coming.
     let room = history.isProgram || history.hasEarlier ? height * scale + 14 : 0
-    let look = TerminalType(
+    return TerminalType(
         size: size,
         lineHeight: height,
         color: Color(0xFF000000 | (screen.palette?.textColor ?? terminalScreenForeground)),
@@ -119,99 +204,124 @@ public func TerminalView(
             end: insets.right,
             bottom: insets.bottom
         ),
-        family: family
+        family: family,
+        wide: wide,
+        pullLine: height * scale
     )
+}
+
+/// A pull at the top that the list cannot follow is a wish for older text.
+@Composable
+private func rememberPull(
+    _ hasEarlier: Bool,
+    _ look: TerminalType,
+    _ scroll: TerminalScroll,
+    _ onTopReached: @escaping () -> Void
+) -> HistoryPull {
     let pull = remember { HistoryPull() }
-    pull.notches.lineHeight = height * scale
-    pull.pulled = history.hasEarlier
+    pull.notches.lineHeight = look.pullLine
+    pull.pulled = hasEarlier
         ? {
-            follows.value = false
-            if !list.canScrollBackward { place.owesPage = true }
+            scroll.follows.value = false
+            if !scroll.list.canScrollBackward { scroll.place.owesPage = true }
             onTopReached()
         } : nil
-    Box(
-        modifier
-            .combinedClickable(indication: nil, onLongClick: onLongPress, onClick: {})
-            .background(terminalGround(screen))
-            .onSizeChanged { width.value = $0.width }
-            .nestedScroll(pull)
-    ) {
-        Column(Modifier.empty.fillMaxSize()) {
-            for (index, line) in history.header.lines.enumerated() {
-                key(index) {
-                    TerminalRow(
-                        line,
-                        screen.palette,
-                        type: look,
-                        wraps: false,
-                        modifier: Modifier.empty.padding(start: insets.left, end: insets.right)
-                    )
-                }
-            }
-            Box(
-                Modifier.empty
-                    .weight(1)
-                    .fillMaxWidth()
-            ) {
-                if wraps {
-                    TerminalList(
-                        screen,
-                        base: history.base,
-                        list: list,
-                        type: look,
-                        wraps: true,
-                        modifier: Modifier.empty.fillMaxSize()
-                    )
-                } else {
-                    Box(
-                        Modifier.empty
-                            .fillMaxSize()
-                            .horizontalScroll(rememberScrollState())
-                    ) {
-                        TerminalList(
-                            screen,
-                            base: history.base,
-                            list: list,
-                            type: look,
-                            wraps: false,
-                            modifier: Modifier.empty
-                                .width(wide)
-                                .fillMaxHeight()
-                        )
-                    }
-                }
-                if history.isLoadingEarlier && !list.canScrollBackward {
-                    Row(
-                        Modifier.empty
-                            .align(.topCenter)
-                            .padding(top: insets.top + 4),
-                        horizontalArrangement: .spacedBy(8),
-                        verticalAlignment: .center
-                    ) {
-                        ProgressView()
-                        Text("Loading earlier…", size: 12, color: Color(0xFF9AA0AC))
-                    }
-                }
+    return pull
+}
+
+/// The lines above the list, the list itself, and the line that says more is coming.
+@Composable
+private func TerminalContent(
+    _ history: TerminalHistory,
+    wraps: Bool,
+    _ look: TerminalType,
+    _ insets: EdgeInsets,
+    _ list: LazyListState
+) {
+    Column(Modifier.empty.fillMaxSize()) {
+        for (index, line) in history.header.lines.enumerated() {
+            key(index) {
+                TerminalRow(
+                    line,
+                    history.rows.palette,
+                    type: look,
+                    wraps: false,
+                    modifier: Modifier.empty.padding(start: insets.left, end: insets.right)
+                )
             }
         }
-        if hasEndButton, !follows.value, !atEnd {
-            RoundButton(
-                "arrow.down",
-                label: "To the end",
-                background: Color(0xFF2A2F3A),
-                tint: .white,
-                size: 44,
-                modifier: Modifier.empty
-                    .align(.bottomEnd)
-                    .padding(12)
-            ) {
-                follows.value = true
-                place.wasAway = false
-                list.scrollToItem(max(0, count - 1), scrollOffset: 100_000)
-                onEndReached()
+        Box(
+            Modifier.empty
+                .weight(1)
+                .fillMaxWidth()
+        ) {
+            TerminalLines(history, wraps: wraps, look, list)
+            if history.isLoadingEarlier && !list.canScrollBackward {
+                LoadingEarlier(
+                    Modifier.empty
+                        .align(.topCenter)
+                        .padding(top: insets.top + 4)
+                )
             }
         }
     }
+}
+
+@Composable
+private func TerminalLines(
+    _ history: TerminalHistory,
+    wraps: Bool,
+    _ look: TerminalType,
+    _ list: LazyListState
+) {
+    if wraps {
+        TerminalList(
+            history.rows,
+            base: history.base,
+            list: list,
+            type: look,
+            wraps: true,
+            modifier: Modifier.empty.fillMaxSize()
+        )
+    } else {
+        Box(
+            Modifier.empty
+                .fillMaxSize()
+                .horizontalScroll(rememberScrollState())
+        ) {
+            TerminalList(
+                history.rows,
+                base: history.base,
+                list: list,
+                type: look,
+                wraps: false,
+                modifier: Modifier.empty
+                    .width(look.wide)
+                    .fillMaxHeight()
+            )
+        }
+    }
+}
+
+@Composable
+private func LoadingEarlier(_ modifier: Modifier = .empty) {
+    Row(modifier, horizontalArrangement: .spacedBy(8), verticalAlignment: .center) {
+        ProgressView()
+        Text("Loading earlier…", size: 12, color: Color(0xFF9AA0AC))
+    }
+}
+
+@Composable
+private func EndButton(_ modifier: Modifier = .empty, onClick: @escaping () -> Void) {
+    RoundButton(
+        "arrow.down",
+        label: "To the end",
+        background: Color(0xFF2A2F3A),
+        tint: .white,
+        modifier: modifier,
+        size: 44,
+        onClick: onClick
+    )
 }
 
 @Composable
@@ -221,7 +331,7 @@ private func TerminalList(
     list: LazyListState,
     type: TerminalType,
     wraps: Bool,
-    modifier: Modifier
+    modifier: Modifier = .empty
 ) {
     LazyColumn(modifier, state: list, contentPadding: type.insets) { scope in
         scope.items(count: screen.lines.count, key: { AnyHashable(base + $0) }) { index in
@@ -243,7 +353,7 @@ private func TerminalRow(
     _ palette: TerminalPalette?,
     type: TerminalType,
     wraps: Bool,
-    modifier: Modifier
+    modifier: Modifier = .empty
 ) {
     let text = remember(line, palette) { annotatedLine(line, palette) }
     let isDrawnRule = remember(line) { isRule(line.text) }
@@ -282,6 +392,22 @@ private struct TerminalType {
     var color: Color
     var insets: EdgeInsets
     var family: FontFamily?
+    /// How wide the lines are when they are not wrapped, and a line's height as drawn.
+    var wide, pullLine: CGFloat
+}
+
+/// The list and what the view keeps about where it is.
+private struct TerminalScroll {
+    var list: LazyListState
+    var place: TerminalPlace
+    var follows: MutableState<Bool>
+
+    /// Goes to the newest text and stays there.
+    func toEnd(_ count: Int) {
+        follows.value = true
+        place.wasAway = false
+        list.scrollToItem(max(0, count - 1), scrollOffset: 100_000)
+    }
 }
 
 private struct TerminalEnd: Hashable {

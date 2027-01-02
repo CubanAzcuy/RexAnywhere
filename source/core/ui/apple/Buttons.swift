@@ -10,11 +10,12 @@ public func RoundFace(
     label: String,
     background: Color,
     tint: Color,
+    modifier: Modifier = .empty,
     size: CGFloat = 44,
     pointSize: CGFloat = 18
 ) {
     Box(
-        Modifier.empty
+        modifier
             .size(size)
             .background(background, shape: .circle),
         contentAlignment: .center
@@ -35,9 +36,9 @@ public func RoundButton(
     label: String,
     background: Color,
     tint: Color,
+    modifier: Modifier = .empty,
     size: CGFloat = 44,
     pointSize: CGFloat = 18,
-    modifier: Modifier = .empty,
     onClick: @escaping () -> Void
 ) {
     Box(

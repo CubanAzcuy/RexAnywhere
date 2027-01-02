@@ -48,27 +48,7 @@ func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
                 }
             }
             if state.sessions.isEmpty, problem.isEmpty {
-                list.item(key: "empty") {
-                    Column(
-                        Modifier.empty
-                            .fillMaxWidth()
-                            .padding(horizontal: 16, vertical: 80),
-                        verticalArrangement: .spacedBy(16),
-                        horizontalAlignment: .center
-                    ) {
-                        Icon(
-                            imageVector: serverIcon,
-                            contentDescription: nil,
-                            modifier: Modifier.empty.size(48),
-                            tint: colors.onSurfaceVariant
-                        )
-                        Text("No sessions yet", size: 18, fontWeight: .semibold)
-                        Button(
-                            onClick: { send(.newClicked(sessionId: nil)) },
-                            modifier: Modifier.empty.heightIn(min: 48)
-                        ) { Text("New Session", size: 16) }
-                    }
-                }
+                list.item(key: "empty") { NoSessions(send) }
             }
         }
     }
@@ -79,6 +59,29 @@ func SessionsScreen(_ screen: Screen<SessionsState, SessionsEvent>) {
             onClose: { send(.closeTerminalConfirmed) },
             onCancel: { send(.closeTerminalDismissed) }
         )
+    }
+}
+
+@Composable
+private func NoSessions(_ send: EventSink<SessionsEvent>) {
+    Column(
+        Modifier.empty
+            .fillMaxWidth()
+            .padding(horizontal: 16, vertical: 80),
+        verticalArrangement: .spacedBy(16),
+        horizontalAlignment: .center
+    ) {
+        Icon(
+            imageVector: serverIcon,
+            contentDescription: nil,
+            modifier: Modifier.empty.size(48),
+            tint: MaterialThemeValues.colorScheme.onSurfaceVariant
+        )
+        Text("No sessions yet", size: 18, fontWeight: .semibold)
+        Button(
+            onClick: { send(.newClicked(sessionId: nil)) },
+            modifier: Modifier.empty.heightIn(min: 48)
+        ) { Text("New Session", size: 16) }
     }
 }
 
@@ -363,48 +366,16 @@ private func TerminalRowLine(
         verticalAlignment: .center
     ) {
         ProgramBadge(terminal)
-        Column(
+        RowText(
+            line,
+            below: below,
+            last: last,
+            cutsMiddle: task.isEmpty,
             Modifier.empty
                 .weight(1)
-                .padding(start: 12),
-            verticalArrangement: .spacedBy(2)
-        ) {
-            Text(line, size: 16, lineHeight: .sp(21), overflow: .ellipsis, maxLines: 2)
-            if !below.isEmpty {
-                Text(
-                    below,
-                    size: 13,
-                    color: colors.onSurfaceVariant,
-                    lineHeight: .sp(18),
-                    overflow: task.isEmpty ? .middleEllipsis : .ellipsis,
-                    softWrap: false,
-                    maxLines: 1
-                )
-            }
-            if !last.isEmpty {
-                Text(
-                    last,
-                    size: 13,
-                    color: colors.onSurfaceVariant,
-                    lineHeight: .sp(18),
-                    overflow: .ellipsis,
-                    maxLines: 2
-                )
-            }
-        }
-        if word == "Blocked" || word == "Error" {
-            Text(
-                word,
-                modifier: Modifier.empty
-                    .padding(start: 8)
-                    .background(colors.secondaryContainer, shape: .rounded(percent: 50))
-                    .padding(horizontal: 8, vertical: 3),
-                size: 12,
-                fontWeight: .semibold,
-                color: colors.onSecondaryContainer,
-                maxLines: 1
-            )
-        }
+                .padding(start: 12)
+        )
+        if word == "Blocked" || word == "Error" { StatusBadge(word) }
         Icon(
             imageVector: chevronIcon,
             contentDescription: nil,
@@ -412,6 +383,58 @@ private func TerminalRowLine(
             tint: colors.onSurfaceVariant
         )
     }
+}
+
+/// The row's lines: the title, what stands below it, and a status too long for that line.
+@Composable
+private func RowText(
+    _ line: AnnotatedString,
+    below: String,
+    last: String,
+    cutsMiddle: Bool,
+    _ modifier: Modifier = .empty
+) {
+    let colors = MaterialThemeValues.colorScheme
+    Column(modifier, verticalArrangement: .spacedBy(2)) {
+        Text(line, size: 16, lineHeight: .sp(21), overflow: .ellipsis, maxLines: 2)
+        if !below.isEmpty {
+            Text(
+                below,
+                size: 13,
+                color: colors.onSurfaceVariant,
+                lineHeight: .sp(18),
+                overflow: cutsMiddle ? .middleEllipsis : .ellipsis,
+                softWrap: false,
+                maxLines: 1
+            )
+        }
+        if !last.isEmpty {
+            Text(
+                last,
+                size: 13,
+                color: colors.onSurfaceVariant,
+                lineHeight: .sp(18),
+                overflow: .ellipsis,
+                maxLines: 2
+            )
+        }
+    }
+}
+
+@Composable
+private func StatusBadge(_ word: String) {
+    let colors = MaterialThemeValues.colorScheme
+    Text(
+        word,
+        modifier: Modifier.empty
+            .padding(start: 8)
+            .background(colors.secondaryContainer, shape: .rounded(percent: 50))
+            .padding(horizontal: 8, vertical: 3),
+        size: 12,
+        fontWeight: .semibold,
+        color: colors.onSecondaryContainer,
+        maxLines: 1
+    )
 }
 
 /// The title, then the place in grey: a line that is too long loses the place first.

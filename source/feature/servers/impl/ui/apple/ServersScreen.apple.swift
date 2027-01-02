@@ -166,7 +166,6 @@ private func linkProblem(of server: SavedServer, _ link: RexLink) -> String {
 
 @Composable
 private func ServerRow(_ server: SavedServer, problem: String, _ send: EventSink<ServersEvent>) {
-    let colors = LocalColorScheme.current
     let items = [
         MenuItem("Edit", systemImage: "pencil") { send(.editClicked(server)) },
         MenuItem("Remove", systemImage: "trash", role: .destructive) {
@@ -179,61 +178,76 @@ private func ServerRow(_ server: SavedServer, problem: String, _ send: EventSink
         }
     ]) {
         ContextMenu(items: items) {
-            Row(
-                Modifier.empty
-                    .fillMaxWidth()
-                    .heightIn(min: GroupedSize.row)
-                    .background(colors.secondaryGroupedBackground)
-                    .clickable(role: .button) { send(.serverClicked(server)) }
-                    .padding(horizontal: 16, vertical: 8),
-                horizontalArrangement: .spacedBy(12),
-                verticalAlignment: .center
-            ) {
-                Box(
-                    Modifier.empty
-                        .size(GroupedSize.rowIcon)
-                        .background(colors.tint, shape: .continuous(GroupedSize.rowIcon / 4)),
-                    contentAlignment: .center
-                ) {
-                    Icon(
-                        systemName: "server.rack",
-                        contentDescription: nil,
-                        pointSize: GroupedSize.rowIcon / 2,
-                        weight: .semibold,
-                        tint: .white
-                    )
-                }
-                Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(2)) {
-                    Text(
-                        server.title,
-                        size: GroupedSize.text + 1,
-                        color: colors.label,
-                        overflow: .ellipsis,
-                        softWrap: false,
-                        maxLines: 1
-                    )
-                    // The whole address below: two servers of one machine differ only there.
-                    Text(
-                        server.shown,
-                        size: GroupedSize.text - 2,
-                        color: colors.secondaryLabel,
-                        overflow: .middleEllipsis,
-                        softWrap: false,
-                        maxLines: 1
-                    )
-                    if !problem.isEmpty {
-                        Text(problem, size: GroupedSize.text - 2, color: colors.orange)
-                    }
-                }
-                Icon(
-                    systemName: "chevron.right",
-                    contentDescription: nil,
-                    pointSize: 13,
-                    weight: .semibold,
-                    tint: colors.tertiaryLabel
-                )
+            ServerRowFace(server, problem: problem, send)
+        }
+    }
+}
+
+@Composable
+private func AppleServerGlyph(_ tint: Color) {
+    Box(
+        Modifier.empty
+            .size(GroupedSize.rowIcon)
+            .background(tint, shape: .continuous(GroupedSize.rowIcon / 4)),
+        contentAlignment: .center
+    ) {
+        Icon(
+            systemName: "server.rack",
+            contentDescription: nil,
+            pointSize: GroupedSize.rowIcon / 2,
+            weight: .semibold,
+            tint: .white
+        )
+    }
+}
+
+@Composable
+private func ServerRowFace(
+    _ server: SavedServer,
+    problem: String,
+    _ send: EventSink<ServersEvent>
+) {
+    let colors = LocalColorScheme.current
+    Row(
+        Modifier.empty
+            .fillMaxWidth()
+            .heightIn(min: GroupedSize.row)
+            .background(colors.secondaryGroupedBackground)
+            .clickable(role: .button) { send(.serverClicked(server)) }
+            .padding(horizontal: 16, vertical: 8),
+        horizontalArrangement: .spacedBy(12),
+        verticalAlignment: .center
+    ) {
+        AppleServerGlyph(colors.tint)
+        Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(2)) {
+            Text(
+                server.title,
+                size: GroupedSize.text + 1,
+                color: colors.label,
+                overflow: .ellipsis,
+                softWrap: false,
+                maxLines: 1
+            )
+            // The whole address below: two servers of one machine differ only there.
+            Text(
+                server.shown,
+                size: GroupedSize.text - 2,
+                color: colors.secondaryLabel,
+                overflow: .middleEllipsis,
+                softWrap: false,
+                maxLines: 1
+            )
+            if !problem.isEmpty {
+                Text(problem, size: GroupedSize.text - 2, color: colors.orange)
             }
         }
+        Icon(
+            systemName: "chevron.right",
+            contentDescription: nil,
+            pointSize: 13,
+            weight: .semibold,
+            tint: colors.tertiaryLabel
+        )
     }
 }
 

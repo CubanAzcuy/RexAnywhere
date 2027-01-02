@@ -25,48 +25,8 @@ func ServersPanel(_ state: ServersState, _ send: EventSink<ServersEvent>, onBack
         // A new node takes the keys again after a question was answered; with no server saved, the field has them.
         key(removing.value == nil, servers.isEmpty) {
             Column(Modifier.fillMaxSize()) {
-                if servers.isEmpty {
-                    Text(
-                        "No server is saved. Type the address of a Rex server: host:port, an https address, or the path of its socket."
-                    )
-                } else {
-                    SelectableList(
-                        servers,
-                        id: \.address,
-                        state: list,
-                        modifier: Modifier
-                            .fillMaxWidth()
-                            .height(min(servers.count, 10))
-                            .focusable(highlight: false)
-                            .focusedWhenShown()
-                            .onKeyEvent(keys)
-                    ) { server, isSelected in
-                        Row(spacing: 2) {
-                            Text(server.title, style: isSelected ? .bold : [], maxLines: 1)
-                            if !server.name.isEmpty || server.title != server.shown {
-                                Text(
-                                    server.shown,
-                                    modifier: Modifier.weight(1),
-                                    style: .dim,
-                                    maxLines: 1
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(1))
-                Text("Address", style: .bold)
-                TextField(
-                    state.address,
-                    onValueChange: { send(.addressChanged($0)) },
-                    modifier: servers.isEmpty
-                        ? Modifier
-                            .fillMaxWidth()
-                            .focusedWhenShown() : Modifier.fillMaxWidth(),
-                    placeholder: "mac-mini:7777",
-                    onSubmit: { send(.connectClicked) }
-                )
-                if !state.problem.isEmpty { Text(state.problem, color: .red, maxLines: 3) }
+                SavedServerList(servers, state: list, keys: keys)
+                AddressEntry(state.address, problem: state.problem, isAlone: servers.isEmpty, send)
                 Spacer(Modifier.weight(1))
                 Text(
                     servers.isEmpty
@@ -88,5 +48,62 @@ func ServersPanel(_ state: ServersState, _ send: EventSink<ServersEvent>, onBack
                 if yes { send(.removeClicked(server)) }
             }
         }
+    }
+}
+
+@Composable
+private func SavedServerList(
+    _ servers: [SavedServer],
+    state list: ListState,
+    keys: @escaping (KeyEvent) -> Bool
+) {
+    if servers.isEmpty {
+        Text(
+            "No server is saved. Type the address of a Rex server: host:port, an https address, or the path of its socket."
+        )
+    } else {
+        SelectableList(
+            servers,
+            id: \.address,
+            state: list,
+            modifier: Modifier
+                .fillMaxWidth()
+                .height(min(servers.count, 10))
+                .focusable(highlight: false)
+                .focusedWhenShown()
+                .onKeyEvent(keys)
+        ) { server, isSelected in
+            Row(spacing: 2) {
+                Text(server.title, style: isSelected ? .bold : [], maxLines: 1)
+                if !server.name.isEmpty || server.title != server.shown {
+                    Text(server.shown, modifier: Modifier.weight(1), style: .dim, maxLines: 1)
+                }
+            }
+        }
+    }
+}
+
+/// The field for a new server's address, and what is wrong with it.
+@Composable
+private func AddressEntry(
+    _ address: String,
+    problem: String,
+    isAlone: Bool,
+    _ send: EventSink<ServersEvent>
+) {
+    Column {
+        Spacer(Modifier.height(1))
+        Text("Address", style: .bold)
+        TextField(
+            address,
+            onValueChange: { send(.addressChanged($0)) },
+            modifier: isAlone
+                ? Modifier
+                    .fillMaxWidth()
+                    .focusedWhenShown() : Modifier.fillMaxWidth(),
+            placeholder: "mac-mini:7777",
+            onSubmit: { send(.connectClicked) }
+        )
+        if !problem.isEmpty { Text(problem, color: .red, maxLines: 3) }
     }
 }

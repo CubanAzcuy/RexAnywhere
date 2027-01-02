@@ -12,9 +12,9 @@ import SwiftMultiplatformRuntime
 func AttachButton(
     _ isEnabled: Bool,
     size: CGFloat,
+    _ send: EventSink<PaneEvent>,
     background: Color = TerminalChrome.key,
-    pointSize: CGFloat = 17,
-    _ send: EventSink<PaneEvent>
+    pointSize: CGFloat = 17
 ) {
     let photos = rememberPlatformLauncher(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems: 10),

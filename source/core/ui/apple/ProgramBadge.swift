@@ -7,12 +7,17 @@ import SwiftMultiplatformRuntime
 /// A rounded square in the program's colour with its sign, and a dot when the program is blocked, working or failed.
 /// `ring` is the colour behind the badge, which parts the dot from it.
 @Composable
-public func ProgramBadge(_ terminal: RexTerminal, size: CGFloat = 30, ring: Color? = nil) {
+public func ProgramBadge(
+    _ terminal: RexTerminal,
+    modifier: Modifier = .empty,
+    size: CGFloat = 30,
+    ring: Color? = nil
+) {
     let look = programLook(terminal)
     let colors = LocalColorScheme.current
     let showsDot = isMarked(terminal)
     let dot = statusColor(terminal), behind = ring ?? colors.secondaryGroupedBackground
-    Box(Modifier.empty.size(size), contentAlignment: .center) {
+    Box(modifier.size(size), contentAlignment: .center) {
         ProgramGlyph(look, size: size)
         if showsDot {
             Box(
@@ -35,10 +40,14 @@ public func ProgramBadge(_ terminal: RexTerminal, size: CGFloat = 30, ring: Colo
 
 /// The badge without a status, also for a program that isn't running yet.
 @Composable
-public func ProgramGlyph(_ look: ProgramLook, size: CGFloat = 30) {
+public func ProgramGlyph(
+    _ look: ProgramLook,
+    modifier: Modifier = .empty,
+    size: CGFloat = 30
+) {
     let isPrompt = look.glyph == ">_"
     Box(
-        Modifier.empty
+        modifier
             .size(size)
             .background(Color(look.background), shape: .continuous(size * 0.27)),
         contentAlignment: .center

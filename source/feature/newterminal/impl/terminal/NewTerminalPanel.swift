@@ -29,53 +29,68 @@ func NewTerminalPanel(_ state: NewTerminalState, _ send: EventSink<NewTerminalEv
         color: isActive ? .cyan : nil
     ) {
         key(isActive) {
-            Column(Modifier.fillMaxSize()) {
-                if !isActive {
+            if !isActive {
+                Column(Modifier.fillMaxSize()) {
                     Text("A new terminal is being set up.", style: .dim)
-                } else {
-                    Text("Command", style: .bold)
-                    TextField(
-                        state.command,
-                        onValueChange: { send(.commandChanged($0)) },
-                        modifier: Modifier
-                            .fillMaxWidth()
-                            .focusedWhenShown(),
-                        placeholder: "empty for a shell",
-                        onPreviewKey: suggesting,
-                        onSubmit: start
-                    )
-                    Text(
-                        "↑ ↓ " + state.suggestions.joined(separator: " · "),
-                        style: .dim,
-                        maxLines: 1
-                    )
-                    Spacer(Modifier.height(1))
-                    Text("Folder", style: .bold)
-                    TextField(
-                        state.directory,
-                        onValueChange: { send(.directoryChanged($0)) },
-                        modifier: Modifier.fillMaxWidth(),
-                        placeholder: "the server's usual one",
-                        onSubmit: start
-                    )
-                    if isSession {
-                        Spacer(Modifier.height(1))
-                        Text("Session name", style: .bold)
-                        TextField(
-                            state.label,
-                            onValueChange: { send(.labelChanged($0)) },
-                            modifier: Modifier.fillMaxWidth(),
-                            placeholder: "none",
-                            onSubmit: start
-                        )
-                    }
-                    Spacer(Modifier.height(1))
-                    if state.isStarting { Text("Starting…", color: .cyan) }
-                    if !state.problem.isEmpty { Text(state.problem, color: .red, maxLines: 3) }
-                    Spacer(Modifier.weight(1))
-                    Text("enter start  tab next field  esc back", style: .dim, maxLines: 1)
                 }
+            } else {
+                NewTerminalFields(
+                    state,
+                    isSession: isSession,
+                    suggesting: suggesting,
+                    start: start,
+                    send
+                )
             }
         }
+    }
+}
+
+@Composable
+private func NewTerminalFields(
+    _ state: NewTerminalState,
+    isSession: Bool,
+    suggesting: @escaping (KeyEvent) -> Bool,
+    start: @escaping () -> Void,
+    _ send: EventSink<NewTerminalEvent>
+) {
+    Column(Modifier.fillMaxSize()) {
+        Text("Command", style: .bold)
+        TextField(
+            state.command,
+            onValueChange: { send(.commandChanged($0)) },
+            modifier: Modifier
+                .fillMaxWidth()
+                .focusedWhenShown(),
+            placeholder: "empty for a shell",
+            onPreviewKey: suggesting,
+            onSubmit: start
+        )
+        Text("↑ ↓ " + state.suggestions.joined(separator: " · "), style: .dim, maxLines: 1)
+        Spacer(Modifier.height(1))
+        Text("Folder", style: .bold)
+        TextField(
+            state.directory,
+            onValueChange: { send(.directoryChanged($0)) },
+            modifier: Modifier.fillMaxWidth(),
+            placeholder: "the server's usual one",
+            onSubmit: start
+        )
+        if isSession {
+            Spacer(Modifier.height(1))
+            Text("Session name", style: .bold)
+            TextField(
+                state.label,
+                onValueChange: { send(.labelChanged($0)) },
+                modifier: Modifier.fillMaxWidth(),
+                placeholder: "none",
+                onSubmit: start
+            )
+        }
+        Spacer(Modifier.height(1))
+        if state.isStarting { Text("Starting…", color: .cyan) }
+        if !state.problem.isEmpty { Text(state.problem, color: .red, maxLines: 3) }
+        Spacer(Modifier.weight(1))
+        Text("enter start  tab next field  esc back", style: .dim, maxLines: 1)
     }
 }

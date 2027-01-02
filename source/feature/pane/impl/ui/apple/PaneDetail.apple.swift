@@ -90,46 +90,54 @@ private func DetailTitle(_ state: PaneState, wraps: Bool, _ send: EventSink<Pane
         if let terminal = state.terminal {
             ProgramBadge(terminal, size: 26, ring: TerminalChrome.bar)
         }
-        Column(Modifier.empty.weight(1), verticalArrangement: .spacedBy(1)) {
+        DetailHeading(title, below: below, Modifier.empty.weight(1))
+        DetailMenu(wraps: wraps, send)
+    }
+}
+
+@Composable
+private func DetailHeading(_ title: String, below: String, _ modifier: Modifier = .empty) {
+    Column(modifier, verticalArrangement: .spacedBy(1)) {
+        Text(
+            title,
+            size: 14,
+            fontWeight: .semiBold,
+            color: TerminalChrome.text,
+            overflow: .ellipsis,
+            softWrap: false,
+            maxLines: 1
+        )
+        if !below.isEmpty {
             Text(
-                title,
-                size: 14,
-                fontWeight: .semiBold,
-                color: TerminalChrome.text,
+                below,
+                size: 12,
+                color: TerminalChrome.secondary,
                 overflow: .ellipsis,
                 softWrap: false,
                 maxLines: 1
             )
-            if !below.isEmpty {
-                Text(
-                    below,
-                    size: 12,
-                    color: TerminalChrome.secondary,
-                    overflow: .ellipsis,
-                    softWrap: false,
-                    maxLines: 1
-                )
-            }
         }
-        Menu(items: [
-            MenuItem("Select Text", systemImage: "selection.pin.in.out") {
-                send(.selectTextClicked)
-            },
-            MenuItem("Copy Screen", systemImage: "doc.on.doc") { send(.copyScreenClicked) },
-            MenuItem("Wrap Lines", systemImage: wraps ? "checkmark" : nil) { send(.wrapToggled) },
-            MenuItem("Close Terminal", systemImage: "trash", role: .destructive) {
-                send(.closeClicked)
-            }
-        ]) {
-            RoundFace(
-                "ellipsis",
-                label: "More",
-                background: TerminalChrome.key,
-                tint: TerminalChrome.text,
-                size: 30,
-                pointSize: 14
-            )
+    }
+}
+
+@Composable
+private func DetailMenu(wraps: Bool, _ send: EventSink<PaneEvent>) {
+    Menu(items: [
+        MenuItem("Select Text", systemImage: "selection.pin.in.out") { send(.selectTextClicked) },
+        MenuItem("Copy Screen", systemImage: "doc.on.doc") { send(.copyScreenClicked) },
+        MenuItem("Wrap Lines", systemImage: wraps ? "checkmark" : nil) { send(.wrapToggled) },
+        MenuItem("Close Terminal", systemImage: "trash", role: .destructive) {
+            send(.closeClicked)
         }
+    ]) {
+        RoundFace(
+            "ellipsis",
+            label: "More",
+            background: TerminalChrome.key,
+            tint: TerminalChrome.text,
+            size: 30,
+            pointSize: 14
+        )
     }
 }
 

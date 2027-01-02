@@ -37,33 +37,7 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
                 color: colors.onSurfaceVariant,
                 lineHeight: .sp(23)
             )
-            TextField(
-                value: address.text,
-                onValueChange: { address.type($0) },
-                modifier: Modifier.empty.fillMaxWidth(),
-                label: { Text("Server address") },
-                placeholder: {
-                    Text("https://rex.my-tailnet.ts.net", overflow: .ellipsis, maxLines: 1)
-                },
-                isError: !state.problem.isEmpty,
-                keyboardOptions: KeyboardOptions(
-                    capitalization: .none,
-                    autoCorrectEnabled: false,
-                    keyboardType: .uri,
-                    imeAction: .go
-                ),
-                keyboardActions: KeyboardActions(onGo: connect),
-                singleLine: true,
-                shape: .rounded(16),
-                colors: TextFieldDefaults.colors(
-                    focusedContainerColor: colors.surfaceContainer,
-                    unfocusedContainerColor: colors.surfaceContainer,
-                    errorContainerColor: colors.surfaceContainer,
-                    focusedIndicatorColor: .clear,
-                    unfocusedIndicatorColor: .clear,
-                    errorIndicatorColor: .clear
-                )
-            )
+            AddressField(address, isError: !state.problem.isEmpty, connect)
             // A proxy in front of the server may ask for these. Fields of their own: typed into the address they need `@` and `%2F`.
             SignInField("User name (optional)", user, isPassword: false, connect)
             SignInField("Password", password, isPassword: true, connect)
@@ -80,36 +54,79 @@ func ServersScreen(_ screen: Screen<ServersState, ServersEvent>) {
             GroupCard(Modifier.empty.padding(top: 8)) {
                 NotifyRow(state.notifies, isBlocked: state.notificationsOff, send)
             }
-            if !state.servers.isEmpty {
-                Column(
-                    Modifier.empty
-                        .fillMaxWidth()
-                        .padding(top: 8),
-                    verticalArrangement: .spacedBy(8)
-                ) {
-                    SectionHeading("Saved servers", Modifier.empty.padding(start: 16))
-                    GroupCard {
-                        for (index, server) in state.servers.enumerated() {
-                            key(server.id) {
-                                if index > 0 {
-                                    HorizontalDivider(
-                                        Modifier.empty.padding(start: 64),
-                                        color: MaterialThemeValues.colorScheme.outlineVariant
-                                    )
-                                }
-                                ServerRow(server, failure: failure(of: server, state.link), send)
-                            }
-                        }
+            if !state.servers.isEmpty { SavedServers(state.servers, link: state.link, send) }
+        }
+    }
+}
+
+@Composable
+private func AddressField(
+    _ address: TypedText,
+    isError: Bool,
+    _ connect: @escaping () -> Void
+) {
+    let colors = MaterialThemeValues.colorScheme
+    TextField(
+        value: address.text,
+        onValueChange: { address.type($0) },
+        modifier: Modifier.empty.fillMaxWidth(),
+        label: { Text("Server address") },
+        placeholder: {
+            Text("https://rex.my-tailnet.ts.net", overflow: .ellipsis, maxLines: 1)
+        },
+        isError: isError,
+        keyboardOptions: KeyboardOptions(
+            capitalization: .none,
+            autoCorrectEnabled: false,
+            keyboardType: .uri,
+            imeAction: .go
+        ),
+        keyboardActions: KeyboardActions(onGo: connect),
+        singleLine: true,
+        shape: .rounded(16),
+        colors: TextFieldDefaults.colors(
+            focusedContainerColor: colors.surfaceContainer,
+            unfocusedContainerColor: colors.surfaceContainer,
+            errorContainerColor: colors.surfaceContainer,
+            focusedIndicatorColor: .clear,
+            unfocusedIndicatorColor: .clear,
+            errorIndicatorColor: .clear
+        )
+    )
+}
+
+@Composable
+private func SavedServers(
+    _ servers: [SavedServer],
+    link: RexLink,
+    _ send: EventSink<ServersEvent>
+) {
+    Column(
+        Modifier.empty
+            .fillMaxWidth()
+            .padding(top: 8),
+        verticalArrangement: .spacedBy(8)
+    ) {
+        SectionHeading("Saved servers", Modifier.empty.padding(start: 16))
+        GroupCard {
+            for (index, server) in servers.enumerated() {
+                key(server.id) {
+                    if index > 0 {
+                        HorizontalDivider(
+                            Modifier.empty.padding(start: 64),
+                            color: MaterialThemeValues.colorScheme.outlineVariant
+                        )
                     }
-                    Text(
-                        "Touch and hold a server to change or remove it.",
-                        modifier: Modifier.empty.padding(start: 16),
-                        size: 13,
-                        color: colors.onSurfaceVariant
-                    )
+                    ServerRow(server, failure: failure(of: server, link), send)
                 }
             }
         }
+        Text(
+            "Touch and hold a server to change or remove it.",
+            modifier: Modifier.empty.padding(start: 16),
+            size: 13,
+            color: MaterialThemeValues.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -179,6 +196,24 @@ private func SignInField(
 }
 
 @Composable
+private func ServerGlyph() {
+    let colors = MaterialThemeValues.colorScheme
+    Box(
+        Modifier.empty
+            .size(36)
+            .background(colors.primaryContainer, shape: .rounded(10)),
+        contentAlignment: .center
+    ) {
+        Icon(
+            imageVector: serverIcon,
+            contentDescription: nil,
+            modifier: Modifier.empty.size(22),
+            tint: colors.onPrimaryContainer
+        )
+    }
+}
+
+@Composable
 private func ServerRow(_ server: SavedServer, failure: String, _ send: EventSink<ServersEvent>) {
     let open = remember { mutableStateOf(false) }
     let colors = MaterialThemeValues.colorScheme
@@ -193,19 +228,7 @@ private func ServerRow(_ server: SavedServer, failure: String, _ send: EventSink
                 .padding(start: 12, top: 10, end: 10, bottom: 10),
             verticalAlignment: .center
         ) {
-            Box(
-                Modifier.empty
-                    .size(36)
-                    .background(colors.primaryContainer, shape: .rounded(10)),
-                contentAlignment: .center
-            ) {
-                Icon(
-                    imageVector: serverIcon,
-                    contentDescription: nil,
-                    modifier: Modifier.empty.size(22),
-                    tint: colors.onPrimaryContainer
-                )
-            }
+            ServerGlyph()
             Column(
                 Modifier.empty
                     .weight(1)
